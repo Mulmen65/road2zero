@@ -84,7 +84,10 @@ def grupper(d, lager, start, slut):
                 stomme = MATERIAL.get(material.casefold(), "generisk")
                 matt = _tal(_varde(db.get("bta"), p.get("bta_m2"), p.get("bta")))
             else:
-                namn = str(_varde(db.get("facility_type"), p.get("anlaggningstyp"), p.get("anläggningstyp"), grupp) or "Okänd")
+                # En generell typ (t.ex. Övrig anläggning) får inte dölja en känd grupp som Gator och stråk.
+                kandidater = [str(v) for v in (db.get("facility_type"), p.get("anlaggningstyp"), p.get("anläggningstyp"),
+                                               grupp) if v not in (None, "")]
+                namn = next((k for k in kandidater if k.casefold() in YTTYP), kandidater[0] if kandidater else "Okänd")
                 typ, stomme = YTTYP.get(namn.casefold(), ""), ""
                 matt = _tal(_varde(db.get("area_m2"), p.get("area_m2"), p.get("yta_m2")))
             key = klass, namn, material, a, b

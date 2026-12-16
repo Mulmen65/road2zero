@@ -71,3 +71,15 @@ def test_budgetarkiv_kraver_originalsidan():
         z.writestr("kolkarta/budget.html", "<html></html>")
     with pytest.raises(ValueError, match="kodversion"):
         malmo_budget.fran_zip(fil.getvalue())
+
+
+def test_generell_anlaggningstyp_doljer_inte_kand_grupp():
+    d = projekt()
+    d["data_files"][0]["features"] = [
+        {"geojson": {"properties": {"grupp": "Gator och stråk", "anlaggningstyp": "Övrig anläggning"}},
+         "db_fields": {"feature_category": "Anläggning", "status": "planned", "area_m2": 300}},
+        {"geojson": {"properties": {"grupp": "Vattenytor", "anlaggningstyp": "Övrig anläggning"}},
+         "db_fields": {"feature_category": "Anläggning", "status": "planned", "area_m2": 40}}]
+    rader, _ = crb.grupper(d, [0], 2030, 2034)
+    typer = {r["grupp"]: (r["typ"], r["mangd"]) for r in rader}
+    assert typer == {"Gator och stråk": ("lokalgata", 300), "Övrig anläggning": ("", 40)}
