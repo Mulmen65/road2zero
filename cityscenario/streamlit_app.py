@@ -142,15 +142,58 @@ def rattvis(res: dict):
 
 EFTER = {"oversikt": oversikt, "jamforelse": jamforelse, "rattvis": rattvis}
 
+INGRESS = {
+    "oversikt": "Tre planer eller scenarier med samma motor: bygg, energi, mark, mobilitet och konsumtion år för år mot en klimatbudget.",
+    "indata": "Alla indata för det valda scenariot, förifyllda med källa. CRB-filer läses in från sidopanelen.",
+    "jamforelse": "Scenarierna sida vid sida, per nivå, kategori, invånare och m² BTA.",
+    "rattvis": "Lika villkor: boende per invånare, verksamheter per arbetsplats och livscykel per år.",
+    "resultat": "Ett scenario i detalj, med samma resultatvy som Road2Zero-Plan.",
+    "budget": "Den exploaterade ytans mark och trafik mot de nya invånarnas klimatbudget, som i Malmö kolkarta.",
+    "karta": "De exploaterade ytorna på OpenStreetMap och kolet i marken per 10 m-ruta.",
+    "rakna": "Från indata till klimatbudget, steg för steg med dina värden.",
+    "antaganden": "Emissionsfaktorer över tid och alla parametrar med källa och status.",
+    "trafik": "Bilinnehav och körsträcka per DeSO ur Vägvis.",
+    "metod": "Metod, avgränsningar och källförteckning.",
+}
+
+
+def sammanfattning(res: dict):
+    """Resultat i korthet överst på varje sida, ett kort per scenario, som kolkartans nyckeltal."""
+    from road2zero import omradesbudget
+    from gemensamt.common import fb
+    kort = []
+    for n in scenarier.NAMN:
+        r = res.get(n)
+        if not r:
+            continue
+        s = ss.scenarier[n]
+        L = int(s["budget"]["niva"])
+        nk = r.nyckeltal()
+        o = omradesbudget.berakna(r, fb())
+        ggr = "∞" if o["kvot"] == float("inf") else fmt(o["kvot"], 1)
+        kort.append(varumarke.kpi(
+            f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L] / 1000, 1), f"kt CO₂e, nivå {L}",
+            f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. Mark och trafik {ggr} gånger "
+            f"ytans budget t.o.m. {o['slutar']}.", farg=scenarier.FARG[n]))
+    if kort:
+        varumarke.kpi_rad(kort)
+    else:
+        st.caption("Inga scenarier har byggnader ännu. Läs in en CRB-fil, JSON eller Excel i sidopanelen, eller hämta Malmöfallen.")
+
+
 varumarke.stil()
 scenarier.init()
-sida = varumarke.meny(MODELL, SIDOR, vid_byte=ny_version)
+sida = varumarke.flikar(MODELL, SIDOR, vid_byte=ny_version, rubrik=SIDOR.get(st.session_state.get("r2z_meny"), "Översikt"),
+                        ingress=INGRESS.get(st.session_state.get("r2z_meny"), INGRESS["oversikt"]))
+topp = st.container()
 if sida in FORE:
     FORE[sida]()              # indata för det valda scenariot läses först ...
 scenarier.spara_aktiv()
 
 res = {n: _berakna(till_json(ss.scenarier[n])) for n in scenarier.medtagna()}
 res_aktiv = res.get(ss.aktiv) or _berakna(till_json(ss.scen))
+with topp:
+    sammanfattning(res)
 kor_senare(res_aktiv)         # ... sedan fylls tabeller och diagram som väntar på resultatet
 if sida in EFTER:
     EFTER[sida](res)

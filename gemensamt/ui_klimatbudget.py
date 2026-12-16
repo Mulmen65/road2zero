@@ -133,7 +133,8 @@ def ytbudget(_res=None):
 
 
 def visa(fore=None):
-    st.header("Klimatbudget")
+    if not st.session_state.get("_r2z_flikar"):     # med flikar överst står rubriken redan i bannern
+        st.header("Klimatbudget")
     vy = st.radio("Underlag", list(VYER), format_func=VYER.get, horizontal=True, key="budget_vy")
     vy = giltigt(vy, list(VYER), "yta", VYER.get)
     if vy == "yta":
