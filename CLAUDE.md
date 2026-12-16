@@ -85,6 +85,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har rubriken och flikarna överst
     (`varumarke.flikar()`, rubrik med logotyp och modellversion) och resultat i korthet (`sammanfattning()`) som Malmö kolkarta;
     Plan har kvar menyn i sidopanelen (`varumarke.meny()`). Sidopanelen i CityScenario har en rad per scenario (A, B, C): spara som JSON eller Excel, töm och en filruta.
+    Resultat i tre enheter (0.22.5, `common.TRE_ENHETER`, `delare()`, `i_enhet()`): t CO₂e för hela ytan, t per invånare vid full
+    utbyggnad och kg per m² BTA, alla som summa över perioden; i resultatkorten, Jämförelse (val av enhet), Klimatbudget och Resultat.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 

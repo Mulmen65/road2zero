@@ -9,7 +9,7 @@ from road2zero import omradesbudget
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
-from .common import _berakna, fb, fmt, giltigt, k, kalla_text, senare, ss
+from .common import _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss
 from .varumarke import kpi, kpi_rad
 
 VYER = {"yta": "Exploaterad yta: mark och trafik", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
@@ -71,15 +71,24 @@ def _ggr(x: float) -> str:
     return "∞" if x == float("inf") else fmt(x, 1)
 
 
+def _per(o: dict, t: float) -> str:
+    """Summan per invånare vid full utbyggnad och per m² BTA."""
+    r = o["_res"]
+    pi, pm = i_enhet(r, t, "inv"), i_enhet(r, t, "m2")
+    return (f"{fmt(pi, 2) if pi is not None else '–'} t per invånare · "
+            f"{fmt(pm) if pm is not None else '–'} kg per m² BTA")
+
+
 def ytbudget(_res=None):
     """Kort, diagram och tabell för ytans mark och trafik mot budgeten, per scenario."""
     utfall = {}
     for namn, scen in _scenarier().items():
         if not (scen.get("mark", {}).get("karta", {}).get("ytor") or scen.get("byggnader")):
             continue
-        utfall[namn] = (scen, omradesbudget.berakna(_berakna(till_json(scen)), fb()))
+        r_ = _berakna(till_json(scen))
+        utfall[namn] = (scen, omradesbudget.berakna(r_, fb()) | {"_res": r_})
     if not utfall:
-        st.info("Inget scenario har byggnader eller exploaterade ytor ännu. Läs in en CRB-fil under Öppna fil.")
+        st.info("Inget scenario har byggnader eller exploaterade ytor ännu. Läs in en CRB-fil i scenariots ruta i sidopanelen.")
         return
     o0 = next(iter(utfall.values()))[1]
     for namn, (scen, o) in utfall.items():
@@ -88,14 +97,14 @@ def ytbudget(_res=None):
         kvar = o["budget_t"] - o["utslapp_t"]
         kpi_rad([
             kpi(f"Mark och trafik mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
-                f"{fmt(o['utslapp_t'] / 1000, 1)} kt CO₂e mot {fmt(o['budget_t'] / 1000, 1)} kt. " +
+                f"{fmt(o['utslapp_t'])} t CO₂e mot {fmt(o['budget_t'])} t ({_per(o, o['utslapp_t'])}). " +
                 ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
                 farg=_farg(namn) or ("#1f6a50" if o["kvot"] <= 1 else "#a4442c")),
-            kpi("Förändrad markanvändning", fmt(o["mark_t"] / 1000, 1), "kt CO₂e",
-                f"Markens budget {fmt(o['budget_mark_t'] / 1000, 1)} kt ({fmt(o['andel']['mark'] * 100, 1)} %)"
+            kpi("Förändrad markanvändning", fmt(o["mark_t"]), "t CO₂e",
+                f"<b>{_per(o, o['mark_t'])}</b><br>Markens budget {fmt(o['budget_mark_t'] / 1000, 1)} kt ({fmt(o['andel']['mark'] * 100, 1)} %)"
                 + (f", efter avdrag för biomassa {fmt(o['avdrag_t'] / 1000, 1)} kt" if o["avdrag_t"] else "")),
-            kpi("Hushållens bilar", fmt(o["trafik_t"] / 1000, 1), "kt CO₂e",
-                f"Trafikens budget {fmt(o['budget_trafik_t'] / 1000, 1)} kt ({fmt(o['andel']['trafik'] * 100, 1)} %)"),
+            kpi("Hushållens bilar", fmt(o["trafik_t"]), "t CO₂e",
+                f"<b>{_per(o, o['trafik_t'])}</b><br>Trafikens budget {fmt(o['budget_trafik_t'] / 1000, 1)} kt ({fmt(o['andel']['trafik'] * 100, 1)} %)"),
             kpi("Budgeten förbrukad", str(o["forbrukad"] or "—"), "",
                 "Året då ackumulerade utsläpp passerar hela periodens budget." if o["forbrukad"] else
                 f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else "")),

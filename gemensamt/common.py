@@ -195,3 +195,35 @@ def sidopanel(res: Resultat):
 def kategori_ordning(df: pd.DataFrame, kol: str = "kategori") -> pd.DataFrame:
     df[kol] = pd.Categorical(df[kol], categories=KATEGORI_NAMN, ordered=True)
     return df.sort_values(kol)
+
+
+# Resultat i tre enheter: hela den exploaterade ytan, per invånare och per m² BTA (summa över perioden).
+TRE_ENHETER = {"t": "t CO₂e, hela området", "inv": "t CO₂e per invånare", "m2": "kg CO₂e per m² BTA"}
+ENHET_KORT = {"t": "t", "inv": "t/inv.", "m2": "kg/m² BTA"}
+
+
+def delare(res: Resultat, enhet: str) -> float | None:
+    """Delare som räknar om t CO₂e till vald enhet: per invånare vid full utbyggnad, eller kg per m² BTA (t × 1000 / BTA).
+    None när underlaget saknas (inga invånare eller ingen BTA)."""
+    if enhet == "inv":
+        n = max(res.invanare.values()) if res.invanare else 0.0
+        return n or None
+    if enhet == "m2":
+        bta = res.bta_totalt()
+        return bta / 1000 if bta else None
+    return 1.0
+
+
+def i_enhet(res: Resultat, t: float, enhet: str) -> float | None:
+    d = delare(res, enhet)
+    return None if d is None else t / d
+
+
+def tre_enheter(res: Resultat, t: float) -> str:
+    """'12 345 t · 1,6 t/inv. · 27 kg/m² BTA' för en summa i t CO₂e."""
+    delar = [f"{fmt(t)} t"]
+    v = i_enhet(res, t, "inv")
+    delar.append(f"{fmt(v, 2)} t per invånare" if v is not None else "– per invånare")
+    v = i_enhet(res, t, "m2")
+    delar.append(f"{fmt(v)} kg per m² BTA" if v is not None else "– per m² BTA")
+    return " · ".join(delar)

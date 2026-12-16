@@ -19,7 +19,7 @@ varumarke.sidinstallning("cityscenario")
 
 from cityscenario import scenarier, ui_jamforelse  # noqa: E402
 from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_resultat  # noqa: E402
-from gemensamt.common import _berakna, fmt, kor_senare, ny_version, senare, ss  # noqa: E402
+from gemensamt.common import _berakna, fmt, i_enhet, kor_senare, ny_version, senare, ss  # noqa: E402
 from road2zero.scenario import till_json  # noqa: E402
 
 MODELL = "cityscenario"
@@ -171,8 +171,10 @@ def sammanfattning(res: dict):
         nk = r.nyckeltal()
         o = omradesbudget.berakna(r, fb())
         ggr = "∞" if o["kvot"] == float("inf") else fmt(o["kvot"], 1)
+        pi, pm = i_enhet(r, nk["netto"][L], "inv"), i_enhet(r, nk["netto"][L], "m2")
         kort.append(varumarke.kpi(
-            f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L] / 1000, 1), f"kt CO₂e, nivå {L}",
+            f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L]), f"t CO₂e, nivå {L}",
+            f"<b>{fmt(pi, 1) if pi is not None else '–'} t per invånare · {fmt(pm) if pm is not None else '–'} kg per m² BTA</b><br>"
             f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. Mark och trafik {ggr} gånger "
             f"ytans budget t.o.m. {o['slutar']}.", farg=scenarier.FARG[n]))
     if kort:

@@ -496,13 +496,16 @@ def tabell_kategori(res, u: Urval, m: dict) -> pd.DataFrame:
     personar = res.personar()
     i_snitt = [y for y in pp.index if u.period[0] <= y <= u.period[1]]
     bta = res.bta_totalt()
+    inv = max(res.invanare.values()) if res.invanare else 0.0
     rader = [{"Klimatkategori": c, "Nivå": NIVA[c], "t CO2e": round(float(tot[c])),
+              "t CO2e per invånare": tot[c] / inv if inv else None,
               "Andel av brutto": tot[c] / brutto if tot[c] > 0 and brutto else None,
               "kg CO2e per m² BTA": tot[c] * 1000 / bta if bta else None,
               "t per person och år, hela perioden": tot[c] / personar if personar else None,
               f"t per person och år, snitt {u.period[0]}–{u.period[1]}": float(pp.loc[i_snitt, c].mean()) if i_snitt else None,
               "t per person, ackumulerat": float(pp[c].sum()) if len(pp) else None} for c in u.kat]
     rader.append({"Klimatkategori": "Summa för urvalet", "Nivå": None, "t CO2e": round(float(tot.sum())), "Andel av brutto": None,
+                  "t CO2e per invånare": tot.sum() / inv if inv else None,
                   "kg CO2e per m² BTA": tot.sum() * 1000 / bta if bta else None,
                   "t per person och år, hela perioden": tot.sum() / personar if personar else None,
                   f"t per person och år, snitt {u.period[0]}–{u.period[1]}": m["snitt"], "t per person, ackumulerat": m["ackumulerat"]})
@@ -656,12 +659,13 @@ def visa(res):
         enhet = st.segmented_control("Enhet i tabellen per år", list(ENHETER), format_func=ENHETER.get, default="t", key=k("res_enhet")) or "t"
         st.markdown("##### Per klimatkategori")
         tk = tabell_kategori(res, u, m)
-        tk = tk.round({"kg CO2e per m² BTA": 0} | {c: 2 for c in tk.columns if c.startswith("t per person")})
+        tk = tk.round({"kg CO2e per m² BTA": 0, "t CO2e per invånare": 2} | {c: 2 for c in tk.columns if c.startswith("t per person")})
         st.dataframe(tk, hide_index=True, width="stretch", column_config={
             "Nivå": st.column_config.NumberColumn(format="%d"),
             "t CO2e": st.column_config.NumberColumn(format="localized"),
             "Andel av brutto": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1),
             "kg CO2e per m² BTA": st.column_config.NumberColumn(format="localized"),
+            "t CO2e per invånare": st.column_config.NumberColumn(format="localized"),
             **{c: st.column_config.NumberColumn(format="localized") for c in tk.columns if c.startswith("t per person")},
         })
         st.caption(f"{fmt(res.personar())} personår under perioden. Undvikna utsläpp från exporterad solel, utanför summan: {fmt(res.nyckeltal()['undvikna'])} t.")

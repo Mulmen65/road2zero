@@ -99,6 +99,8 @@ scenarierna sida vid sida.
 sidans namn och modellversionen), flikarna därunder och resultatet i korthet (ett kort per scenario: nettoutsläpp, BTA, invånare och hur många gånger
 ytans budget mark och trafik tar) högst upp på varje sida. Sidopanelen har en filruta per scenario: en CRB-, JSON- eller Excelfil i rutan för A läses till scenario A, och så vidare.
 Malmös DeSO-gränser är klippta mot land och går inte ut i havet (0.22.2).
+Resultaten redovisas i tre enheter (0.22.5): t CO₂e för hela den exploaterade ytan, t CO₂e per invånare vid full utbyggnad och
+kg CO₂e per m² BTA, alla som summa över perioden. Jämförelsen har ett val av enhet för diagram och tabell.
 
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
