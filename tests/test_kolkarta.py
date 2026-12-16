@@ -95,3 +95,13 @@ def test_lage_och_deso_for_ytor():
     v = kolkarta.deso_varden(lg["deso"])
     assert v["bph"] > 0 and v["km_deso"] > 5000
     assert kolkarta.lage({"features": [{"geometry": ruta(18.0, 59.3)}]})["i_malmo"] is False
+
+
+def test_deso_klippta_mot_land():
+    """Malmös DeSO på kartan går inte ut i havet: Ribersborg är bara landdelen (cirka 0,13 kvadratminuter i grader)."""
+    from gemensamt import geodata
+    d = geodata.per_kod()["1280C2710"]
+    yta = 0.0
+    for r in d["ringar"]:
+        yta += abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]))) / 2
+    assert yta * 1e6 < 200

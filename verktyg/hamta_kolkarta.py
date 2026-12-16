@@ -111,7 +111,20 @@ def bygg(rot: Path, ut: Path = UT) -> dict:
                 f"Vägvis {v.get('vagvisVersion')} modell B (github.com/Mulmen65/vagvisa)"],
         deso=rader)
     (ut / "kolkarta.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (ut / "deso_land.json").write_text(json.dumps(deso_land(rot), separators=(",", ":")), encoding="utf-8")
     return meta
+
+
+def deso_land(rot: Path) -> dict:
+    """DeSO-polygonerna klippta mot land (SCB DeSO 2025 och OpenStreetMaps landpolygoner, som kolkartan visar dem),
+    så att gränserna inte går ut i havet. Kod → ringar (ytterringar och hål, lon/lat med 5 decimaler)."""
+    g = json.loads((rot / "data" / "deso.geojson").read_text(encoding="utf-8"))
+    ut = {}
+    for f in g["features"]:
+        geom = f["geometry"]
+        polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+        ut[f["properties"]["id"]] = [[[round(x, 5), round(y, 5)] for x, y, *_ in ring] for poly in polys for ring in poly]
+    return ut
 
 
 if __name__ == "__main__":

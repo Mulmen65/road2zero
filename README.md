@@ -97,7 +97,8 @@ scenarierna sida vid sida.
 
 **Gränssnitt i CityScenario (0.22.0):** som Malmö kolkarta, med en mörkgrön rubrik överst (Road2Zero-logotypen,
 sidans namn och modellversionen), flikarna därunder och resultatet i korthet (ett kort per scenario: nettoutsläpp, BTA, invånare och hur många gånger
-ytans budget mark och trafik tar) högst upp på varje sida. Filer och scenarioval ligger kvar i sidopanelen.
+ytans budget mark och trafik tar) högst upp på varje sida. Sidopanelen har en filruta per scenario: en CRB-, JSON- eller Excelfil i rutan för A läses till scenario A, och så vidare.
+Malmös DeSO-gränser är klippta mot land och går inte ut i havet (0.22.2).
 
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.

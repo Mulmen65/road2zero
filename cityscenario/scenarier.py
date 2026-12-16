@@ -79,6 +79,14 @@ def satt(n: str, s: dict):
         ss.v = ss.versioner[n]
 
 
+def aktivera(n: str):
+    """Gör scenario n till det som ändras, t.ex. efter att en fil lästs in dit."""
+    ss.aktiv = n
+    ss.scen = ss.scenarier[n]
+    ss.v = ss.versioner[n]
+    ss["scenario_val"] = n
+
+
 def oppna_excel(data: bytes, mal: str) -> str:
     """Läser en Excel-arbetsbok från Road2Zero. Scenarier som heter A, B eller C läses dit; annars läses de i tur och ordning
     till A, B och C, och en arbetsbok med ett scenario läses till mal."""
@@ -169,26 +177,33 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
-    fil = sb.file_uploader("Öppna fil (CRB, JSON eller Excel)", type=["crb", "json", "xlsx"], key=f"upp_{sum(ss.versioner.values())}",
-                           help=f"En fil med alla tre scenarier läses till A, B och C. En fil med ett scenario (från Road2Zero-Plan eller "
-                                f"Spara scenario) läses till scenario {a}. Excel: spara en arbetsbok härifrån och använd den som mall.")
-    if fil is not None:
+    sb.caption("Varje scenario har en egen ruta: en CRB-, JSON- eller Excelfil som släpps i rutan för A läses till scenario A, "
+               "och så vidare. En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
+    for n in NAMN:
+        sb.markdown(f"<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'>{markering(n)}</div>", unsafe_allow_html=True)
+        fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx"], key=f"upp_{n}_{ss.versioner[n]}",
+                               label_visibility="collapsed",
+                               help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall.")
+        if fil is None:
+            continue
         try:
             if fil.name.lower().endswith(".crb"):
                 from gemensamt.ui_crb import forhandsgranska
-                nytt = forhandsgranska(fil, f"scenario {a}")
+                nytt = forhandsgranska(fil, f"scenario {n}")
                 if nytt is not None:
-                    satt(a, nytt)
-                    ss["_meddelande"] = "CRB-filen har lästs in. Importunderlaget finns under Indata."
+                    satt(n, nytt)
+                    aktivera(n)
+                    ss["_meddelande"] = f"CRB-filen har lästs in till scenario {n}. Importunderlaget finns under Indata."
                     st.rerun()
             else:
                 if fil.name.lower().endswith(".xlsx"):
-                    ss["_meddelande"] = oppna_excel(fil.getvalue(), a)
+                    ss["_meddelande"] = oppna_excel(fil.getvalue(), n)
                 else:
-                    ss["_meddelande"] = oppna(fil.getvalue().decode("utf-8"), a)
+                    ss["_meddelande"] = oppna(fil.getvalue().decode("utf-8"), n)
+                aktivera(n)
                 st.rerun()
         except Exception as e:  # noqa: BLE001
-            sb.error(f"Filen kunde inte läsas: {e}")
+            sb.error(f"Filen kunde inte läsas till scenario {n}: {e}")
     for namn, f in fardiga_paket().items():
         if sb.button(f"Hämta {namn.split(':')[0]} till A, B och C", width="stretch", help=namn):
             ss["_meddelande"] = oppna(f.read_text(encoding="utf-8"), a); st.rerun()

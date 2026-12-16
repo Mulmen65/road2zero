@@ -11,11 +11,18 @@ from functools import lru_cache
 from pathlib import Path
 
 FIL = Path(__file__).resolve().parent / "data" / "vagvis_deso.json"
+LAND = Path(__file__).resolve().parent / "data" / "kolkarta" / "deso_land.json"   # Malmös DeSO klippta mot land
 
 
 @lru_cache(maxsize=1)
 def data() -> dict:
-    return json.loads(FIL.read_text(encoding="utf-8"))
+    d = json.loads(FIL.read_text(encoding="utf-8"))
+    if LAND.exists():                      # gränserna ska inte gå ut i havet
+        land = json.loads(LAND.read_text(encoding="utf-8"))
+        for x in d["deso"]:
+            if x["kod"] in land:
+                x["ringar"] = land[x["kod"]]
+    return d
 
 
 def kalla() -> dict:
