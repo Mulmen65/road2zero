@@ -868,6 +868,8 @@ def budget():
 
 
 def visa():
+    from .ui_crb import protokoll
+    protokoll(ss.scen)
     for allvar, modul, text in validera(ss.scen, fb()):
         if allvar in ("fel", "varning"):
             (st.error if allvar == "fel" else st.warning)(f"{modul}: {text}")

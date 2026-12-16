@@ -18,7 +18,7 @@ from gemensamt import varumarke  # noqa: E402
 varumarke.sidinstallning("cityscenario")
 
 from cityscenario import scenarier, ui_jamforelse  # noqa: E402
-from gemensamt import forklaring, geodata, karta, ui_indata, ui_resultat  # noqa: E402
+from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_resultat  # noqa: E402
 from gemensamt.common import _berakna, fmt, kor_senare, ny_version, senare, ss  # noqa: E402
 from road2zero.scenario import till_json  # noqa: E402
 
@@ -29,6 +29,7 @@ SIDOR = {
     "jamforelse": "Jämförelse",
     "rattvis": "Rättvis jämförelse",
     "resultat": "Resultat per scenario",
+    "budget": "Klimatbudget",
     "karta": "Karta & områden",
     "rakna": "Så räknas resultatet",
     "antaganden": "Antaganden & scenario",
@@ -75,6 +76,7 @@ def kartsida():
 FORE = {
     "indata": indata,
     "resultat": resultatsida,
+    "budget": lambda: ui_klimatbudget.visa(fore=_valjare),
     "karta": kartsida,
     "rakna": lambda: forklaring.sa_raknas(fore=_valjare),
     "antaganden": lambda: forklaring.antaganden(fore=_valjare),
@@ -88,7 +90,7 @@ FORE = {
 def oversikt(res: dict):
     varumarke.sidrubrik(["Road2Zero-CityScenario"], "Översikt", "Tre scenarier.", "Samma motor, rättvis jämförelse.",
                         "Testa olika planer mot varandra, i samma stadsdel eller i olika. Varje scenario har alla indata i Road2Zero "
-                        "och kan läsas in från JSON eller Excel. Jämförelsen visar skillnaderna och förklarar dem.")
+                        "och kan läsas in från CRB, JSON eller Excel. Jämförelsen visar skillnaderna och förklarar dem.")
     c = st.columns(3)
     for col, n in zip(c, scenarier.NAMN):
         s = ss.scenarier[n]
@@ -105,7 +107,7 @@ def oversikt(res: dict):
                         unsafe_allow_html=True)
     st.markdown("#### Kom igång")
     k = st.columns(4)
-    steg = [("1 · Läs in", "Hämta Malmöfallen till A, B och C, eller öppna egna filer (JSON eller Excel) i sidopanelen.", "indata", "Öppna Indata"),
+    steg = [("1 · Läs in", "Hämta Malmöfallen till A, B och C, eller öppna egna filer (CRB, JSON eller Excel) i sidopanelen.", "indata", "Öppna Indata"),
             ("2 · Jämför", "Nettoutsläpp per nivå och kategori, per person och per m² BTA, sida vid sida.", "jamforelse", "Visa jämförelsen"),
             ("3 · Rättvist", "Boende per invånare, verksamheter per arbetsplats, lika förutsättningar och livscykel per år.", "rattvis",
              "Rättvis jämförelse"),
@@ -144,7 +146,7 @@ if sida in FORE:
     FORE[sida]()              # indata för det valda scenariot läses först ...
 scenarier.spara_aktiv()
 
-res = {n: _berakna(till_json(ss.scenarier[n])) for n in scenarier.NAMN if ss.scenarier[n]["byggnader"]}
+res = {n: _berakna(till_json(ss.scenarier[n])) for n in scenarier.medtagna()}
 res_aktiv = res.get(ss.aktiv) or _berakna(till_json(ss.scen))
 kor_senare(res_aktiv)         # ... sedan fylls tabeller och diagram som väntar på resultatet
 if sida in EFTER:

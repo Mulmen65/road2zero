@@ -17,7 +17,7 @@ from gemensamt import varumarke  # noqa: E402
 
 varumarke.sidinstallning("plan")
 
-from gemensamt import forklaring, karta, ui_indata, ui_resultat  # noqa: E402
+from gemensamt import forklaring, karta, ui_indata, ui_klimatbudget, ui_resultat  # noqa: E402
 from gemensamt.common import fmt, init, kor_senare, ny_version, resultat, senare, sidopanel, ss  # noqa: E402
 from road2zero.konstanter import NIVA_INNEHALL, NIVA_NAMN  # noqa: E402
 
@@ -26,6 +26,7 @@ SIDOR = {
     "oversikt": "Översikt",
     "indata": "Indata",
     "resultat": "Resultat",
+    "budget": "Klimatbudget",
     "karta": "Karta & områden",
     "rakna": "Så räknas resultatet",
     "antaganden": "Antaganden & scenario",
@@ -106,6 +107,7 @@ sida = varumarke.meny(MODELL, SIDOR, vid_byte=ny_version)
     "oversikt": oversikt,
     "indata": indata,
     "resultat": resultatsida,
+    "budget": ui_klimatbudget.visa,
     "karta": forklaring.karta_sida,
     "rakna": forklaring.sa_raknas,
     "antaganden": forklaring.antaganden,

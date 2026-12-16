@@ -1,0 +1,84 @@
+"""Förhandsgranska en CRB-fil innan det valda scenariot ersätts."""
+import hashlib
+
+import pandas as pd
+import streamlit as st
+
+from road2zero import crb
+from road2zero.konstanter import ANLAGGNINGSTYPER, BYGGNADSTYPER, STOMMAR
+
+from .common import fb, fmt, k
+
+
+def forhandsgranska(fil, mal):
+    data = fil.getvalue()
+    prefix = k("crb_" + mal + "_" + hashlib.sha256(data).hexdigest()[:16])
+    d = crb.las(data)
+    sb = st.sidebar
+    sb.markdown("#### Import från Klimatanalys")
+    sb.write(d["project"].get("name") or fil.name)
+    sb.caption(f"Importen ersätter {mal} med ett nytt projekt. Övriga moduler får Road2Zeros standardvärden. "
+               "Kontrollera sedan hushåll, energi, mobilitet och markövergångar under Indata.")
+    filer = d["data_files"]
+    lager = sb.multiselect("Datalager att räkna med", range(len(filer)),
+                           default=[i for i, f in enumerate(filer) if f.get("is_active", True)],
+                           format_func=lambda i: f"{i + 1}. {filer[i].get('name') or 'Datalager'}",
+                           key=prefix + "lager", help="Välj en planvariant om flera lager beskriver samma yta.")
+    kommuner = fb().kommuner["kommun"].tolist()
+    kommun = sb.selectbox("Kommun för scenariot", kommuner, index=kommuner.index("Annan kommun"), key=prefix + "kommun")
+    sb.caption("Objekt utan byggår fördelas jämnt över följande period. Anger filen ett enda år används det året.")
+    col1, col2 = sb.columns(2)
+    a = col1.number_input("Första år", 1990, 2150, 2027, key=prefix + "start")
+    b = col2.number_input("Sista år", 1990, 2150, 2027, key=prefix + "slut")
+    rader, bort = crb.grupper(d, lager, a, b)
+    if bort:
+        sb.write("Objekt utanför importen", bort)
+    for klass, titel, typer in [("byggnad", "Byggnader", {t: v[0] for t, v in BYGGNADSTYPER.items()}),
+                                ("anläggning", "Anläggningsytor", ANLAGGNINGSTYPER)]:
+        grupp = [r for r in rader if r["klass"] == klass]
+        if not grupp:
+            continue
+        etikett = "BTA" if klass == "byggnad" else "yta"
+        with sb.expander(f"{titel} · {sum(r['antal'] for r in grupp)} objekt"):
+            for r in grupp:
+                id_ = prefix + str((klass, r["grupp"], r["material"], r["start"], r["slut"], tuple(lager)))
+                st.write(f"{r['grupp']} · {r['antal']} objekt · {fmt(r['mangd'])} m² {etikett} · {r['start']}–{r['slut']}")
+                val = {"": "Utelämna", **typer}
+                r["typ"] = st.selectbox("Typ i Road2Zero", list(val), index=list(val).index(r["typ"]),
+                                        format_func=val.get, key=id_ + "typ")
+                if klass == "byggnad":
+                    r["stomme"] = st.selectbox("Stomme", list(STOMMAR), index=list(STOMMAR).index(r["stomme"]),
+                                               format_func=STOMMAR.get, key=id_ + "stomme",
+                                               help=f"CRB-material: {r['material'] or 'saknas'}. Generisk motsvarar Betong BAU.")
+                if r["saknas"]:
+                    st.caption(f"{r['saknas']} objekt saknar giltig {etikett}. Ange deras sammanlagda area för att inkludera dem.")
+                    if r["bya_utan_bta"]:
+                        st.caption(f"Registrerad byggnadsarea för dessa objekt: {fmt(r['bya_utan_bta'])} m² BYA.")
+                    r["tillagg"] = st.number_input(f"Kompletterande {etikett} (m²)", min_value=0., key=id_ + "extra")
+        total = sum(r["mangd"] + r.get("tillagg", 0) for r in grupp if r["typ"])
+        sb.write(f"{fmt(total)} m² {etikett} valda för import.")
+    saknas = sum(r["saknas"] for r in rader if r["typ"] and not r.get("tillagg"))
+    utelamnas = sum(r["antal"] for r in rader if not r["typ"]) + sum(bort.values())
+    if saknas or utelamnas:
+        sb.warning(f"{saknas} objekt i valda grupper saknar area. {utelamnas} objekt har utelämnats genom klass- eller statusval.")
+    if sb.button(f"Importera till {mal}", key=prefix + "import"):
+        return crb.skapa(d, rader, bort, kommun, lager, fb())
+    return None
+
+
+def protokoll(s):
+    prot = s.get("crb_import")
+    if not prot:
+        return
+    with st.expander("Importunderlag från CRB"):
+        st.write("Datalager: " + ", ".join(prot["lager"]))
+        st.caption("Värden och typval vid importen. Senare ändringar görs i respektive indatamodul. "
+                   "BYA används aldrig som BTA. Markövergångar kräver uppgifter om tidigare markanvändning.")
+        df = pd.DataFrame(prot["grupper"]).rename(columns={
+            "klass": "Objektklass", "grupp": "Källgrupp", "typ": "Vald typ", "material": "Material i filen",
+            "stomme": "Vald stomme", "start": "Första år", "slut": "Sista år", "antal": "Antal",
+            "mangd": "BTA eller yta i filen (m²)", "saknas": "Utan giltig area", "tillagg": "Tillagd area (m²)",
+            "bya_utan_bta": "Känd BYA för byggnader utan BTA (m²)"})
+        st.dataframe(df, hide_index=True)
+        if prot.get("undantagna"):
+            st.write("Undantagna objekt", prot["undantagna"])

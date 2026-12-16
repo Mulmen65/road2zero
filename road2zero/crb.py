@@ -1,0 +1,133 @@
+"""Översätt planobjekt från CRB till redigerbara grupper av BTA och anläggningsyta."""
+from collections import Counter
+import json
+import math
+
+from .konstanter import (ANLAGGNINGSTYPER, ANLAGGNING_FRAN_NAMN, BYGGNADSTYPER,
+                         STOMMAR, STOMME_MIGRERING, TYP_FRAN_NAMN)
+from .scenario import ny_andel, standard_mobilitet, tomt
+
+BYGGTYP = {**{v.casefold(): k for v, k in TYP_FRAN_NAMN.items()}, **{k: k for k in BYGGNADSTYPER}, "radhus": "småhus"}
+YTTYP = {"gårdar och kvartersytor": "bostadsgard", "trädgårdar": "bostadsgard", "park och grönytor": "park",
+         "planteringsstråk": "park", "gator och stråk": "lokalgata",
+         **{v.casefold(): k for v, k in ANLAGGNING_FRAN_NAMN.items()}, **{k: k for k in ANLAGGNINGSTYPER}}
+MATERIAL = {**STOMME_MIGRERING, **{v.casefold(): k for k, v in STOMMAR.items()}, **{k: k for k in STOMMAR}}
+
+
+def las(data: bytes):
+    d = json.loads(data.decode("utf-8-sig"))
+    if not isinstance(d, dict) or d.get("format") != "klimatanalys-project":
+        raise ValueError("Välj en CRB-export med formatet klimatanalys-project.")
+    if str(d.get("format_version", "")).split(".")[0] != "1":
+        raise ValueError(f"CRB-formatversion {d.get('format_version')} stöds inte.")
+    lager = d.get("data_files")
+    if not isinstance(lager, list) or not lager or not isinstance(d.get("project"), dict):
+        raise ValueError("Projektuppgifter eller datalager saknas i CRB-filen.")
+    if any(not isinstance(x, dict) or not isinstance(x.get("features"), list) for x in lager):
+        raise ValueError("Ett lager saknar sin lista över objekt.")
+    return d
+
+
+def _varde(*varden):
+    return next((v for v in varden if v is not None and v != ""), None)
+
+
+def _tal(v):
+    try:
+        x = float(str(v).replace(",", "."))
+    except (ValueError, TypeError):
+        return None
+    return x if math.isfinite(x) and x > 0 else None
+
+
+def _ar(v):
+    if v is None:
+        return None
+    x = _tal(v)
+    if x is None or not x.is_integer() or not 1990 <= x <= 2150:
+        raise ValueError(f"Ogiltigt byggår {v}. Modellen hanterar 1990–2150.")
+    return int(x)
+
+
+def grupper(d, lager, start, slut):
+    if not 1990 <= start <= slut <= 2150:
+        raise ValueError("Kontrollera byggperiodens första och sista år.")
+    rader, bort = {}, Counter()
+    for i in dict.fromkeys(lager):
+        skikt = d["data_files"][i]
+        gruppnamn = {g.get("id"): g.get("name") for g in skikt.get("feature_groups", [])}
+        for f in skikt["features"]:
+            db = f.get("db_fields") or {}
+            p = (f.get("geojson") or {}).get("properties") or {}
+            status = _varde(db.get("status"), p.get("status"))
+            if db.get("scenario_id") or db.get("base_feature_id"):
+                bort["Scenarioalternativ i CRB-filen"] += 1
+                continue
+            if str(status).casefold() not in ("planned", "planerad", "planerat", "nybyggnad"):
+                bort["Status " + str(status or "saknas")] += 1
+                continue
+            klass = str(_varde(db.get("feature_category"), p.get("featureCategory"), p.get("objklass")) or "").casefold()
+            if klass not in ("byggnad", "anläggning"):
+                bort["Objektklass " + (klass or "saknas")] += 1
+                continue
+            a = _ar(_varde(db.get("construction_start_year"), p.get("construction_start_year")))
+            b = _ar(_varde(db.get("construction_end_year"), p.get("construction_end_year")))
+            a, b = a or b or start, b or a or slut
+            if b < a:
+                raise ValueError(f"Slutår före startår i lager {skikt.get('name', i + 1)}.")
+            grupp = _varde(p.get("grupp"), p.get("groupName"), gruppnamn.get(db.get("group_id")))
+            material = ""
+            if klass == "byggnad":
+                namn = str(_varde(db.get("building_type"), p.get("byggnadstyp"), p.get("byggntyp"), grupp) or "Okänd")
+                typ = BYGGTYP.get(namn.casefold(), "")
+                material = str(_varde(db.get("material_type"), p.get("material_type")) or "")
+                stomme = MATERIAL.get(material.casefold(), "generisk")
+                matt = _tal(_varde(db.get("bta"), p.get("bta_m2"), p.get("bta")))
+            else:
+                # En generell typ (t.ex. Övrig anläggning) får inte dölja en känd grupp som Gator och stråk.
+                kandidater = [str(v) for v in (db.get("facility_type"), p.get("anlaggningstyp"), p.get("anläggningstyp"),
+                                               grupp) if v not in (None, "")]
+                namn = next((k for k in kandidater if k.casefold() in YTTYP), kandidater[0] if kandidater else "Okänd")
+                typ, stomme = YTTYP.get(namn.casefold(), ""), ""
+                matt = _tal(_varde(db.get("area_m2"), p.get("area_m2"), p.get("yta_m2")))
+            key = klass, namn, material, a, b
+            rad = rader.setdefault(key, dict(klass=klass, grupp=namn, typ=typ, material=material, stomme=stomme,
+                                              start=a, slut=b, antal=0, mangd=0.0, saknas=0, bya_utan_bta=0.0))
+            rad["antal"] += 1
+            if matt is None:
+                rad["saknas"] += 1
+                if klass == "byggnad":
+                    rad["bya_utan_bta"] += _tal(_varde(db.get("bya"), p.get("bya_m2"))) or 0
+            else:
+                rad["mangd"] += matt
+    return list(rader.values()), dict(bort)
+
+
+def skapa(d, rader, bort, kommun, lager, fb):
+    s = tomt(fb)
+    s["projekt"].update(namn=d["project"].get("name") or "CRB-projekt", kommun=kommun)
+    s["mobilitet"] = standard_mobilitet(fb, kommun)
+    poster = []
+    for r in rader:
+        tillagg = float(r.get("tillagg", 0) or 0)
+        if not math.isfinite(tillagg) or tillagg < 0:
+            raise ValueError("Kompletterad area måste vara ett positivt tal eller noll.")
+        mangd = r["mangd"] + tillagg
+        poster.append(dict(r, tillagg=tillagg))
+        if not r["typ"] or not mangd:
+            continue
+        if r["klass"] == "byggnad":
+            s["byggnader"].append(ny_andel(r["typ"], r["stomme"], mangd, r["start"], sista_ar=r["slut"]))
+        else:
+            s["anlaggning"]["ytor"].append(dict(typ=r["typ"], utforande="standard", namn=r["grupp"],
+                                                yta_m2=mangd, forsta_ar=r["start"], sista_ar=r["slut"]))
+    anvanda = s["byggnader"] + s["anlaggning"]["ytor"]
+    if not anvanda:
+        raise ValueError("Inga klassade ytor med positiv BTA eller anläggningsarea har valts.")
+    p = s["projekt"]
+    p["startar"] = min(p["startar"], *(r["forsta_ar"] for r in anvanda))
+    p["slutar"] = max(p["slutar"], *(r["sista_ar"] for r in anvanda))
+    s["crb_import"] = {"appversion": d.get("app_version", ""), "formatversion": d["format_version"],
+                       "lager": [d["data_files"][i].get("name") or str(i + 1) for i in lager],
+                       "grupper": poster, "undantagna": bort}
+    return s

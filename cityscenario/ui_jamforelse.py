@@ -39,9 +39,9 @@ def _rel(x: float, bas: float) -> str:
     return "–" if not bas else _fmt_delta((x / bas - 1) * 100, 0, " %")
 
 
-def _saknas(n_med: list[str]) -> bool:
+def _saknas(n_med: list[str], krav="byggnader eller anläggningsytor") -> bool:
     if len(n_med) < 2:
-        st.info("Jämförelsen visas när minst två scenarier har byggnader. Välj scenario överst och lägg in indata, "
+        st.info(f"Jämförelsen visas när minst två scenarier har {krav}. Välj scenario överst och lägg in indata, "
                 "öppna en sparad fil eller hämta ett färdigt fall i sidopanelen.")
         return True
     return False
@@ -66,10 +66,10 @@ def jamforelse(res: dict):
             st.caption(f"{r.ar()[0]}–{r.ar()[-1]} · {fmt(x['bta'])} m² BTA · {fmt(x['invanare_full'])} invånare")
             st.metric(f"Nettoutsläpp nivå {niva}", f"{fmt(x['netto'][niva])} t",
                       None if n == bas else _rel(x["netto"][niva], b["netto"][niva]), delta_color="inverse")
-            st.metric(f"Per invånare och år {x['ref_ar']}", f"{fmt(x['per_inv_ref'][niva], 2)} t",
-                      None if n == bas else _fmt_delta(x["per_inv_ref"][niva] - b["per_inv_ref"][niva], 2, " t"), delta_color="inverse")
-            st.metric("Exploateringen per m² BTA", f"{fmt(x['per_m2_niva1'])} kg",
-                      None if n == bas else _fmt_delta(x["per_m2_niva1"] - b["per_m2_niva1"], 0, " kg"), delta_color="inverse")
+            st.metric(f"Per invånare och år {x['ref_ar']}", f"{fmt(x['per_inv_ref'][niva], 2)} t" if r.invanare.get(x["ref_ar"]) else "–",
+                      None if n == bas or not r.invanare.get(x["ref_ar"]) or not res[bas].invanare.get(b["ref_ar"]) else _fmt_delta(x["per_inv_ref"][niva] - b["per_inv_ref"][niva], 2, " t"), delta_color="inverse")
+            st.metric("Exploateringen per m² BTA", f"{fmt(x['per_m2_niva1'])} kg" if x["bta"] else "–",
+                      None if n == bas or not x["bta"] or not b["bta"] else _fmt_delta(x["per_m2_niva1"] - b["per_m2_niva1"], 0, " kg"), delta_color="inverse")
             slut = r.budget["slutar"][niva]
             st.metric("Budgeten förbrukad", str(slut) if slut else "Inte före slutåret")
     if len({res[n].ar()[0] for n in med}) > 1 or len({res[n].ar()[-1] for n in med}) > 1:
@@ -139,7 +139,7 @@ def _per_invanare(res, med, niva):
     for n in med:
         r = res[n]; d = r.netto_per_niva()
         grans = 0.1 * max(r.invanare.values())          # tidiga år med få invånare ger mycket höga värden per person
-        y = [v / r.invanare[a] if r.invanare.get(a, 0) >= grans else None for a, v in zip(d["ar"], d[f"niva{niva}"])]
+        y = [v / r.invanare[a] if r.invanare.get(a, 0) > 0 and r.invanare[a] >= grans else None for a, v in zip(d["ar"], d[f"niva{niva}"])]
         fig.add_scatter(x=d["ar"], y=y, name=etikett(n), mode="lines", line=dict(color=FARG[n], width=2), connectgaps=False,
                         hovertemplate=f"{n} %{{x}}: %{{y:.2f}} t per invånare<extra></extra>")
     fig.update_layout(hovermode="x unified")
@@ -170,14 +170,14 @@ KOMPFARG = {"byggskede": KATFARG["Byggnad"], "parkering": KATFARG["Övrig konsum
 
 
 def rattvis():
-    med = medtagna()
+    med = medtagna(krav_byggnader=True)
     st.markdown("Jämförelsen tar hänsyn till olika andelar bostäder och verksamheter och till att scenarierna byggs olika år. "
                 "Bostäder och närservice (skolor) redovisas **per invånare**, verksamheter **per arbetsplats**; parkering, anläggning, "
                 "mark och stadsträd fördelas efter BTA. Engångsutsläppen fördelas på referensstudieperioden och läggs till ett års drift "
                 "vid full utbyggnad.")
     with st.expander("Metod"):
         st.markdown(jm.__doc__.replace("\n   ", " "))
-    if _saknas(med):
+    if _saknas(med, "byggnader"):
         return
     c1, c2, c3, c4 = st.columns([1.6, 1, 1, 1.3])
     perspektiv = c1.radio("Perspektiv", ["Lika förutsättningar", "Faktisk tidpunkt"], horizontal=True, key="rv_persp",
