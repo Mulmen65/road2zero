@@ -13,7 +13,7 @@ from road2zero.konstanter import FARG as KATFARG
 from road2zero.konstanter import KATEGORI_NAMN, NIVA, NIVA_INNEHALL, NIVA_NAMN
 from road2zero.scenario import till_json
 
-from gemensamt.common import ENHET_KORT, TRE_ENHETER, delare, fb, fmt, giltigt, i_enhet, ss
+from gemensamt.common import ENHET_KORT, TRE_ENHETER, delare, delare_ar, fb, fmt, giltigt, i_enhet, ss
 from cityscenario.scenarier import FARG, etikett, kort, markering, medtagna
 from gemensamt.diagram import CONF, INK, INK2, SURF
 from gemensamt.diagram import layout as _layout
@@ -55,7 +55,7 @@ def jamforelse(res: dict):
     c1, c2, c3 = st.columns([2, 1.4, 1])
     niva = c1.radio("Redovisningsnivå", [1, 2, 3], index=2, horizontal=True, format_func=NIVA_NAMN.get, key="jmf_niva")
     enhet = giltigt(c2.radio("Enhet i diagram och tabell", list(TRE_ENHETER), format_func=TRE_ENHETER.get, key="jmf_enhet",
-                             help="Summa över perioden för hela den exploaterade ytan, per invånare vid full utbyggnad eller per m² BTA."),
+                             help="Hela den exploaterade ytan, per invånare vid full utbyggnad (summa över perioden), per invånare och år (summan delad med personår) eller per m² BTA."),
                     list(TRE_ENHETER), "t")
     bas = giltigt(c3.selectbox("Jämför mot", med, format_func=kort, key="jmf_bas"), med, med[0], kort)
     st.caption(NIVA_INNEHALL[niva] + ". Skillnaderna anges mot det valda scenariot; lägre är bättre.")
@@ -69,11 +69,11 @@ def jamforelse(res: dict):
             st.caption(f"{r.ar()[0]}–{r.ar()[-1]} · {fmt(x['bta'])} m² BTA · {fmt(x['invanare_full'])} invånare")
             st.metric(f"Nettoutsläpp nivå {niva}", f"{fmt(x['netto'][niva])} t",
                       None if n == bas else _rel(x["netto"][niva], b["netto"][niva]), delta_color="inverse")
-            for e, d_ in (("inv", 2), ("m2", 0)):
+            for e, d_ in (("inv", 2), ("inv_ar", 2), ("m2", 0)):
                 v = i_enhet(r, x["netto"][niva], e); vb = i_enhet(res[bas], b["netto"][niva], e)
                 st.metric(f"Nivå {niva}, {TRE_ENHETER[e].replace('t CO₂e ', '').replace('kg CO₂e ', '')}",
-                          f"{fmt(v, d_)} {'t' if e == 'inv' else 'kg'}" if v is not None else "–",
-                          None if n == bas or v is None or vb is None else _fmt_delta(v - vb, d_, " t" if e == "inv" else " kg"),
+                          f"{fmt(v, d_)} {'kg' if e == 'm2' else 't'}" if v is not None else "–",
+                          None if n == bas or v is None or vb is None else _fmt_delta(v - vb, d_, " kg" if e == "m2" else " t"),
                           delta_color="inverse", help=f"{TRE_ENHETER[e]}, summa över perioden")
             slut = r.budget["slutar"][niva]
             st.metric("Budgeten förbrukad", str(slut) if slut else "Inte före slutåret")
@@ -83,6 +83,10 @@ def jamforelse(res: dict):
 
     st.plotly_chart(_per_kategori(res, med, niva, enhet), width="stretch", config=CONF)
     st.plotly_chart(_per_ar(res, med, niva, enhet), width="stretch", config=CONF)
+    alla_ar = sorted({a for n in med for a in res[n].ar()})
+    ar = st.slider("Visa ett år", alla_ar[0], alla_ar[-1], min(max(2040, alla_ar[0]), alla_ar[-1]), key="jmf_ar",
+                   help="Staplarna nedan visar utsläppen det valda året i den valda enheten. Per invånare räknas med årets invånare.")
+    st.plotly_chart(_ett_ar(res, med, niva, enhet, ar), width="stretch", config=CONF)
     c1, c2 = st.columns(2)
     with c1:
         st.plotly_chart(_mot_budget(res, med, niva), width="stretch", config=CONF)
@@ -90,7 +94,7 @@ def jamforelse(res: dict):
         st.plotly_chart(_per_invanare(res, med, niva), width="stretch", config=CONF)
 
     st.markdown(f"##### Summa per klimatkategori, {TRE_ENHETER[enhet]}")
-    dec = 2 if enhet == "inv" else 0
+    dec = 2 if enhet in ("inv", "inv_ar") else 0
     t = pd.DataFrame({etikett(n): res[n].totalt_per_kategori() / (delare(res[n], enhet) or float("nan")) for n in med})
     t = t.loc[[k for k in KATEGORI_NAMN if NIVA[k] <= niva]]
     t.loc[f"Netto nivå {niva}"] = t.sum()
@@ -106,7 +110,7 @@ def jamforelse(res: dict):
 def _per_kategori(res, med, niva, enhet="t"):
     kat = [k for k in KATEGORI_NAMN if NIVA[k] <= niva]
     fig = go.Figure()
-    dec = 2 if enhet == "inv" else 0
+    dec = 2 if enhet in ("inv", "inv_ar") else 0
     for n in med:
         tot = res[n].totalt_per_kategori()
         d = delare(res[n], enhet)
@@ -124,14 +128,50 @@ def _per_kategori(res, med, niva, enhet="t"):
 
 def _per_ar(res, med, niva, enhet="t"):
     fig = go.Figure()
-    dec = 3 if enhet == "inv" else 1 if enhet == "m2" else 0
+    dec = 3 if enhet in ("inv", "inv_ar") else 1 if enhet == "m2" else 0
     for n in med:
-        d = res[n].netto_per_niva()
-        dl = delare(res[n], enhet)
-        fig.add_scatter(x=d["ar"], y=d[f"niva{niva}"] / dl if dl else None, name=etikett(n), mode="lines",
+        r = res[n]; d = r.netto_per_niva()
+        if enhet == "inv_ar":              # per invånare och år: varje år delat med årets invånare (från 10 % av full utbyggnad)
+            grans = 0.1 * max(r.invanare.values()) if r.invanare else 0.0
+            y = [v / r.invanare[a] if r.invanare.get(a, 0) > 0 and r.invanare[a] >= grans else None
+                 for a, v in zip(d["ar"], d[f"niva{niva}"])]
+        else:
+            dl = delare(r, enhet)
+            y = d[f"niva{niva}"] / dl if dl else None
+        fig.add_scatter(x=d["ar"], y=y, name=etikett(n), mode="lines", connectgaps=False,
                         line=dict(color=FARG[n], width=2), hovertemplate=f"{n} %{{x}}: %{{y:,.{dec}f}} {ENHET_KORT[enhet]}<extra></extra>")
     fig.update_layout(hovermode="x unified")
-    return _layout(fig, "Nettoutsläpp per år", f"{NIVA_NAMN[niva]} · {TRE_ENHETER[enhet]} per år", 420, yt=TRE_ENHETER[enhet])
+    namn = {"t": "t CO₂e per år", "inv": "t CO₂e per invånare vid full utbyggnad, per år", "inv_ar": "t CO₂e per invånare och år",
+            "m2": "kg CO₂e per m² BTA och år"}[enhet]
+    fig = _layout(fig, "Nettoutsläpp per år", f"{NIVA_NAMN[niva]} · {namn}", 420, yt=namn)
+    fig.update_yaxes(tickformat=",.2f" if enhet in ("inv", "inv_ar") else ",.0f")
+    return fig
+
+
+def _ett_ar(res, med, niva, enhet, ar):
+    """Staplar per klimatkategori för ett år, i vald enhet, ett scenario per färg."""
+    kat = [k for k in KATEGORI_NAMN if NIVA[k] <= niva]
+    e = "inv" if enhet == "inv_ar" else enhet
+    namn = {"t": "t CO₂e", "inv": "t CO₂e per invånare", "m2": "kg CO₂e per m² BTA"}[e]
+    dec = 2 if e == "inv" else 0
+    fig = go.Figure()
+    summor = []
+    for n in med:
+        p = res[n].per_ar_och_kategori()
+        rad = p.loc[ar] if ar in p.index else pd.Series(dtype=float)
+        d = delare_ar(res[n], e, ar)
+        y = [float(rad.get(k, 0.0)) / d if d else None for k in kat]
+        fig.add_bar(x=kat, y=y, name=etikett(n), marker=dict(color=FARG[n], line=dict(color=SURF, width=2)),
+                    hovertemplate=f"{etikett(n)}<br>%{{x}}: %{{y:,.{dec}f}} {ENHET_KORT[e]}<extra></extra>")
+        s = sum(v for v in y if v is not None) if d else None
+        summor.append(f"{n}: {fmt(s, dec) if s is not None else '–'}")
+    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.05)
+    fig = _layout(fig, f"Utsläpp år {ar} per klimatkategori", f"{NIVA_NAMN[niva]} · {namn} år {ar} · netto " + ", ".join(summor),
+                  500, yt=namn)
+    fig.update_yaxes(tickformat=f",.{dec}f")
+    fig.update_xaxes(gridcolor="rgba(0,0,0,0)", tickangle=-25, automargin=True)
+    fig.update_layout(legend=dict(orientation="h", x=0, y=1.0, yanchor="bottom"), margin=dict(t=100))
+    return fig
 
 
 def _mot_budget(res, med, niva):

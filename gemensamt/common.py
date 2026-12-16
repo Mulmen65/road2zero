@@ -198,8 +198,9 @@ def kategori_ordning(df: pd.DataFrame, kol: str = "kategori") -> pd.DataFrame:
 
 
 # Resultat i tre enheter: hela den exploaterade ytan, per invånare och per m² BTA (summa över perioden).
-TRE_ENHETER = {"t": "t CO₂e, hela området", "inv": "t CO₂e per invånare", "m2": "kg CO₂e per m² BTA"}
-ENHET_KORT = {"t": "t", "inv": "t/inv.", "m2": "kg/m² BTA"}
+TRE_ENHETER = {"t": "t CO₂e, hela området", "inv": "t CO₂e per invånare", "inv_ar": "t CO₂e per invånare och år",
+               "m2": "kg CO₂e per m² BTA"}
+ENHET_KORT = {"t": "t", "inv": "t/inv.", "inv_ar": "t/inv. och år", "m2": "kg/m² BTA"}
 
 
 def delare(res: Resultat, enhet: str) -> float | None:
@@ -208,10 +209,19 @@ def delare(res: Resultat, enhet: str) -> float | None:
     if enhet == "inv":
         n = max(res.invanare.values()) if res.invanare else 0.0
         return n or None
+    if enhet == "inv_ar":                  # per invånare och år = summan delad med personår (invånare år för år)
+        return res.personar() or None
     if enhet == "m2":
         bta = res.bta_totalt()
         return bta / 1000 if bta else None
     return 1.0
+
+
+def delare_ar(res: Resultat, enhet: str, ar: int) -> float | None:
+    """Delare för ett enskilt år: per invånare = det årets invånare (samma för inv och inv_ar), per m² = all BTA."""
+    if enhet in ("inv", "inv_ar"):
+        return res.invanare.get(ar, 0.0) or None
+    return delare(res, enhet)
 
 
 def i_enhet(res: Resultat, t: float, enhet: str) -> float | None:
