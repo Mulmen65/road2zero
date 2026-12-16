@@ -131,6 +131,10 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   kalibrerad) summeras per CRB-grupp i `scen.mark.karta.ytor` och förloras i jämn takt under gruppens byggår med andelarna
   `mark.karta_forlust_*` (standard 100 %); biomassan bara när `scen.mark.karta.bio` = `utslapp` (standard `nej`), som kolkartan 4.20.
   Geometrierna sparas i `crb_import.geojson` för kartan.
+- **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
+  de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
+  per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland Malmös landrutor; lika steg
+  mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler).
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.

@@ -70,7 +70,10 @@ def resultatsida():
 
 
 def kartsida():
-    forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare)
+    def ytor():
+        ordning = [ss.aktiv] + [n for n in scenarier.NAMN if n != ss.aktiv]
+        return [forklaring.exploaterad_yta(ss.scenarier[n], f"Scenario {n}", scenarier.FARG[n]) for n in ordning]
+    forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare, ytor=ytor)
 
 
 FORE = {

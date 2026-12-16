@@ -33,7 +33,7 @@ export default function (component) {
     const map = L.map(rot, { scrollWheelZoom: false, zoomSnap: 0.25 });
     L.tileLayer(data.osm, { maxZoom: 19, attribution: data.attr }).addTo(map);
     const lager = {};
-    const grupp = L.featureGroup().addTo(map);
+    const grupp = L.featureGroup();
     for (const o of data.omraden) {
       const delar = o.ringar.map(r => [r.map(p => [p[1], p[0]])]);
       const poly = L.polygon(delar, { weight: 0.7, color: '#4b6b64', fillOpacity: 0.03, fillColor: '#ffffff' });
@@ -45,10 +45,34 @@ export default function (component) {
     const legend = L.control({ position: 'bottomleft' });
     legend.onAdd = () => { const d = L.DomUtil.create('div', 'r2z-legend'); return d; };
     legend.addTo(map);
-    s = parentElement.__r2z = { sig: data.sig, map, lager, grupp, legend, anpassad: false };
+    const info = L.control({ position: 'topright' });
+    info.onAdd = () => L.DomUtil.create('div', 'r2z-info');
+    info.addTo(map);
+    s = parentElement.__r2z = { sig: data.sig, map, lager, grupp, legend, info, anpassad: false, ytor: null, bild: null };
     setTimeout(() => map.invalidateSize(), 50);
   }
   s.valbar = data.valbar;
+  if (data.visaDeso && !s.map.hasLayer(s.grupp)) { s.grupp.addTo(s.map); }
+  if (!data.visaDeso && s.map.hasLayer(s.grupp)) { s.map.removeLayer(s.grupp); }
+  if (s.bild) { s.map.removeLayer(s.bild); s.bild = null; }
+  if (data.bild) {
+    s.bild = L.imageOverlay(data.bild.url, data.bild.granser, { opacity: data.bild.opacitet ?? 0.85, className: 'r2z-raster' }).addTo(s.map);
+  }
+  if (s.ytor) { s.map.removeLayer(s.ytor); s.ytor = null; }
+  if (data.ytor && data.ytor.length) {
+    s.ytor = L.featureGroup().addTo(s.map);
+    for (const y of data.ytor) {
+      L.geoJSON(y.geojson, {
+        style: f => ({ color: y.farg, weight: f.properties.klass === 'byggnad' ? 1.6 : 1.0,
+                       fillColor: y.farg, fillOpacity: data.bild ? 0.0 : (f.properties.klass === 'byggnad' ? 0.55 : 0.22) }),
+        onEachFeature: (f, l) => l.bindTooltip(`<b>${y.namn}</b><br>${f.properties.grupp || ''}`,
+                                               { sticky: true, direction: 'top', className: 'r2z-tips' })
+      }).addTo(s.ytor);
+    }
+  }
+  const ie = s.info.getContainer();
+  ie.innerHTML = data.info || '';
+  ie.style.display = data.info ? 'block' : 'none';
   const farg = {};
   for (const g of data.lager) { for (const kod of g.koder) { (farg[kod] = farg[kod] || []).push(g.farg); } }
   const valda = [];
@@ -64,13 +88,19 @@ export default function (component) {
     }
   }
   const el = s.legend.getContainer();
-  el.innerHTML = data.lager.filter(g => g.koder.length).map(g =>
-    `<div><span style="background:${g.farg}"></span>${g.namn}</div>`).join('') +
-    (data.valbar ? '<div class="r2z-hint">Klicka på en DeSO för att lägga till eller ta bort den.</div>' : '');
+  const fmt = x => x.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
+  el.innerHTML = (data.visaDeso ? data.lager.filter(g => g.koder.length).map(g =>
+    `<div><span style="background:${g.farg}"></span>${g.namn}</div>`).join('') : '') +
+    (data.ytor || []).map(y => `<div><span style="background:${y.farg}"></span>${y.namn}</div>`).join('') +
+    (data.bild ? `<div class="r2z-rubrik">${data.bild.namn}, t C/ha</div>` + data.bild.farger.map((f, i) =>
+      `<div><span style="background:${f}"></span>${i === 0 ? '≤ ' + fmt(data.bild.klasser[0]) :
+        i === data.bild.farger.length - 1 ? '> ' + fmt(data.bild.klasser[i - 1]) :
+        fmt(data.bild.klasser[i - 1]) + '–' + fmt(data.bild.klasser[i])}</div>`).join('') : '') +
+    (data.valbar && data.visaDeso ? '<div class="r2z-hint">Klicka på en DeSO för att lägga till eller ta bort den.</div>' : '');
   el.style.display = el.innerHTML ? 'block' : 'none';
   if (!s.anpassad || s.fokus !== data.fokus) {
-    const b = valda.length ? L.featureGroup(valda).getBounds() : s.grupp.getBounds();
-    if (b.isValid()) { s.map.fitBounds(b, { padding: [24, 24], maxZoom: valda.length ? 15 : 13 }); }
+    const b = s.ytor ? s.ytor.getBounds() : valda.length ? L.featureGroup(valda).getBounds() : s.grupp.getBounds();
+    if (b.isValid()) { s.map.fitBounds(b, { padding: [24, 24], maxZoom: s.ytor || valda.length ? 16 : 13 }); }
     s.anpassad = true; s.fokus = data.fokus;
   }
   setTimeout(() => s.map.invalidateSize(), 50);
@@ -84,6 +114,14 @@ _CSS = """
 .r2z-legend span {display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px;}
 .r2z-hint {color: #647579; margin-top: 3px;}
 .r2z-tips {font: 12px/1.4 system-ui, sans-serif; color: #183b3b;}
+.r2z-rubrik {font-weight: 600; margin-top: 4px;}
+.r2z-raster {image-rendering: pixelated;}
+.r2z-info {background: rgba(255,255,255,.95); border-radius: 10px; padding: 10px 12px; font: 12px/1.45 system-ui, sans-serif;
+  color: #17211d; box-shadow: 0 1px 2px rgba(16,40,32,.06), 0 1px 8px rgba(16,40,32,.08); border: 1px solid #dde3e0; max-width: 270px;}
+.r2z-info h4 {margin: 0 0 4px; font-size: 12px; color: #5b6762; font-weight: 600;}
+.r2z-info .tal {font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums;}
+.r2z-info table {border-collapse: collapse; width: 100%; margin-top: 4px;}
+.r2z-info td {padding: 1px 0;} .r2z-info td + td {text-align: right; font-variant-numeric: tabular-nums;}
 """
 
 
@@ -104,17 +142,22 @@ def _tips(d: dict) -> str:
 
 
 def karta(kommuner: list[str], lager: list[dict], *, nyckel: str, valbar: bool = False, on_klick=None, hojd: int = 540,
-          fokus: str = "") -> str | None:
+          fokus: str = "", visa_deso: bool = True, ytor: list[dict] | None = None, bild: dict | None = None,
+          info: str = "") -> str | None:
     """Ritar kommunernas DeSO med lagren ovanpå.
 
     lager: [{"namn": "Planområdet", "farg": "#167567", "koder": ["1280C1780", ...]}].
     valbar: klick på en DeSO anropar on_klick (som kan läsa DeSO-koden med klickad(nyckel)).
     fokus: ändras värdet zoomar kartan om till lagren.
+    visa_deso: DeSO-gränserna ritas (annars bara bakgrundskartan och ytorna).
+    ytor: [{"namn": "Scenario A", "farg": "#2a78d6", "geojson": FeatureCollection}] (exploaterade ytor ur CRB).
+    bild: rasterlager ur kolkarta.rasterbild(); info: HTML i rutan uppe till höger.
     Returnerar koden för den DeSO som klickades i den här körningen, annars None."""
     kommuner = [k for k in dict.fromkeys(kommuner) if k]
     omraden = [{"kod": d["kod"], "ringar": d["ringar"], "tips": _tips(d)} for k in kommuner for d in geodata.deso(k)]
     data = {"omraden": omraden, "lager": [{**g, "koder": geodata.giltiga(g["koder"])} for g in lager], "valbar": valbar,
-            "hojd": hojd, "sig": ",".join(kommuner), "fokus": fokus, "osm": OSM, "attr": OSM_ATTR}
+            "hojd": hojd, "sig": ",".join(kommuner), "fokus": fokus, "osm": OSM, "attr": OSM_ATTR,
+            "visaDeso": visa_deso, "ytor": ytor or [], "bild": bild, "info": info}
     res = _komponent()(key=nyckel, data=data, height=hojd + 4, on_klick_change=on_klick or (lambda: None))
     return klickad(res)
 

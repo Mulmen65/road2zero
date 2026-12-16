@@ -161,3 +161,73 @@ def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict |
     for r in rader:
         r.update(per.get(r["id"], {"soc_t": 0.0, "dom_t": 0.0, "bio_t": 0.0, "ha": 0.0}))
     return pooler(alla, m)
+
+
+# ---------- kartlager ----------
+POOLER = {"soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa (Vegetation)", "kol": "Markkol och DOM"}
+PCT = (0.05, 0.25, 0.5, 0.75, 0.95)
+KLASSFARG = ("#f1eedc", "#cfdca5", "#a3c98a", "#7fb77e", "#2f8a6a", "#1b4f5c")   # kolkartans gröna skala, låg → hög
+
+
+def _varden(pool: str, m: dict) -> np.ndarray:
+    """t C/ha per 10 m-ruta för poolen (biomassan efter takandel)."""
+    if pool == "kol":
+        return (m["soc"].astype(np.float32) + m["dom"]) / 10
+    if pool == "bio":
+        return m["bio"].astype(np.float32) * (100 - m["tak"].astype(np.float32)) / 1000
+    return m[pool].astype(np.float32) / 10
+
+
+@lru_cache(maxsize=8)
+def klassgranser(pool: str) -> tuple[float, ...]:
+    """Percentilgränser (5, 25, 50, 75 och 95 %) bland Malmös landrutor med värde > 0, som kolkartans percentilkarta."""
+    m = ladda()
+    v = _varden(pool, m)[m["land"]]
+    v = v[v > 0]
+    q = np.quantile(v, PCT, method="closest_observation")
+    if len(np.unique(q)) < len(q):        # SLU:s markkol är klassad, så percentilerna sammanfaller: lika steg mellan 5 och 95 %
+        q = np.linspace(q[0], q[-1], len(PCT))
+    return tuple(round(float(x), 1) for x in q)
+
+
+def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: dict | None = None) -> dict | None:
+    """PNG (data-URI) i WGS 84 över ytornas utbredning plus marginal, färgad i percentilklasser. None utanför kartan."""
+    import base64
+    import io
+
+    from PIL import Image
+    m = m or ladda()
+    lon, lat = [], []
+    for g in ytor_geojson:
+        for r in _ringar(g):
+            for p in r:
+                lon.append(p[0]); lat.append(p[1])
+    if not lon:
+        return None
+    N0, E0 = fram(min(lat), min(lon)); N1, E1 = fram(max(lat), max(lon))
+    dlat = marginal_m / 111320
+    dlon = marginal_m / (111320 * math.cos(math.radians((min(lat) + max(lat)) / 2)))
+    la0, la1, lo0, lo1 = min(lat) - dlat, max(lat) + dlat, min(lon) - dlon, max(lon) + dlon
+    # cirka 4 m per bildpunkt, så att 10 m-rutorna syns skarpt
+    h = int(min(1400, max(50, (la1 - la0) * 111320 / 4)))
+    w = int(min(1400, max(50, (lo1 - lo0) * 111320 * math.cos(math.radians(la0)) / 4)))
+    LA, LO = np.meshgrid(np.linspace(la1, la0, h), np.linspace(lo0, lo1, w), indexing="ij")
+    N, E = fram(LA, LO)
+    c = ((E - m["x0"]) // m["cell"]).astype(np.int64)
+    r = ((m["y0"] - N) // m["cell"]).astype(np.int64)
+    inne = (c >= 0) & (c < m["bredd"]) & (r >= 0) & (r < m["hojd"])
+    if not inne.any():
+        return None
+    rc, cc = np.clip(r, 0, m["hojd"] - 1), np.clip(c, 0, m["bredd"] - 1)
+    v = _varden(pool, m)[rc, cc]
+    land = m["land"][rc, cc] & inne
+    gr = klassgranser(pool)
+    klass = np.searchsorted(np.asarray(gr), v, side="left")
+    farg = np.array([[int(f[i:i + 2], 16) for i in (1, 3, 5)] for f in KLASSFARG], dtype=np.uint8)
+    rgba = np.zeros((h, w, 4), dtype=np.uint8)
+    rgba[..., :3] = farg[klass]
+    rgba[..., 3] = np.where(land & (v > 0), 215, 0)
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+    return {"url": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii"),
+            "granser": [[la0, lo0], [la1, lo1]], "klasser": gr, "farger": KLASSFARG, "namn": POOLER[pool]}
