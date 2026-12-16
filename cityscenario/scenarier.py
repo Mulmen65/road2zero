@@ -151,10 +151,18 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
-    sb.caption("Varje scenario har en egen ruta: en CRB-, JSON- eller Excelfil som släpps i rutan för A läses till scenario A, "
-               "och så vidare. En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
+    sb.caption("Varje scenario har en egen rad: spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
+               "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
         sb.markdown(f"<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'>{markering(n)}</div>", unsafe_allow_html=True)
+        p = ss.scenarier[n]["projekt"]
+        fnamn = f"road2zero_{n}_{p['namn']}".replace(" ", "_")
+        c1, c2, c3 = sb.columns(3)
+        c1.download_button("JSON", data=till_json(ss.scenarier[n]).encode("utf-8"), file_name=fnamn + ".json",
+                           mime="application/json", width="stretch", key=f"spara_json_{n}", help=f"Spara scenario {n} som JSON")
+        c2.download_button("Excel", data=lambda n=n: till_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
+                           width="stretch", key=f"spara_xlsx_{n}", help=f"Spara scenario {n} som Excel")
+        c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
         fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx"], key=f"upp_{n}_{ss.versioner[n]}",
                                label_visibility="collapsed",
                                help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall.")
@@ -182,21 +190,13 @@ def sidopanel(resultat: dict):
     c1, c2 = sb.columns(2)
     c1.download_button("Alla tre (JSON)", data=json.dumps(paket, ensure_ascii=False, indent=2).encode("utf-8"),
                        file_name="road2zero_scenarier.json", mime="application/json", width="stretch")
-    c2.download_button("Alla tre (Excel)", data=_excel_alla(), file_name="road2zero_scenarier.xlsx", mime=XLSX, width="stretch")
+    c2.download_button("Alla tre (Excel)", data=_excel_alla, file_name="road2zero_scenarier.xlsx", mime=XLSX, width="stretch")
 
     sb.divider()
-    sb.markdown(f"##### Scenario {a}")
-    p = ss.scenarier[a]["projekt"]
-    c1, c2 = sb.columns(2)
-    c1.download_button(f"Spara {a} (JSON)", data=till_json(ss.scenarier[a]).encode("utf-8"),
-                       file_name=f"road2zero_{a}_{p['namn']}.json".replace(" ", "_"), mime="application/json", width="stretch")
-    c2.download_button(f"Spara {a} (Excel)", data=till_excel({a: ss.scenarier[a]}),
-                       file_name=f"road2zero_{a}_{p['namn']}.xlsx".replace(" ", "_"), mime=XLSX, width="stretch")
+    sb.markdown(f"##### Kopiera till scenario {a}")
     andra = [n for n in NAMN if n != a]
     fran = giltigt(sb.selectbox("Kopiera från", andra, key="kopiera_fran", format_func=kort), andra, andra[0], kort)
     if sb.button(f"Kopiera till scenario {a}", width="stretch", help=f"Ersätter scenario {a} med en kopia av det valda scenariot"):
         kopia = fran_json(till_json(ss.scenarier[fran]), fb())
         kopia["projekt"]["namn"] = f"{kopia['projekt']['namn']} (kopia)"
         satt(a, kopia); st.rerun()
-    if sb.button(f"Töm scenario {a}", width="stretch"):
-        satt(a, _nytt(a)); st.rerun()
