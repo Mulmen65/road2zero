@@ -84,6 +84,11 @@ ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvänd
 förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
 under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
 
+**Karta och bilar (Malmö):** Karta & områden visar ytorna på OpenStreetMap (DeSO-gränserna tänds vid behov) och kolet
+i marken per 10 m-ruta. Under Indata → 4 Mobilitet väljs bilar per hushåll som kommunens värde, täthet och läge (kolkartans
+statistiska modell över Malmös DeSO), värdet i områdets DeSO i dag, P-tal eller eget värde, och körsträckan som kommunens
+värde, Vägvis skattning per DeSO (kollektivtrafik, avstånd till centrum och dagligvaror, inkomst) eller eget värde.
+
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
 Anläggningsytorna räknas med vald ytschablon. Exempelvis föreslås bostadsgård för kvartersytor och park för planteringsstråk.

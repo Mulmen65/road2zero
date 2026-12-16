@@ -135,6 +135,11 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland Malmös landrutor; lika steg
   mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler).
+- **Hushållens bilar (0.20.0):** `mobilitet.bilmetod` kommun | modell | deso | ptal | egen och `mobilitet.kmmetod` kommun | deso | egen.
+  Gränssnittet räknar fram `bilar_per_hushall` och `km_per_bil` (motorn oförändrad). Modell = kolkartans WLS över Malmös 209 DeSO
+  (ln hushåll/ha + km från hushållsviktad mittpunkt till Malmö C, vikt hushåll, klämd till min–max; `kolkarta.bilmodell`), täthet =
+  hushåll vid full utbyggnad / CRB-ytornas area. deso = areaviktat över DeSO under ytorna. ptal = bilar per hushåll lika med
+  P-talet (bilplatser per bostad), påverkar inte körsträckan. Körsträcka deso = Vägvis B_gtfs (kollektivtrafik, avstånd, inkomst).
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.

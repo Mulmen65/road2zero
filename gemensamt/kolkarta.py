@@ -231,3 +231,89 @@ def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: 
     Image.fromarray(rgba, "RGBA").save(buf, "PNG")
     return {"url": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii"),
             "granser": [[la0, lo0], [la1, lo1]], "klasser": gr, "farger": KLASSFARG, "namn": POOLER[pool]}
+
+
+# ---------- läge och hushållens bilar (Malmö), som kolkartans flik Kol och vägtrafik ----------
+def _wls(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> np.ndarray:
+    W = np.sqrt(w)[:, None]
+    return np.linalg.lstsq(X * W, y * W[:, 0], rcond=None)[0]
+
+
+@lru_cache(maxsize=1)
+def bilmodell() -> dict:
+    """Bilar per hushåll = b0 + b1 · ln(hushåll per ha) + b2 · km till Malmö C, viktad med hushållen, anpassad på Malmös DeSO.
+    Skattningen hålls inom Malmös lägsta och högsta värde i dag."""
+    ds = [d for d in ladda()["deso"] if d["hushall"] > 0 and d["ha"] > 0]
+    X = np.array([[1.0, math.log(max(d["hushall"] / d["ha"], 1.0)), d["km_till_centrum"]] for d in ds])
+    y = np.array([d["bilar"] / d["hushall"] for d in ds])
+    w = np.array([float(d["hushall"]) for d in ds])
+    b = _wls(X, y, w)
+    pred = X @ b
+    my = float((w * y).sum() / w.sum())
+    r2 = 1 - float((w * (y - pred) ** 2).sum()) / float((w * (y - my) ** 2).sum())
+    hh, bil = w.sum(), sum(d["bilar"] for d in ds)
+    km = sum(d["bilar"] * (d["km_per_bil_kommun"] or 0) for d in ds) / bil
+    return {"beta": [float(x) for x in b], "r2": r2, "n": len(ds), "min": float(y.min()), "max": float(y.max()),
+            "malmo_bph": float(bil / hh), "malmo_km": float(km)}
+
+
+def bilar_per_hushall(tathet: float, dist_km: float) -> float:
+    m = bilmodell()
+    v = m["beta"][0] + m["beta"][1] * math.log(max(tathet, 1.0)) + m["beta"][2] * dist_km
+    return min(m["max"], max(m["min"], v))
+
+
+def lage(fc: dict) -> dict | None:
+    """Ytornas läge: area (ha, överlapp räknas en gång), avstånd från ytornas tyngdpunkt till Malmö C och DeSO med andel av arean."""
+    from shapely.geometry import Point, shape
+    from shapely.ops import unary_union
+    m = ladda()
+    delar = []
+    for f in (fc or {}).get("features", []):
+        g = f.get("geometry") or {}
+        polys = [g["coordinates"]] if g.get("type") == "Polygon" else g.get("coordinates", []) if g.get("type") == "MultiPolygon" else []
+        for p in polys:
+            ringar = []
+            for r in p:
+                a = np.asarray(r, dtype=float)
+                N, E = fram(a[:, 1], a[:, 0])
+                ringar.append(list(zip(E, N)))
+            if len(ringar[0]) >= 3:
+                delar.append(shape({"type": "Polygon", "coordinates": ringar}).buffer(0))
+    if not delar:
+        return None
+    u = unary_union(delar)
+    if u.is_empty:
+        return None
+    c = u.centroid
+    mcN, mcE = fram(*m["malmo_c"])
+    # DeSO: hushållsviktad mittpunkt i varje DeSO är känd; ytornas andel per DeSO tas efter närmaste DeSO-mittpunkt i SCB-gränserna
+    from . import geodata
+    per = {}
+    for d in geodata.deso("1280"):
+        ring = []
+        for rr in d["ringar"]:
+            a = np.asarray(rr, dtype=float)
+            N, E = fram(a[:, 1], a[:, 0])
+            ring.append(shape({"type": "Polygon", "coordinates": [list(zip(E, N))]}).buffer(0))
+        dp = unary_union(ring)
+        if dp.intersects(u):
+            a = dp.intersection(u).area
+            if a > 0:
+                per[d["kod"]] = a
+    tot = sum(per.values())
+    deso = sorted(({"kod": k_, "andel": v / tot} for k_, v in per.items()), key=lambda x: -x["andel"]) if tot else []
+    return {"ha": u.area / 10000, "dist_km": float(math.hypot(c.x - mcE, c.y - mcN)) / 1000, "deso": deso,
+            "i_malmo": bool(deso)}
+
+
+def deso_varden(deso: list[dict]) -> dict | None:
+    """Areaviktade värden för ytornas DeSO: bilar per hushåll i dag och Vägvis körsträcka per bil (skattad per DeSO och kommunvärdet)."""
+    per = {d["kod"]: d for d in ladda()["deso"]}
+    rad = [(per[x["kod"]], x["andel"]) for x in deso if x["kod"] in per and per[x["kod"]]["hushall"] > 0]
+    if not rad:
+        return None
+    s = sum(a for _, a in rad)
+    return {"bph": sum(d["bilar"] / d["hushall"] * a for d, a in rad) / s,
+            "km_deso": sum(d["km_per_bil_deso"] * a for d, a in rad) / s,
+            "km_kommun": sum((d["km_per_bil_kommun"] or 0) * a for d, a in rad) / s}

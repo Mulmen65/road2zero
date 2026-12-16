@@ -288,6 +288,7 @@ def _anvand_deso():
         return
     mob = ss.scen["mobilitet"]
     mob["kommunvarden"] = False
+    mob["bilmetod"] = mob["kmmetod"] = "egen"
     mob["bilar_per_hushall"] = round(s["bilar_per_hushall"], 4)
     mob["km_per_bil"] = float(round(s["km_per_bil"]))
     kalla_ = geodata.kalla()
@@ -299,6 +300,7 @@ def _anvand_deso():
 def _anvand_kommun():
     mob = ss.scen["mobilitet"]
     mob["kommunvarden"] = True
+    mob["bilmetod"] = mob["kmmetod"] = "kommun"
     mob.pop("kalla_deso", None)
     kf = fb().kommuner
     r = kf[kf["kommun"] == ss.scen["projekt"]["kommun"]]

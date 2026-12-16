@@ -75,3 +75,23 @@ def test_aldre_fil_far_tom_karta():
     s = json.loads(till_json(crb.tomt(ladda())))
     del s["mark"]["karta"]
     assert fran_json(json.dumps(s))["mark"]["karta"] == {"ytor": [], "bio": "nej"}
+
+
+def test_bilmodell_som_kolkartan():
+    m = kolkarta.bilmodell()
+    assert m["n"] == 209 and m["r2"] > 0.6 and m["beta"][1] < 0 and m["beta"][2] > 0
+    assert m["malmo_bph"] == pytest.approx(0.5813, abs=1e-4) and m["malmo_km"] == pytest.approx(11892)
+    for t in (1, 10, 100, 1000):
+        for d in (0, 5, 20):
+            assert m["min"] <= kolkarta.bilar_per_hushall(t, d) <= m["max"]
+    assert kolkarta.bilar_per_hushall(100, 2) < kolkarta.bilar_per_hushall(10, 8)
+
+
+def test_lage_och_deso_for_ytor():
+    fc = {"features": [{"geometry": ruta(13.065, 55.5715)}, {"geometry": ruta(13.0654, 55.5718)}]}
+    lg = kolkarta.lage(fc)
+    assert lg["i_malmo"] and 0 < lg["ha"] < 2 and 4 < lg["dist_km"] < 8
+    assert sum(x["andel"] for x in lg["deso"]) == pytest.approx(1)
+    v = kolkarta.deso_varden(lg["deso"])
+    assert v["bph"] > 0 and v["km_deso"] > 5000
+    assert kolkarta.lage({"features": [{"geometry": ruta(18.0, 59.3)}]})["i_malmo"] is False
