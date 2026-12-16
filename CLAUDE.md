@@ -152,6 +152,12 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (trafik = transport − flyg, mark = investeringar × nybyggnadsandel, delat med hela fotavtrycket; `budgetandelar.csv`).
   Förval som kolkartan: Weber m.fl. 2026, 1,7 °C, metan −30 % (452 Gt från 2026), Malmös andelar, t.o.m. 2050; valen i
   `scen.budget.yta` och i CityScenario samma för alla tre. `mark.karta.bio` = `budget` drar biomassan från markens budget.
+  Alla kategorier (0.23.0, användarens val): `scen.budget.yta.kategorier` (standard mark och trafik) och `andelar` (egen andel i
+  procent per kategori; `andel_trafik`/`andel_mark` läses fortfarande). Standardandel per post i `budgetandelar.csv`, delat med hela
+  fotavtrycket: Energi = boende, Flygresor = flyg, Matkonsumtion = livsmedel (1,08 t, SEI 2026, samma för alla områden),
+  Övrig konsumtion = hushåll − boende − transport − livsmedel, Offentliga investeringar = offentlig konsumtion, Anläggning =
+  investeringar × anläggningarnas andel × nybyggnad (`anlaggningsandel()`); Byggnad och Förändrad markanvändning delar
+  investeringar × nybyggnadsandel lika när båda väljs (modellval, `DELAD_POST`). Negativa utsläpp får ingen budget.
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.

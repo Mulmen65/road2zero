@@ -2,20 +2,27 @@
 budget och Malmö kolkartas originalvy."""
 import os
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from road2zero import omradesbudget
+from road2zero.konstanter import KATEGORI_NAMN
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
 from .common import _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss
 from .varumarke import kpi, kpi_rad
 
-VYER = {"yta": "Exploaterad yta: mark och trafik", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
+VYER = {"yta": "Exploaterad yta: valda kategorier", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
 KALLOR = {"weber": "Weber m.fl. (2026)", "forster": "Forster m.fl. (2026)"}
 TEMP = ["1,5", "1,6", "1,7", "1,8", "1,9", "2,0"]
 OMRADEN = {"Malmö": "Malmö", "Skåne": "Skåne", "Sverige": "Sverige", "egna": "Egna andelar"}
+OMRADEN_STD = ["Malmö", "Skåne", "Sverige"]
+POST = {"Byggnad": "Investeringar × nybyggnad", "Energi": "Boende", "Anläggning": "Investeringar × anläggningar, nybyggnad",
+        "Förändrad markanvändning": "Investeringar × nybyggnad", "Mobilitet och transport": "Transport utan flyg",
+        "Flygresor": "Flyg", "Matkonsumtion": "Livsmedel", "Övrig konsumtion": "Hushållens övriga konsumtion",
+        "Offentliga investeringar": "Offentlig konsumtion", "Negativa utsläpp": "Ingen budget (räknas av)"}
 
 
 def _scenarier() -> dict[str, dict]:
@@ -49,20 +56,40 @@ def _val_yta():
         v["sannolikhet"] = int(c3.select_slider("Sannolikhet (%)", [10, 17, 33, 50, 67, 83, 90], value=int(v["sannolikhet"]),
                                                 key=k("yta/p")))
     v["slutar"] = int(c4.slider("Till och med år", 2030, 2100, int(v["slutar"]), 1, key=k("yta/slut")))
-    c1, c2, c3 = st.columns([1.1, 1, 1])
-    omr = "egna" if v["andel_trafik"] is not None else v["omrade"]
-    omr = giltigt(c1.radio("Mark och trafiks andel av budgeten", list(OMRADEN), format_func=OMRADEN.get, horizontal=True,
-                           index=list(OMRADEN).index(omr), key=k("yta/omr")), list(OMRADEN), "Malmö", OMRADEN.get)
-    std = omradesbudget.andelar(fb(), v["omrade"] if omr == "egna" else omr)
-    if omr == "egna":
-        t0 = v["andel_trafik"] if v["andel_trafik"] is not None else round(std["trafik"] * 100, 1)
-        m0 = v["andel_mark"] if v["andel_mark"] is not None else round(std["mark"] * 100, 1)
-        v["andel_trafik"] = c2.slider("Trafik (%)", 0.0, 30.0, float(t0), 0.1, key=k("yta/aT"))
-        v["andel_mark"] = c3.slider("Mark (%)", 0.0, 30.0, float(m0), 0.1, key=k("yta/aM"))
+    c1, c2 = st.columns([1, 2.2])
+    omr = giltigt(c1.radio("Standardandelar för", list(OMRADEN_STD), horizontal=True, index=list(OMRADEN_STD).index(v["omrade"])
+                           if v["omrade"] in OMRADEN_STD else 0, key=k("yta/omr"),
+                           help="Kategoriernas andel av konsumtionsutsläppen i Konsumtionskompassen för Malmö, Skåne eller Sverige."),
+                  list(OMRADEN_STD), "Malmö")
+    v["omrade"] = omr
+    alla = [x for x in KATEGORI_NAMN]
+    valda = c2.multiselect("Klimatkategorier i budgeten", alla, default=[x for x in v["kategorier"] if x in alla], key=k("yta/kat"),
+                           help="Utsläppen i de valda kategorierna jämförs med summan av deras andelar av budgeten. Standard som "
+                                "Malmö kolkarta: Förändrad markanvändning och Mobilitet och transport.")
+    v["kategorier"] = [x for x in alla if x in valda]
+    for gammal, kat in (("andel_trafik", "Mobilitet och transport"), ("andel_mark", "Förändrad markanvändning")):
+        if v.get(gammal) is not None:              # äldre sparade egna andelar
+            v["andelar"].setdefault(kat, v[gammal])
+        v[gammal] = None
+    if v["kategorier"]:
+        std = omradesbudget.andelar(fb(), omr)["kategori"]
+        ber = omradesbudget.andel_per_kategori(fb(), {**v, "andelar": {}})
+        akt = omradesbudget.andel_per_kategori(fb(), v)
+        df = pd.DataFrame([{"Klimatkategori": x, "Standard (%)": round(ber[x] * 100, 2), "Andel (%)": round(akt[x] * 100, 2),
+                            "Post i fotavtrycket": POST.get(x, "")} for x in v["kategorier"]])
+        ny = st.data_editor(df, hide_index=True, width="stretch", key=k("yta/andelar/" + omr + "/" + "|".join(v["kategorier"])),
+                            disabled=["Klimatkategori", "Standard (%)", "Post i fotavtrycket"], column_config={
+                                "Andel (%)": st.column_config.NumberColumn(min_value=0.0, max_value=100.0, step=0.01, format="%.2f",
+                                                                           help="Kategorins andel av de nya invånarnas budget. "
+                                                                                "Ändra för att ange en egen andel."),
+                                "Standard (%)": st.column_config.NumberColumn(format="%.2f")})
+        v["andelar"] = {r["Klimatkategori"]: float(r["Andel (%)"]) for _, r in ny.iterrows()
+                        if pd.notna(r["Andel (%)"]) and abs(float(r["Andel (%)"]) - r["Standard (%)"]) > 0.005}
+        summa = sum(omradesbudget.andel_per_kategori(fb(), v).values())
+        st.caption(f"Valda kategorier får tillsammans {fmt(summa * 100, 1)} % av de nya invånarnas budget. Byggnad och Förändrad "
+                   "markanvändning delar nybyggnationens post och får halva var när båda väljs.")
     else:
-        v["omrade"], v["andel_trafik"], v["andel_mark"] = omr, None, None
-        c2.metric("Trafik", f"{fmt(std['trafik'] * 100, 1)} %")
-        c3.metric("Mark", f"{fmt(std['mark'] * 100, 1)} %")
+        st.warning("Välj minst en klimatkategori.")
     for scen in _scenarier().values():
         scen.setdefault("budget", {})["yta"] = dict(v)
 
@@ -95,20 +122,21 @@ def ytbudget(_res=None):
         rubrik = (f"Scenario {namn} · " if namn else "") + scen["projekt"]["namn"]
         st.markdown(f"##### {rubrik}")
         kvar = o["budget_t"] - o["utslapp_t"]
-        kpi_rad([
-            kpi(f"Mark och trafik mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
-                f"{fmt(o['utslapp_t'])} t CO₂e mot {fmt(o['budget_t'])} t ({_per(o, o['utslapp_t'])}). " +
-                ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
-                farg=_farg(namn) or ("#1f6a50" if o["kvot"] <= 1 else "#a4442c")),
-            kpi("Förändrad markanvändning", fmt(o["mark_t"]), "t CO₂e",
-                f"<b>{_per(o, o['mark_t'])}</b><br>Markens budget {fmt(o['budget_mark_t'] / 1000, 1)} kt ({fmt(o['andel']['mark'] * 100, 1)} %)"
-                + (f", efter avdrag för biomassa {fmt(o['avdrag_t'] / 1000, 1)} kt" if o["avdrag_t"] else "")),
-            kpi("Hushållens bilar", fmt(o["trafik_t"]), "t CO₂e",
-                f"<b>{_per(o, o['trafik_t'])}</b><br>Trafikens budget {fmt(o['budget_trafik_t'] / 1000, 1)} kt ({fmt(o['andel']['trafik'] * 100, 1)} %)"),
-            kpi("Budgeten förbrukad", str(o["forbrukad"] or "—"), "",
-                "Året då ackumulerade utsläpp passerar hela periodens budget." if o["forbrukad"] else
-                f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else "")),
-        ])
+        kort = [kpi(f"Valda kategorier mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
+                    f"{fmt(o['utslapp_t'])} t CO₂e mot {fmt(o['budget_t'])} t ({_per(o, o['utslapp_t'])}). " +
+                    ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
+                    farg=_farg(namn) or ("#1f6a50" if o["kvot"] <= 1 else "#a4442c")),
+                kpi("Budgeten förbrukad", str(o["forbrukad"] or "—"), "",
+                    "Året då ackumulerade utsläpp passerar hela periodens budget." if o["forbrukad"] else
+                    f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else ""))]
+        for kat, x in o["kategorier"].items():
+            g = x["utslapp_t"] / x["budget_t"] if x["budget_t"] > 0 else None
+            kort.append(kpi(kat, fmt(x["utslapp_t"]), "t CO₂e",
+                            f"<b>{_per(o, x['utslapp_t'])}</b><br>Budget {fmt(x['budget_t'])} t ({fmt(x['andel'] * 100, 1)} %)"
+                            + (f", {fmt(g, 1)} gånger" if g is not None else "")
+                            + (f", efter avdrag för biomassa {fmt(o['avdrag_t'])} t" if kat == "Förändrad markanvändning" and o["avdrag_t"] else "")))
+        for i in range(0, len(kort), 4):
+            kpi_rad(kort[i:i + 4], 4)
     fig = go.Figure()
     for namn, (scen, o) in utfall.items():
         t = o["tabell"]
@@ -118,25 +146,28 @@ def ytbudget(_res=None):
                         hovertemplate="%{x}: %{y:,.0f} t CO₂e<extra></extra>")
         fig.add_scatter(x=t["ar"], y=t["budget_kum"], name=f"{etikett}: budget", line=dict(color=f, width=1.6, dash="dot"),
                         hovertemplate="%{x}: %{y:,.0f} t CO₂e<extra></extra>")
-    diagram.layout(fig, "Ackumulerat: mark och trafik mot budgeten",
-                   f"{o0['kalla']}. Budget = nya invånare × budget per person × andel för mark och trafik.", hojd=430)
+    diagram.layout(fig, "Ackumulerat: valda kategorier mot budgeten",
+                   f"{o0['kalla']}. Budget = nya invånare × budget per person × summan av kategoriernas andelar.", hojd=430)
     st.plotly_chart(fig, width="stretch", config=diagram.CONF)
     with st.expander("År för år"):
         for namn, (scen, o) in utfall.items():
-            t = o["tabell"][["ar", "invanare", "per_person_t", "mark", "trafik", "budget_mark", "budget_trafik",
-                             "utslapp_kum", "budget_kum"]].rename(columns={
-                "ar": "År", "invanare": "Invånare", "per_person_t": "Budget per person (t)", "mark": "Mark (t)",
-                "trafik": "Bilar (t)", "budget_mark": "Markens budget (t)", "budget_trafik": "Trafikens budget (t)",
-                "utslapp_kum": "Utsläpp ackumulerat (t)", "budget_kum": "Budget ackumulerad (t)"})
+            tab = o["tabell"]
+            kol = ["ar", "invanare", "per_person_t"] + [c for c in tab.columns if c.startswith(("utslapp|", "budget|"))] + ["utslapp_kum", "budget_kum"]
+            namn_kol = {"ar": "År", "invanare": "Invånare", "per_person_t": "Budget per person (t)",
+                        "utslapp_kum": "Utsläpp ackumulerat (t)", "budget_kum": "Budget ackumulerad (t)"}
+            namn_kol |= {c: f"{c.split('|')[1]} (t)" for c in kol if c.startswith("utslapp|")}
+            namn_kol |= {c: f"Budget {c.split('|')[1].lower()} (t)" for c in kol if c.startswith("budget|")}
+            t = tab[kol].rename(columns=namn_kol)
             if namn:
                 st.markdown(f"**Scenario {namn}**")
             st.dataframe(t, hide_index=True, width="stretch",
                          column_config={c: st.column_config.NumberColumn(format="localized") for c in t.columns if c != "År"})
     st.caption(f"Global budget {fmt(o0['global_gt'])} Gt CO₂ från 2026 ({o0['kalla']}; {o0['bana'].lower()}). Budget per person och år "
                f"som i resten av Road2Zero ({kalla_text('FORSTER2026')}, {kalla_text('UNWPP2024')}), med påslag för andra växthusgaser. "
-               f"Andelarna är mark och trafiks del av konsumtionsutsläppen ({kalla_text('KK2022')}, {kalla_text('SEI2026')}): trafik = "
-               "hushållens transport utan flyg, mark = nybyggnationens del av investeringarna. Utsläppen är kategorierna Förändrad "
-               "markanvändning och Mobilitet och transport. De nya invånarna får budget först när de flyttar in; utsläpp före 2026 "
+               f"Andelarna är kategoriernas del av konsumtionsutsläppen ({kalla_text('KK2022')}, {kalla_text('SEI2026')}): Energi = boende, "
+               "Mobilitet och transport = hushållens transport utan flyg, Flygresor = flyg, Matkonsumtion = livsmedel, Övrig konsumtion = "
+               "hushållens övriga konsumtion, Offentliga investeringar = offentlig konsumtion, Byggnad och Förändrad markanvändning = "
+               "nybyggnationens del av investeringarna (delas lika när båda väljs), Anläggning = anläggningarnas del. De nya invånarna får budget först när de flyttar in; utsläpp före 2026 "
                "räknas men ger ingen budget. Weber m.fl. står bara i en figur; tolkningen (linjärt i metanminskningen och temperaturen) "
                f"är densamma som i Malmö kolkarta ({kalla_text('WEBER2026')}).")
 
@@ -149,8 +180,8 @@ def visa(fore=None):
     if vy == "yta":
         if fore:
             fore()
-        st.caption("Som Malmö kolkarta: utsläppen från förändrad markanvändning och de nya hushållens bilar jämförs med den del av "
-                   "de nya invånarnas klimatbudget som mark och trafik får.")
+        st.caption("Som Malmö kolkarta: utsläppen i de valda klimatkategorierna jämförs med den del av de nya invånarnas "
+                   "klimatbudget som kategorierna får. Standard är förändrad markanvändning och de nya hushållens bilar.")
         _val_yta()
         senare(ytbudget)
         return

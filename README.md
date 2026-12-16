@@ -92,7 +92,8 @@ värde, Vägvis skattning per DeSO (kollektivtrafik, avstånd till centrum och d
 **Klimatbudget för den exploaterade ytan:** sidan Klimatbudget visar som standard utsläppen från förändrad markanvändning och
 hushållens bilar mot den del av de nya invånarnas klimatbudget som mark och trafik får (Konsumtionskompassen 2022: trafik 10,4 %,
 mark 5,1 %), med samma metod och förval som Malmö kolkarta (Weber m.fl. 2026, 1,7 °C, metan −30 %, till och med 2050).
-Forster m.fl. 2026, andra temperaturer, Skånes eller Sveriges andelar och egna andelar går att välja. I CityScenario visas de tre
+Forster m.fl. 2026, andra temperaturer, Skånes eller Sveriges andelar och egna andelar går att välja. Sedan 0.23.0 kan alla
+klimatkategorier tas med, var och en med en förifylld andel av budgeten (Konsumtionskompassen) som går att ändra. I CityScenario visas de tre
 scenarierna sida vid sida.
 
 **Gränssnitt i CityScenario (0.22.0):** som Malmö kolkarta, med en mörkgrön rubrik överst (Road2Zero-logotypen,

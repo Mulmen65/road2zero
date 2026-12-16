@@ -217,8 +217,8 @@ def kpi(rubrik: str, tal: str, enhet: str = "", text: str = "", huvud: bool = Fa
             f'<div class="tal">{tal}<small>{escape(enhet)}</small></div>' + (f"<p>{text}</p>" if text else "") + "</div>")
 
 
-def kpi_rad(kort_html: list[str]):
-    st.markdown(f'<div class="r2z-kpirad" style="grid-template-columns:repeat({len(kort_html)},minmax(0,1fr))">'
+def kpi_rad(kort_html: list[str], kolumner: int | None = None):
+    st.markdown(f'<div class="r2z-kpirad" style="grid-template-columns:repeat({kolumner or len(kort_html)},minmax(0,1fr))">'
                 + "".join(kort_html) + "</div>", unsafe_allow_html=True)
 
 

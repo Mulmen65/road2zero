@@ -43,3 +43,31 @@ def test_biomassa_dras_fran_budgeten():
                                                     "soc_t": 10.0, "dom_t": 1.0, "bio_t": 4.0, "ha": 1.0}]}
     o = ob.berakna(berakna(s), fb)
     assert o["avdrag_t"] == pytest.approx(4.0 * fb.param("allm.c_till_co2"))
+
+
+def test_alla_kategorier_med_egna_andelar():
+    """Alla klimatkategorier kan tas med; standardandelar per post, nybyggnaden delas lika, egna andelar i procent."""
+    fb = ladda()
+    a = ob.andelar(fb, "Malmö")["kategori"]
+    assert a["Energi"] == pytest.approx(1066.46 / 8674.14, rel=1e-3)
+    assert a["Matkonsumtion"] == pytest.approx(1080 / 8674.14, rel=1e-3)
+    s = exempel(fb)
+    s["budget"]["yta"] = {"kategorier": ["Byggnad", "Förändrad markanvändning", "Energi"], "andelar": {"Energi": 20}}
+    v = ob.val(s)
+    ak = ob.andel_per_kategori(fb, v)
+    assert ak["Byggnad"] == pytest.approx(a["Byggnad"] / 2) and ak["Förändrad markanvändning"] == pytest.approx(a["Byggnad"] / 2)
+    assert ak["Energi"] == pytest.approx(0.20)
+    res = berakna(s)
+    o = ob.berakna(res, fb)
+    utsl = res.lang[res.lang["kategori"].isin(["Byggnad", "Förändrad markanvändning", "Energi"]) & (res.lang["ar"] <= 2050)]["t"].sum()
+    assert o["utslapp_t"] == pytest.approx(utsl)
+    assert o["budget_t"] == pytest.approx(sum(x["budget_t"] for x in o["kategorier"].values()))
+    assert o["trafik_t"] == 0
+
+
+def test_aldre_egna_andelar_galler_fortfarande():
+    fb = ladda()
+    s = exempel(fb)
+    s["budget"]["yta"] = {"andel_trafik": 20.0, "andel_mark": 10.0}
+    ak = ob.andel_per_kategori(fb, ob.val(s))
+    assert ak == {"Förändrad markanvändning": pytest.approx(0.10), "Mobilitet och transport": pytest.approx(0.20)}

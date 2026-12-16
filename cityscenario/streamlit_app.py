@@ -148,7 +148,7 @@ INGRESS = {
     "jamforelse": "Scenarierna sida vid sida, per nivå, kategori, invånare och m² BTA.",
     "rattvis": "Lika villkor: boende per invånare, verksamheter per arbetsplats och livscykel per år.",
     "resultat": "Ett scenario i detalj, med samma resultatvy som Road2Zero-Plan.",
-    "budget": "Den exploaterade ytans mark och trafik mot de nya invånarnas klimatbudget, som i Malmö kolkarta.",
+    "budget": "Den exploaterade ytans klimatkategorier mot de nya invånarnas klimatbudget, som i Malmö kolkarta.",
     "karta": "De exploaterade ytorna på OpenStreetMap och kolet i marken per 10 m-ruta.",
     "rakna": "Från indata till klimatbudget, steg för steg med dina värden.",
     "antaganden": "Emissionsfaktorer över tid och alla parametrar med källa och status.",
@@ -175,7 +175,7 @@ def sammanfattning(res: dict):
         kort.append(varumarke.kpi(
             f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L]), f"t CO₂e, nivå {L}",
             f"<b>{fmt(pi, 1) if pi is not None else '–'} t per invånare · {fmt(pm) if pm is not None else '–'} kg per m² BTA</b><br>"
-            f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. Mark och trafik {ggr} gånger "
+            f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. Valda kategorier {ggr} gånger "
             f"ytans budget t.o.m. {o['slutar']}.", farg=scenarier.FARG[n]))
     if kort:
         varumarke.kpi_rad(kort)
