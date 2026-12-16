@@ -549,8 +549,65 @@ def anlaggning():
 
 
 # ---------- 3 Förändrad markanvändning ----------
+POOLNAMN = {"soc": "Markkol (SOC, organiskt kol i jorden 0–0,5 m)", "dom": "Förna och död ved (DOM)",
+            "bio": "Biomassa (biogent kol i träd och annan växtlighet ovan mark)"}
+BIOVAL = {"nej": "Ingår inte", "utslapp": "Räknas som utsläpp"}
+
+
+def _procent(label, pid, **kw):
+    egna = ss.scen.setdefault("parametrar", {})
+    v0 = float(egna.get(pid, fb().param(pid)))
+    v = st.slider(label, 0, 100, int(round(v0)), 5, key=k("param/" + pid), format="%d %%", **kw)
+    if abs(v - fb().param(pid)) < 1e-9:
+        egna.pop(pid, None)
+    else:
+        egna[pid] = float(v)
+    return v
+
+
+def kartmark():
+    """Kolförrådet i den exploaterade ytan, räknat per 10 m-ruta, och andelen som förloras."""
+    km = ss.scen["mark"].setdefault("karta", {"ytor": [], "bio": "nej"})
+    ytor = km.get("ytor") or []
+    if not ytor:
+        return
+    st.markdown("##### Exploaterad yta: kolet i marken per 10 m-ruta")
+    c1, c2 = st.columns([1, 2])
+    with c1:
+        f = {"soc": _procent("Andel av markkolet (SOC) som förloras", "mark.karta_forlust_soc"),
+             "dom": _procent("Andel av förna och död ved (DOM) som förloras", "mark.karta_forlust_dom")}
+        bio = st.radio("Biomassa vid exploatering", list(BIOVAL), format_func=BIOVAL.get, horizontal=True,
+                       index=list(BIOVAL).index(km.get("bio", "nej")) if km.get("bio", "nej") in BIOVAL else 0,
+                       key=k("mark/karta/bio"))
+        km["bio"] = giltigt(bio, list(BIOVAL), "nej", BIOVAL.get)
+        f["bio"] = _procent("Andel av biomassan som förloras", "mark.karta_forlust_bio", disabled=km["bio"] == "nej")
+        if km["bio"] == "nej":
+            f["bio"] = 0
+    with c2:
+        ha = sum(float(y["ha"]) for y in ytor)
+        c2co2 = fb().param("allm.c_till_co2")
+        rader = []
+        for p, namn in POOLNAMN.items():
+            t = sum(float(y[f"{p}_t"]) for y in ytor)
+            rader.append({"Kolpool": namn, "I ytan (t C)": fmt(t), "Per hektar (t C/ha)": fmt(t / ha if ha else 0, 1),
+                          "Förloras (%)": fmt(f[p]), "Förloras (t CO₂)": fmt(t * f[p] / 100 * c2co2)})
+        tot = sum(sum(float(y[f"{p}_t"]) for y in ytor) * f[p] / 100 for p in POOLNAMN) * c2co2
+        st.dataframe(pd.DataFrame(rader), hide_index=True, width="stretch")
+        st.caption(f"{fmt(ha, 1)} ha land i {len(ytor)} grupper ur CRB-filen. Förlust totalt **{fmt(tot)} t CO₂**, "
+                   "fördelad jämnt över respektive grupps byggår. En 10 m-ruta räknas när mittpunkten ligger i ytan, och en gång "
+                   "även där ytor överlappar.")
+        with st.expander("Per grupp"):
+            st.dataframe(pd.DataFrame([{"Grupp": y["grupp"], "Byggår": f"{y['start']}–{y['slut']}", "Land (ha)": fmt(y["ha"], 2),
+                                        "SOC (t C)": fmt(y["soc_t"], 1), "DOM (t C)": fmt(y["dom_t"], 1),
+                                        "Biomassa (t C)": fmt(y["bio_t"], 1)} for y in ytor]), hide_index=True, width="stretch")
+    kalla("Markkol och förna: " + kalla_text("SLU_MARKKOL2023") + ". Biomassa: " + kalla_text("SLU_SGD2") + ", urvalet "
+          "Vegetation (NDVI ur " + kalla_text("SENTINEL2") + ", byggnad och vatten enligt " + kalla_text("NMD2023") + " utesluts, "
+          "takandel ur " + kalla_text("OSM") + "). Lägg inte in samma yta som markövergång nedan, då räknas den två gånger.")
+
+
 def mark():
     m = ss.scen["mark"]
+    kartmark()
     st.markdown("En rad per markövergång. Arean ersätter kartans polygoner. Skog räknas med Skogskolmodellen 10.4; öppen mark med kolförråd per pool.")
     df = editor("overgangar", lambda: pd.DataFrame([{
         "Från marktyp": o["fran"], "Till markanvändning": o["till"], "Yta (ha)": float(o["ha"]), "År": int(o["ar"]),

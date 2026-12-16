@@ -7,6 +7,7 @@ import streamlit as st
 from road2zero import crb
 from road2zero.konstanter import ANLAGGNINGSTYPER, BYGGNADSTYPER, STOMMAR
 
+from . import kolkarta
 from .common import fb, fmt, k
 
 
@@ -30,7 +31,15 @@ def forhandsgranska(fil, mal):
     col1, col2 = sb.columns(2)
     a = col1.number_input("Första år", 1990, 2150, 2027, key=prefix + "start")
     b = col2.number_input("Sista år", 1990, 2150, 2027, key=prefix + "slut")
-    rader, bort = crb.grupper(d, lager, a, b)
+    geometrier = []
+    rader, bort = crb.grupper(d, lager, a, b, geometrier)
+    kol = kolkarta.berika(rader, geometrier) if geometrier else None
+    if kol and kol["ha"]:
+        sb.caption(f"Kolet i marken under ytorna (10 m-rutor): {fmt(kol['ha'], 1)} ha, markkol {fmt(kol['soc_t'])} t C, "
+                   f"förna och död ved {fmt(kol['dom_t'])} t C, biomassa {fmt(kol['bio_t'])} t C. Förlusten räknas under "
+                   "Förändrad markanvändning.")
+    elif geometrier:
+        sb.caption("Ytorna ligger utanför kartunderlaget för kolet i marken. Ange markövergångar under Förändrad markanvändning.")
     if bort:
         sb.write("Objekt utanför importen", bort)
     for klass, titel, typer in [("byggnad", "Byggnader", {t: v[0] for t, v in BYGGNADSTYPER.items()}),
@@ -62,7 +71,7 @@ def forhandsgranska(fil, mal):
     if saknas or utelamnas:
         sb.warning(f"{saknas} objekt i valda grupper saknar area. {utelamnas} objekt har utelämnats genom klass- eller statusval.")
     if sb.button(f"Importera till {mal}", key=prefix + "import"):
-        return crb.skapa(d, rader, bort, kommun, lager, fb())
+        return crb.skapa(d, rader, bort, kommun, lager, fb(), geometrier)
     return None
 
 

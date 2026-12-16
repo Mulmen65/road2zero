@@ -137,7 +137,9 @@ def tomt(fb: Faktabibliotek | None = None) -> dict:
                     "bta_per_hushall": fb.param("allm.bta_per_hushall")},
         "byggnader": [],
         "anlaggning": {"ytor": [], "massor": [], "betong": [], "ledningar": [], "engangsvarden": []},
-        "mark": {"overgangar": [], "pooler": {}, "bevarande": {}},
+        "mark": {"overgangar": [], "pooler": {}, "bevarande": {},
+                 # kolförrådet i den exploaterade ytan per 10 m-ruta (CRB-import i Malmö); bio: nej, utslapp eller budget
+                 "karta": {"ytor": [], "bio": "nej"}},
         "mobilitet": standard_mobilitet(fb, "Annan kommun"),
         "mat": standard_mat(fb),
         "ovrig": standard_ovrig(fb),

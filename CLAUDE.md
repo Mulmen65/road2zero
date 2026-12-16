@@ -27,6 +27,7 @@ python verktyg/las_tabell_a.py                                   # läser underl
 python verktyg/jagersro.py                                       # bygger standardprojektet ur underlag/jagersro_*
 python verktyg/bygg_malmofall.py                                 # bygger fall/ (Västra hamnen, Varvsstaden, Jägersro SMT)
 python verktyg/hamta_vagvis.py sökväg/vagvis_data.json           # DeSO-underlag ur Vägvis till gemensamt/data/vagvis_deso.json
+python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta             # Malmöutdraget av kolkartan till gemensamt/data/kolkarta/
 ```
 
 Efter en ändring i gränssnittet: starta appen, öppna den i webbläsaren och titta på sidan du ändrat. Testerna fångar inte layoutfel.
@@ -124,6 +125,12 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
   Våtmark och befintlig bebyggelse ingår inte.
+- **Exploaterad yta per 10 m-ruta (0.18.0):** CRB-ytor i Malmö läggs på kolkartans rutnät (`gemensamt/kolkarta.py`,
+  underlag `gemensamt/data/kolkarta/` byggt av `verktyg/hamta_kolkarta.py` ur Malmo_kolkarta; bara öppna källor, aldrig trädatlasen).
+  En ruta räknas när mittpunkten ligger i ytan, en gång vid överlapp, byggnader först. SOC, DOM och biomassa (urvalet Vegetation,
+  kalibrerad) summeras per CRB-grupp i `scen.mark.karta.ytor` och förloras i jämn takt under gruppens byggår med andelarna
+  `mark.karta_forlust_*` (standard 100 %); biomassan bara när `scen.mark.karta.bio` = `utslapp` (standard `nej`), som kolkartan 4.20.
+  Geometrierna sparas i `crb_import.geojson` för kartan.
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.

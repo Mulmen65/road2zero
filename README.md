@@ -78,6 +78,12 @@ I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp e
 Välj datalager, kommun och byggperiod för objekt som saknar årtal. Granska **Byggnader** och **Anläggningsytor**
 och välj sedan **Importera**. Varje import skapar ett nytt projekt med modellens standardantaganden.
 
+**Kolet i marken (Malmö):** ligger CRB-ytorna i Malmö räknas kolförrådet under dem per 10 m-ruta med samma underlag och
+regler som Malmö kolkarta 4.20: markkol (SOC 0–0,5 m) och förna och död ved (DOM) ur SLU:s markkolskartor 2023 och biomassa
+ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvändning väljer du hur stor andel av varje pool som
+förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
+under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
+
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
 Anläggningsytorna räknas med vald ytschablon. Exempelvis föreslås bostadsgård för kvartersytor och park för planteringsstråk.

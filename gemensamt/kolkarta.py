@@ -1,0 +1,163 @@
+"""Kolförrådet i marken per 10 m-ruta (Malmö) och DeSO-uppgifter för hushållens bilar, utan Streamlit.
+
+Underlaget i data/kolkarta/ byggs av verktyg/hamta_kolkarta.py. En ruta räknas till en yta när rutans mittpunkt
+ligger i ytan, och varje ruta räknas en gång även när ytor överlappar.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+MAPP = Path(__file__).parent / "data" / "kolkarta"
+
+
+# ---------- SWEREF 99 TM (Gauss–Krüger, GRS 80), samma formler som kolkartan ----------
+_a, _f, _k0, _l0, _FE = 6378137.0, 1 / 298.257222101, 0.9996, math.radians(15), 500000.0
+_e2 = _f * (2 - _f)
+_n = _f / (2 - _f)
+_ar = _a / (1 + _n) * (1 + _n ** 2 / 4 + _n ** 4 / 64)
+_A, _B = _e2, (5 * _e2 ** 2 - _e2 ** 3) / 6
+_C, _D = (104 * _e2 ** 3 - 45 * _e2 ** 4) / 120, 1237 * _e2 ** 4 / 1260
+_b = [_n / 2 - 2 * _n ** 2 / 3 + 5 * _n ** 3 / 16 + 41 * _n ** 4 / 180, 13 * _n ** 2 / 48 - 3 * _n ** 3 / 5 + 557 * _n ** 4 / 1440,
+      61 * _n ** 3 / 240 - 103 * _n ** 4 / 140, 49561 * _n ** 4 / 161280]
+_d = [_n / 2 - 2 * _n ** 2 / 3 + 37 * _n ** 3 / 96 - _n ** 4 / 360, _n ** 2 / 48 + _n ** 3 / 15 - 437 * _n ** 4 / 1440,
+      17 * _n ** 3 / 480 - 37 * _n ** 4 / 840, 4397 * _n ** 4 / 161280]
+_As = _e2 + _e2 ** 2 + _e2 ** 3 + _e2 ** 4
+_Bs = -(7 * _e2 ** 2 + 17 * _e2 ** 3 + 30 * _e2 ** 4) / 6
+_Cs, _Ds = (224 * _e2 ** 3 + 889 * _e2 ** 4) / 120, -4279 * _e2 ** 4 / 1260
+
+
+def fram(lat, lon):
+    """WGS 84 (grader) → SWEREF 99 TM. Returnerar (N, E); fungerar på tal och numpy-vektorer."""
+    p, l = np.radians(lat), np.radians(lon)
+    s = np.sin(p) ** 2
+    ps = p - np.sin(p) * np.cos(p) * (_A + _B * s + _C * s * s + _D * s ** 3)
+    dl = l - _l0
+    xi = np.arctan(np.tan(ps) / np.cos(dl))
+    eta = np.arctanh(np.cos(ps) * np.sin(dl))
+    x, y = xi, eta
+    for k in range(1, 5):
+        x = x + _b[k - 1] * np.sin(2 * k * xi) * np.cosh(2 * k * eta)
+        y = y + _b[k - 1] * np.cos(2 * k * xi) * np.sinh(2 * k * eta)
+    return _k0 * _ar * x, _k0 * _ar * y + _FE
+
+
+def bak(N, E):
+    """SWEREF 99 TM → WGS 84. Returnerar (lat, lon)."""
+    xi, eta = N / (_k0 * _ar), (E - _FE) / (_k0 * _ar)
+    x, y = xi, eta
+    for k in range(1, 5):
+        x = x - _d[k - 1] * np.sin(2 * k * xi) * np.cosh(2 * k * eta)
+        y = y - _d[k - 1] * np.cos(2 * k * xi) * np.sinh(2 * k * eta)
+    ps = np.arcsin(np.sin(x) / np.cosh(y))
+    dl = np.arctan(np.sinh(y) / np.cos(x))
+    s = np.sin(ps) ** 2
+    p = ps + np.sin(ps) * np.cos(ps) * (_As + _Bs * s + _Cs * s * s + _Ds * s ** 3)
+    return np.degrees(p), np.degrees(_l0 + dl)
+
+
+# ---------- underlaget ----------
+def finns(mapp: Path = MAPP) -> bool:
+    return (mapp / "kolkarta.json").exists()
+
+
+@lru_cache(maxsize=2)
+def ladda(mapp: Path = MAPP) -> dict:
+    m = json.loads((mapp / "kolkarta.json").read_text(encoding="utf-8"))
+    H, W = m["hojd"], m["bredd"]
+
+    def las(namn, typ):
+        return np.frombuffer(gzip.decompress((mapp / f"{namn}.bin.gz").read_bytes()), dtype=typ).reshape(H, W)
+    m["soc"], m["dom"], m["bio"] = las("soc", "<u2"), las("dom", "<u2"), las("bio", "<u2")
+    m["tak"] = las("tak", "u1")
+    m["land"] = np.unpackbits(np.frombuffer(gzip.decompress((mapp / "land.bin.gz").read_bytes()), "u1"))[:H * W] \
+        .reshape(H, W).astype(bool)
+    return m
+
+
+def _ringar(geom: dict) -> list[list[list]]:
+    """Polygonernas ringar (ytterring och hål) ur en GeoJSON-geometri."""
+    t = geom.get("type")
+    if t == "Polygon":
+        return [list(r) for r in geom["coordinates"]]
+    if t == "MultiPolygon":
+        return [list(r) for p in geom["coordinates"] for r in p]
+    return []
+
+
+def rutor(geom: dict, m: dict) -> np.ndarray:
+    """Platta index (rad·bredd + kolumn) för landrutor vars mittpunkt ligger i ytan (jämn–udda-regeln, hål räknas bort)."""
+    ringar = []
+    for r in _ringar(geom):
+        a = np.asarray(r, dtype=float)
+        if len(a) < 3:
+            continue
+        N, E = fram(a[:, 1], a[:, 0])
+        ringar.append((E, N))
+    if not ringar:
+        return np.empty(0, dtype=np.int64)
+    c = m["cell"]
+    allE = np.concatenate([r[0] for r in ringar]); allN = np.concatenate([r[1] for r in ringar])
+    k0 = max(0, int(math.floor((allE.min() - m["x0"]) / c)))
+    k1 = min(m["bredd"] - 1, int(math.floor((allE.max() - m["x0"]) / c)))
+    r0 = max(0, int(math.floor((m["y0"] - allN.max()) / c)))
+    r1 = min(m["hojd"] - 1, int(math.floor((m["y0"] - allN.min()) / c)))
+    if k1 < k0 or r1 < r0:
+        return np.empty(0, dtype=np.int64)
+    kk, rr = np.meshgrid(np.arange(k0, k1 + 1), np.arange(r0, r1 + 1))
+    px = m["x0"] + kk * c + c / 2
+    py = m["y0"] - rr * c - c / 2
+    inne = np.zeros(px.shape, dtype=bool)
+    for E, N in ringar:
+        j = len(E) - 1
+        for i in range(len(E)):
+            xi, yi, xj, yj = E[i], N[i], E[j], N[j]
+            if yi != yj:
+                kors = ((yi > py) != (yj > py)) & (px < (xj - xi) * (py - yi) / (yj - yi) + xi)
+                inne ^= kors
+            j = i
+    idx = (rr * m["bredd"] + kk)[inne]
+    return idx[m["land"].ravel()[idx]]
+
+
+def pooler(idx: np.ndarray, m: dict) -> dict:
+    """Kolförråd i t C för rutorna: SOC, DOM och biomassa (urvalet Vegetation), samt landareal i ha."""
+    soc = int(m["soc"].ravel()[idx].astype(np.int64).sum())
+    dom = int(m["dom"].ravel()[idx].astype(np.int64).sum())
+    bio = int((m["bio"].ravel()[idx].astype(np.int64) * (100 - m["tak"].ravel()[idx].astype(np.int64))).sum())
+    # pixel = 0,01 ha; värden i 0,1 t C/ha → t C = värde / 1000; biomassan också × takandel / 100
+    return {"soc_t": soc / 1000, "dom_t": dom / 1000, "bio_t": bio / 1e5, "ha": len(idx) / 100}
+
+
+def ytor(objekt: list[tuple[str, dict]], m: dict) -> tuple[dict[str, dict], np.ndarray]:
+    """Kolförråd per nyckel för en lista (nyckel, geometri). En ruta räknas till den första yta som täcker den."""
+    tagna = np.zeros(m["bredd"] * m["hojd"], dtype=bool)
+    ut: dict[str, list] = {}
+    for nyckel, g in objekt:
+        i = rutor(g, m)
+        i = i[~tagna[i]]
+        tagna[i] = True
+        ut.setdefault(nyckel, []).append(i)
+    alla = np.flatnonzero(tagna)
+    return {k: pooler(np.concatenate(v), m) for k, v in ut.items()}, alla
+
+
+def deso_tabell(m: dict | None = None) -> list[dict]:
+    return (m or ladda())["deso"]
+
+
+def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict | None = None) -> dict | None:
+    """Lägger kolförrådet ur kartan (soc_t, dom_t, bio_t, ha) på CRB-raderna. Returnerar summan, eller None när
+    underlaget saknas. Ytor utanför kartans utsnitt får 0 ha och räknas med de vanliga markövergångarna."""
+    if not finns() and m is None:
+        return None
+    m = m or ladda()
+    per, alla = ytor([(i, g) for i, _, g in geometrier], m)
+    for r in rader:
+        r.update(per.get(r["id"], {"soc_t": 0.0, "dom_t": 0.0, "bio_t": 0.0, "ha": 0.0}))
+    return pooler(alla, m)

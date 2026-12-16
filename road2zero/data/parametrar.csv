@@ -70,3 +70,6 @@ budget.e0;Klimatbudget;Globala CO2-utsläpp 2025;43.0;Gt CO2;Litteraturvärde;FO
 budget.k;Klimatbudget;Påslag för andra växthusgaser (alla gaser / CO2, 2024);1.314815;kvot;Litteraturvärde;FORSTER2026;56,8 / 43,2
 jmf.livslangd;Jämförelse;Referensstudieperiod för engångsutsläpp;50;år;Modellval;MODELLVAL;"Engångsutsläpp fördelas per år i jämförelsen; 50 år är en vanlig referensstudieperiod i livscykelanalyser av byggnader (till exempel EU:s Level(s))"
 jmf.m2_per_arbetsplats;Jämförelse;BTA per arbetsplats i verksamheter;20;m² BTA per arbetsplats;Antagande;MODELLVAL;Används för att räkna verksamheternas utsläpp per arbetsplats i jämförelsen
+mark.karta_forlust_soc;Förändrad markanvändning;Andel av markkolet (SOC) i den exploaterade ytan som förloras;100;%;Modellval;MODELLVAL;Samma standard som kolkartan: allt kol i jord inom ytan förloras i takt med att marken bebyggs
+mark.karta_forlust_dom;Förändrad markanvändning;Andel av förna och död ved (DOM) i den exploaterade ytan som förloras;100;%;Modellval;MODELLVAL;Samma standard som kolkartan
+mark.karta_forlust_bio;Förändrad markanvändning;Andel av biomassan i den exploaterade ytan som förloras när den ingår;100;%;Modellval;MODELLVAL;Samma standard som kolkartan, biomassan ingår inte som standard

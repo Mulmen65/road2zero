@@ -39,8 +39,45 @@ def bevarat(k: Kontext, o: dict) -> dict:
     return {p: float(r[p]) / 100 for p in ("soc", "dom", "bio")}
 
 
+POOLER_KARTA = {"soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa"}
+
+
+def karta_forlust(k: Kontext) -> dict[str, float]:
+    """Andel per pool som förloras i den exploaterade ytan (0–1); biomassan bara när den räknas som utsläpp."""
+    bio = k.scen["mark"].get("karta", {}).get("bio", "nej")
+    return {"soc": k.p("mark.karta_forlust_soc") / 100, "dom": k.p("mark.karta_forlust_dom") / 100,
+            "bio": k.p("mark.karta_forlust_bio") / 100 if bio == "utslapp" else 0.0}
+
+
+def karta_ar(y: dict) -> list[int]:
+    a0, a1 = int(y["start"]), int(y["slut"])
+    return list(range(a0, max(a0, a1) + 1))
+
+
+def berakna_karta(k: Kontext, c2co2: float):
+    """Kolet i den exploaterade ytan (per 10 m-ruta) förloras i jämn takt under ytans byggår."""
+    ytor = k.scen["mark"].get("karta", {}).get("ytor") or []
+    if not ytor:
+        return
+    andel = karta_forlust(k)
+    tot = {p: 0.0 for p in POOLER_KARTA}
+    for y in ytor:
+        ar = karta_ar(y)
+        for p, namn in POOLER_KARTA.items():
+            v = float(y.get(f"{p}_t") or 0) * andel[p] * c2co2
+            tot[p] += v
+            for a in ar:
+                k.add("Förändrad markanvändning", namn, MODUL, a, v / len(ar))
+    ha = sum(float(y.get("ha") or 0) for y in ytor)
+    for p, namn in POOLER_KARTA.items():
+        lager = sum(float(y.get(f"{p}_t") or 0) for y in ytor)
+        k.steg(MODUL, f"Exploaterad yta: {namn}", round(tot[p], 1), "t CO2",
+               f"{lager:.1f} t C i {ha:.1f} ha × {andel[p]:.0%} × 44/12")
+
+
 def berakna(k: Kontext):
     c2co2 = k.p("allm.c_till_co2")
+    berakna_karta(k, c2co2)
     for o in k.scen["mark"]["overgangar"]:
         ha = float(o.get("ha") or 0)
         ar = int(o.get("ar") or k.ar[0])
