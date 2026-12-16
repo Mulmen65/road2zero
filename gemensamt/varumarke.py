@@ -148,7 +148,7 @@ def meny(modell: str, sidor: dict[str, str], vid_byte=None) -> str:
 
 _FLIK_CSS = f"""
 <style>
-.st-key-r2z_flikar {{border-bottom: 1px solid #dde3e0; margin: -2.6rem 0 0 0; padding: 0;}}
+.st-key-r2z_flikar {{border-bottom: 1px solid #dde3e0; margin: 0 0 14px 0; padding: 0;}}
 .st-key-r2z_flikar [role="radiogroup"] {{gap: 0 2px; flex-wrap: wrap;}}
 .st-key-r2z_flikar [role="radiogroup"] > div {{margin: 0; border-bottom: 2px solid transparent; border-radius: 0;}}
 .st-key-r2z_flikar [data-testid="stRadioOption"] {{padding: 8px 11px 9px; margin: 0; cursor: pointer;}}
@@ -160,7 +160,7 @@ _FLIK_CSS = f"""
 /* rubriken i bannern ersätter stig och överrubrik på sidan */
 .r2z-crumb, .r2z-eyebrow {{display: none;}}
 .r2z-h1 {{font-size: 1.6rem !important;}}
-.r2z-banner {{background: {MORK}; color: #f2f7f4; border-radius: 0 0 12px 12px; padding: 18px 26px 20px; margin: 0 0 14px;
+.r2z-banner {{background: {MORK}; color: #f2f7f4; border-radius: 12px; padding: 18px 26px 20px; margin: -1rem 0 0;
   display: flex; align-items: center; justify-content: space-between; gap: 24px;}}
 .r2z-banner .text {{display: flex; align-items: center; gap: 18px;}}
 .r2z-banner h1 {{font-size: 1.45rem; font-weight: 650; margin: 0; padding: 0; color: #f2f7f4; letter-spacing: -.01em; line-height: 1.25;}}
@@ -174,21 +174,21 @@ _FLIK_CSS = f"""
 
 
 def flikar(modell: str, sidor: dict[str, str], vid_byte=None, rubrik: str = "", ingress: str = "", datum: str = "") -> str:
-    """Flikarna överst och en mörkgrön rubrik med logotyp och modellversion, som i Malmö kolkarta. Returnerar vald sida."""
+    """Mörkgrön rubrik med logotyp och modellversion överst och flikarna därunder, som i Malmö kolkarta. Returnerar vald sida."""
     st.markdown(_FLIK_CSS, unsafe_allow_html=True)
     st.session_state["_r2z_flikar"] = True
     ids = list(sidor)
     if st.session_state.get("r2z_meny") not in ids:
         st.session_state["r2z_meny"] = ids[0]
-    with st.container(key="r2z_flikar"):
-        val = st.radio("Meny", ids, format_func=sidor.get, key="r2z_meny", label_visibility="collapsed", horizontal=True,
-                       on_change=vid_byte or (lambda: None))
     st.markdown(
         f'<div class="r2z-banner"><div class="text">{ordmarke(modell, 52)}'
         f'<div style="border-left:1px solid rgba(255,255,255,.18);padding-left:18px"><h1>{escape(rubrik)}</h1>'
         f'<p>{ingress}</p></div></div>'
         f'<div class="version"><span class="pill">Modellversion {__version__}</span>{escape(datum)}</div></div>',
         unsafe_allow_html=True)
+    with st.container(key="r2z_flikar"):
+        val = st.radio("Meny", ids, format_func=sidor.get, key="r2z_meny", label_visibility="collapsed", horizontal=True,
+                       on_change=vid_byte or (lambda: None))
     return val if val in ids else ids[0]
 
 

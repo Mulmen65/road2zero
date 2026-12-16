@@ -82,7 +82,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    ska inte användas som `format_func`; använd fasta etiketter och kör värdet genom `common.giltigt()`. Menyn har fasta etiketter.
 10. **Byte av sida eller scenario** anropar `ny_version()`, så att alla fält läser om sina värden ur indata.
 11. **Samma utseende i alla tre:** logotyp, färger och menyns förklaringssidor ändras i `gemensamt/varumarke.py` och i
-    `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har flikarna överst
+    `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har rubriken och flikarna överst
     (`varumarke.flikar()`, rubrik med logotyp och modellversion) och resultat i korthet (`sammanfattning()`) som Malmö kolkarta;
     Plan har kvar menyn i sidopanelen (`varumarke.meny()`).
 

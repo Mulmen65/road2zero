@@ -95,8 +95,8 @@ mark 5,1 %), med samma metod och förval som Malmö kolkarta (Weber m.fl. 2026, 
 Forster m.fl. 2026, andra temperaturer, Skånes eller Sveriges andelar och egna andelar går att välja. I CityScenario visas de tre
 scenarierna sida vid sida.
 
-**Gränssnitt i CityScenario (0.22.0):** som Malmö kolkarta, med flikarna överst, en mörkgrön rubrik med Road2Zero-logotypen,
-sidans namn och modellversionen, och resultatet i korthet (ett kort per scenario: nettoutsläpp, BTA, invånare och hur många gånger
+**Gränssnitt i CityScenario (0.22.0):** som Malmö kolkarta, med en mörkgrön rubrik överst (Road2Zero-logotypen,
+sidans namn och modellversionen), flikarna därunder och resultatet i korthet (ett kort per scenario: nettoutsläpp, BTA, invånare och hur många gånger
 ytans budget mark och trafik tar) högst upp på varje sida. Filer och scenarioval ligger kvar i sidopanelen.
 
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
