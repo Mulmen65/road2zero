@@ -49,7 +49,13 @@ def _ar(v):
     return int(x)
 
 
-def grupper(d, lager, start, slut):
+def _avrunda(c):
+    return [_avrunda(x) for x in c] if isinstance(c, list) and c and isinstance(c[0], list) else [round(float(v), 6) for v in c]
+
+
+def grupper(d, lager, start, slut, geometrier: list | None = None):
+    """Summerar valda objekt per grupp. Med listan geometrier läggs (radens id, objektklass, GeoJSON-geometri) till för
+    varje objekt som räknas, byggnader före anläggningsytor."""
     if not 1990 <= start <= slut <= 2150:
         raise ValueError("Kontrollera byggperiodens första och sista år.")
     rader, bort = {}, Counter()
@@ -91,8 +97,11 @@ def grupper(d, lager, start, slut):
                 typ, stomme = YTTYP.get(namn.casefold(), ""), ""
                 matt = _tal(_varde(db.get("area_m2"), p.get("area_m2"), p.get("yta_m2")))
             key = klass, namn, material, a, b
-            rad = rader.setdefault(key, dict(klass=klass, grupp=namn, typ=typ, material=material, stomme=stomme,
-                                              start=a, slut=b, antal=0, mangd=0.0, saknas=0, bya_utan_bta=0.0))
+            rad = rader.setdefault(key, dict(id=str(len(rader)), klass=klass, grupp=namn, typ=typ, material=material,
+                                              stomme=stomme, start=a, slut=b, antal=0, mangd=0.0, saknas=0, bya_utan_bta=0.0))
+            g = (f.get("geojson") or {}).get("geometry")
+            if geometrier is not None and isinstance(g, dict) and g.get("type") in ("Polygon", "MultiPolygon"):
+                geometrier.append((rad["id"], klass, {"type": g["type"], "coordinates": _avrunda(g["coordinates"])}))
             rad["antal"] += 1
             if matt is None:
                 rad["saknas"] += 1
@@ -100,10 +109,17 @@ def grupper(d, lager, start, slut):
                     rad["bya_utan_bta"] += _tal(_varde(db.get("bya"), p.get("bya_m2"))) or 0
             else:
                 rad["mangd"] += matt
+    if geometrier is not None:
+        geometrier.sort(key=lambda x: x[1] != "byggnad")
     return list(rader.values()), dict(bort)
 
 
-def skapa(d, rader, bort, kommun, lager, fb):
+KARTFALT = ("soc_t", "dom_t", "bio_t", "ha")
+
+
+def skapa(d, rader, bort, kommun, lager, fb, geometrier: list | None = None):
+    """Nytt scenario ur granskade rader. Rader med kolförråd ur kartan (soc_t, dom_t, bio_t, ha) ger den exploaterade ytans
+    markkol; geometrierna sparas för kartan."""
     s = tomt(fb)
     s["projekt"].update(namn=d["project"].get("name") or "CRB-projekt", kommun=kommun)
     s["mobilitet"] = standard_mobilitet(fb, kommun)
@@ -121,6 +137,9 @@ def skapa(d, rader, bort, kommun, lager, fb):
         else:
             s["anlaggning"]["ytor"].append(dict(typ=r["typ"], utforande="standard", namn=r["grupp"],
                                                 yta_m2=mangd, forsta_ar=r["start"], sista_ar=r["slut"]))
+        if r.get("ha"):
+            s["mark"]["karta"]["ytor"].append(dict(id=r["id"], grupp=r["grupp"], klass=r["klass"], start=r["start"],
+                                                   slut=r["slut"], **{f: float(r[f]) for f in KARTFALT}))
     anvanda = s["byggnader"] + s["anlaggning"]["ytor"]
     if not anvanda:
         raise ValueError("Inga klassade ytor med positiv BTA eller anläggningsarea har valts.")
@@ -130,4 +149,10 @@ def skapa(d, rader, bort, kommun, lager, fb):
     s["crb_import"] = {"appversion": d.get("app_version", ""), "formatversion": d["format_version"],
                        "lager": [d["data_files"][i].get("name") or str(i + 1) for i in lager],
                        "grupper": poster, "undantagna": bort}
+    if geometrier:
+        valda = {r["id"]: r for r in rader if r["typ"]}
+        s["crb_import"]["geojson"] = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": g, "properties": {"id": i, "klass": kl, "grupp": valda[i]["grupp"],
+                                                              "typ": valda[i]["typ"]}}
+            for i, kl, g in geometrier if i in valda]}
     return s

@@ -15,8 +15,8 @@ from road2zero.konstanter import BYGGNADSTYPER, KATEGORI_NAMN, NIVA, NIVA_INNEHA
 from road2zero.modules.mobilitet import faktorer, mix_for_ar
 from road2zero.scenario import takt
 
-from . import geodata, karta, ui_berakningar, ui_faktorer, ui_referenser, ui_utveckling
-from .common import fb, fmt, k, kalla_text, ny_version, senare, ss
+from . import geodata, karta, kolkarta, ui_berakningar, ui_faktorer, ui_referenser, ui_utveckling
+from .common import fb, fmt, giltigt, k, kalla_text, ny_version, senare, ss
 from .varumarke import TEAL, kort, notis, sidrubrik, steg
 
 PLANFARG = TEAL
@@ -74,9 +74,40 @@ def _tal_kol(df: pd.DataFrame) -> dict:
     return {c: st.column_config.NumberColumn(format="localized") for c in df.columns if c not in ("DeSO", "RegSO")}
 
 
+def exploaterad_yta(scen: dict, namn: str, farg: str) -> dict | None:
+    """Kartlagret med scenariots exploaterade ytor ur CRB-importen, eller None."""
+    g = (scen.get("crb_import") or {}).get("geojson")
+    return {"namn": namn, "farg": farg, "geojson": g, "scen": scen} if g and g.get("features") else None
+
+
+def karta_info(scen: dict, namn: str) -> str:
+    """Rutan på kartan: den exploaterade ytans kolförråd och förlust med scenariots val."""
+    ytor = scen.get("mark", {}).get("karta", {}).get("ytor") or []
+    if not ytor:
+        return ""
+    egna = scen.get("parametrar", {})
+    andel = {p: float(egna.get(f"mark.karta_forlust_{p}", fb().param(f"mark.karta_forlust_{p}"))) / 100 for p in ("soc", "dom", "bio")}
+    if scen["mark"]["karta"].get("bio", "nej") != "utslapp":
+        andel["bio"] = 0.0
+    c2 = fb().param("allm.c_till_co2")
+    t = {p: sum(float(y[f"{p}_t"]) for y in ytor) for p in andel}
+    ha = sum(float(y["ha"]) for y in ytor)
+    forl = sum(t[p] * andel[p] for p in t) * c2
+    rad = "".join(f"<tr><td>{n}</td><td>{fmt(t[p])} t C</td></tr>" for p, n in
+                  (("soc", "Markkol (SOC)"), ("dom", "Förna och död ved"), ("bio", "Biomassa")))
+    return (f"<h4>{namn} · exploaterad yta</h4><div class='tal'>{fmt(ha, 1)} ha</div><table>{rad}</table>"
+            f"<h4 style='margin-top:6px'>Förloras</h4><div class='tal'>{fmt(forl)} t CO₂</div>")
+
+
+KARTLAGER = {"": "Inget", "soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa (Vegetation)",
+             "kol": "Markkol och DOM"}
+
+
 def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", nyckel: str = "karta_omrade",
-                farg: str = PLANFARG):
-    """Kommunval, karta med klickbara DeSO, sökbar lista och tabell för det valda området."""
+                farg: str = PLANFARG, ytor: list[dict] | None = None):
+    """Kommunval, karta med OpenStreetMap, exploaterade ytor och kolet i marken, DeSO som kan tändas, sökbar lista och tabell.
+
+    ytor: exploaterade ytor (exploaterad_yta()), det valda scenariots först."""
     g = geografi()
     kommuner = geodata.kommuner()
     if not kommuner:
@@ -103,11 +134,39 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
     c3.selectbox("Lägg till alla DeSO i en RegSO", list(regso), index=None, key=rk, placeholder="Välj RegSO",
                  on_change=_lagg_till_regso, args=(rk, kommun))
 
+    aktiv = (ytor or [None])[0]
+    ytor = [y for y in ytor or [] if y]
+    v1, v2, v3 = st.columns([1, 1.4, 1.4])
+    visa_deso = v1.toggle("Visa DeSO-gränser", value=False, key=k("geo_visadeso"),
+                          help="Tänd gränserna för att välja DeSO genom att klicka i kartan.")
+    lagerval = v2.selectbox("Kolet i marken (10 m-rutor)", list(KARTLAGER), format_func=KARTLAGER.get, key=k("geo_kartlager"),
+                            disabled=not (ytor and kolkarta.finns()),
+                            help="Kolförrådet runt de exploaterade ytorna i percentilklasser, som Malmö kolkarta.")
+    lagerval = giltigt(lagerval, list(KARTLAGER), "", KARTLAGER.get)
+    visade = [aktiv] if aktiv else []
+    if len(ytor) > 1 or (ytor and not aktiv):
+        alla_val = {"valt": f"{rubrik_lager}" + ("" if aktiv else " (inga ytor)"), "alla": "Alla scenarier"}
+        v = v3.radio("Exploaterade ytor", list(alla_val), format_func=alla_val.get, horizontal=True, key=k("geo_ytor"))
+        if giltigt(v, list(alla_val), "valt", alla_val.get) == "alla":
+            visade = ([aktiv] if aktiv else []) + [y for y in ytor if y is not aktiv]
+    bild = None
+    if lagerval and visade:
+        bild = kolkarta.rasterbild(lagerval, [f["geometry"] for y in visade for f in y["geojson"]["features"]])
     lager = [{"namn": rubrik_lager, "farg": farg, "koder": g["deso"]}] + (lager_extra or [])
     karta.karta([kommun] + [geodata.kommun_for(x["koder"]) for x in lager_extra or []], lager, nyckel=nyckel, valbar=True,
-                on_klick=lambda: _klick(nyckel), hojd=560, fokus=kommun)
-    st.caption("Bakgrundskarta © OpenStreetMap-bidragsgivare. DeSO-gränser: " + kalla_text("SCB_DESO2025") + ", förenklade till cirka 5 m. "
-               "Håll muspekaren över ett område för invånare, hushåll och bilinnehav 2024.")
+                on_klick=lambda: _klick(nyckel), hojd=600, fokus=kommun + "|" + ",".join(y["namn"] for y in visade),
+                visa_deso=visa_deso, ytor=[{k_: y[k_] for k_ in ("namn", "farg", "geojson")} for y in visade], bild=bild,
+                info=karta_info(visade[0]["scen"], visade[0]["namn"]) if visade else "")
+    text = "Bakgrundskarta © OpenStreetMap-bidragsgivare. "
+    if visade:
+        text += "Exploaterade ytor ur CRB-filen; byggnader fylls tätare än anläggningsytor. "
+    if bild:
+        text += ("Kolet i marken: " + kalla_text("SLU_MARKKOL2023") + " och " + kalla_text("SLU_SGD2") +
+                 ", klasser efter percentiler bland Malmös landrutor. ")
+    if visa_deso:
+        text += ("DeSO-gränser: " + kalla_text("SCB_DESO2025") + ", förenklade till cirka 5 m. "
+                 "Håll muspekaren över ett område för invånare, hushåll och bilinnehav 2024.")
+    st.caption(text)
     g["kommentar"] = st.text_input("Kommentar till områdesvalet", g.get("kommentar", ""), key=k("geo_kommentar"),
                                    placeholder="Till exempel: planområdet ligger i den södra delen av DeSO …")
     s = geodata.summera(g["deso"])
@@ -121,11 +180,12 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
         df = deso_tabell(g["deso"])
         st.dataframe(df, hide_index=True, width="stretch", column_config=_tal_kol(df))
     else:
-        st.info("Inga DeSO valda ännu. Klicka på de områden där planen ligger.")
+        st.info("Inga DeSO valda ännu. Sök i listan, eller tänd DeSO-gränserna och klicka på de områden där planen ligger.")
 
 
 # ---------- Karta & områden ----------
-def karta_sida(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", farg: str = PLANFARG, fore=None):
+def karta_sida(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", farg: str = PLANFARG, fore=None,
+               ytor: list[dict] | None = None):
     sidrubrik(stig(), "Karta & områden", "Var ligger planen?", "Samma områden i hela modellen.",
               "Planområdet beskrivs med SCB:s demografiska statistikområden (DeSO). Valet visas i kartorna och kan föra över "
               "dagens bilinnehav i området till mobiliteten (sidan Trafik & geodata). Själva beräkningen ändras först när du för över värdena.")
@@ -139,7 +199,9 @@ def karta_sida(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plano
     st.write("")
     if fore:
         fore()
-    valj_omrade(lager_extra, rubrik_lager, farg=farg)
+    if ytor is None:
+        ytor = [exploaterad_yta(ss.scen, rubrik_lager, farg)]
+    valj_omrade(lager_extra, rubrik_lager, farg=farg, ytor=ytor() if callable(ytor) else ytor)
 
 
 # ---------- Så räknas resultatet ----------
@@ -226,6 +288,7 @@ def _anvand_deso():
         return
     mob = ss.scen["mobilitet"]
     mob["kommunvarden"] = False
+    mob["bilmetod"] = mob["kmmetod"] = "egen"
     mob["bilar_per_hushall"] = round(s["bilar_per_hushall"], 4)
     mob["km_per_bil"] = float(round(s["km_per_bil"]))
     kalla_ = geodata.kalla()
@@ -237,6 +300,7 @@ def _anvand_deso():
 def _anvand_kommun():
     mob = ss.scen["mobilitet"]
     mob["kommunvarden"] = True
+    mob["bilmetod"] = mob["kmmetod"] = "kommun"
     mob.pop("kalla_deso", None)
     kf = fb().kommuner
     r = kf[kf["kommun"] == ss.scen["projekt"]["kommun"]]

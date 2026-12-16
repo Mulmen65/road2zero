@@ -27,6 +27,7 @@ python verktyg/las_tabell_a.py                                   # läser underl
 python verktyg/jagersro.py                                       # bygger standardprojektet ur underlag/jagersro_*
 python verktyg/bygg_malmofall.py                                 # bygger fall/ (Västra hamnen, Varvsstaden, Jägersro SMT)
 python verktyg/hamta_vagvis.py sökväg/vagvis_data.json           # DeSO-underlag ur Vägvis till gemensamt/data/vagvis_deso.json
+python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta             # Malmöutdraget av kolkartan till gemensamt/data/kolkarta/
 ```
 
 Efter en ändring i gränssnittet: starta appen, öppna den i webbläsaren och titta på sidan du ändrat. Testerna fångar inte layoutfel.
@@ -81,7 +82,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    ska inte användas som `format_func`; använd fasta etiketter och kör värdet genom `common.giltigt()`. Menyn har fasta etiketter.
 10. **Byte av sida eller scenario** anropar `ny_version()`, så att alla fält läser om sina värden ur indata.
 11. **Samma utseende i alla tre:** logotyp, färger och menyns förklaringssidor ändras i `gemensamt/varumarke.py` och i
-    `op/app/shell.html` och `op/app/malmoop.css` samtidigt.
+    `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har flikarna överst
+    (`varumarke.flikar()`, rubrik med logotyp och modellversion) och resultat i korthet (`sammanfattning()`) som Malmö kolkarta;
+    Plan har kvar menyn i sidopanelen (`varumarke.meny()`).
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 
@@ -124,6 +127,26 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
   Våtmark och befintlig bebyggelse ingår inte.
+- **Exploaterad yta per 10 m-ruta (0.18.0):** CRB-ytor i Malmö läggs på kolkartans rutnät (`gemensamt/kolkarta.py`,
+  underlag `gemensamt/data/kolkarta/` byggt av `verktyg/hamta_kolkarta.py` ur Malmo_kolkarta; bara öppna källor, aldrig trädatlasen).
+  En ruta räknas när mittpunkten ligger i ytan, en gång vid överlapp, byggnader först. SOC, DOM och biomassa (urvalet Vegetation,
+  kalibrerad) summeras per CRB-grupp i `scen.mark.karta.ytor` och förloras i jämn takt under gruppens byggår med andelarna
+  `mark.karta_forlust_*` (standard 100 %); biomassan bara när `scen.mark.karta.bio` = `utslapp` (standard `nej`), som kolkartan 4.20.
+  Geometrierna sparas i `crb_import.geojson` för kartan.
+- **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
+  de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
+  per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland Malmös landrutor; lika steg
+  mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler).
+- **Hushållens bilar (0.20.0):** `mobilitet.bilmetod` kommun | modell | deso | ptal | egen och `mobilitet.kmmetod` kommun | deso | egen.
+  Gränssnittet räknar fram `bilar_per_hushall` och `km_per_bil` (motorn oförändrad). Modell = kolkartans WLS över Malmös 209 DeSO
+  (ln hushåll/ha + km från hushållsviktad mittpunkt till Malmö C, vikt hushåll, klämd till min–max; `kolkarta.bilmodell`), täthet =
+  hushåll vid full utbyggnad / CRB-ytornas area. deso = areaviktat över DeSO under ytorna. ptal = bilar per hushåll lika med
+  P-talet (bilplatser per bostad), påverkar inte körsträckan. Körsträcka deso = Vägvis B_gtfs (kollektivtrafik, avstånd, inkomst).
+- **Ytans klimatbudget (0.21.0, `road2zero/omradesbudget.py`, sidan Klimatbudget → Exploaterad yta):** som kolkartans Klimatbudget.
+  Förändrad markanvändning och Mobilitet och transport mot nya invånare × budget per person (`andel_per_person`) × andel
+  (trafik = transport − flyg, mark = investeringar × nybyggnadsandel, delat med hela fotavtrycket; `budgetandelar.csv`).
+  Förval som kolkartan: Weber m.fl. 2026, 1,7 °C, metan −30 % (452 Gt från 2026), Malmös andelar, t.o.m. 2050; valen i
+  `scen.budget.yta` och i CityScenario samma för alla tre. `mark.karta.bio` = `budget` drar biomassan från markens budget.
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.

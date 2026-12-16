@@ -1,6 +1,7 @@
 """Fliken Indata: moduler 0–8 och klimatbudget. Varje fält har ett standardvärde med källa."""
 from __future__ import annotations
 
+import json
 import math
 
 import pandas as pd
@@ -549,8 +550,68 @@ def anlaggning():
 
 
 # ---------- 3 Förändrad markanvändning ----------
+POOLNAMN = {"soc": "Markkol (SOC, organiskt kol i jorden 0–0,5 m)", "dom": "Förna och död ved (DOM)",
+            "bio": "Biomassa (biogent kol i träd och annan växtlighet ovan mark)"}
+BIOVAL = {"nej": "Ingår inte", "utslapp": "Räknas som utsläpp", "budget": "Dras från budgeten"}
+
+
+def _procent(label, pid, **kw):
+    egna = ss.scen.setdefault("parametrar", {})
+    v0 = float(egna.get(pid, fb().param(pid)))
+    v = st.slider(label, 0, 100, int(round(v0)), 5, key=k("param/" + pid), format="%d %%", **kw)
+    if abs(v - fb().param(pid)) < 1e-9:
+        egna.pop(pid, None)
+    else:
+        egna[pid] = float(v)
+    return v
+
+
+def kartmark():
+    """Kolförrådet i den exploaterade ytan, räknat per 10 m-ruta, och andelen som förloras."""
+    km = ss.scen["mark"].setdefault("karta", {"ytor": [], "bio": "nej"})
+    ytor = km.get("ytor") or []
+    if not ytor:
+        return
+    st.markdown("##### Exploaterad yta: kolet i marken per 10 m-ruta")
+    c1, c2 = st.columns([1, 2])
+    with c1:
+        f = {"soc": _procent("Andel av markkolet (SOC) som förloras", "mark.karta_forlust_soc"),
+             "dom": _procent("Andel av förna och död ved (DOM) som förloras", "mark.karta_forlust_dom")}
+        bio = st.radio("Biomassa vid exploatering", list(BIOVAL), format_func=BIOVAL.get, horizontal=True,
+                       index=list(BIOVAL).index(km.get("bio", "nej")) if km.get("bio", "nej") in BIOVAL else 0,
+                       key=k("mark/karta/bio"))
+        km["bio"] = giltigt(bio, list(BIOVAL), "nej", BIOVAL.get)
+        f["bio"] = _procent("Andel av biomassan som förloras", "mark.karta_forlust_bio", disabled=km["bio"] == "nej")
+        if km["bio"] == "budget":
+            st.caption("Biomassan som förloras dras från markens del av ytans klimatbudget (sidan Klimatbudget), i samma takt som "
+                       "marken bebyggs. Utsläppen är oförändrade. Välj ett av sätten; de läggs aldrig ihop.")
+        if km["bio"] != "utslapp":
+            f["bio"] = 0
+    with c2:
+        ha = sum(float(y["ha"]) for y in ytor)
+        c2co2 = fb().param("allm.c_till_co2")
+        rader = []
+        for p, namn in POOLNAMN.items():
+            t = sum(float(y[f"{p}_t"]) for y in ytor)
+            rader.append({"Kolpool": namn, "I ytan (t C)": fmt(t), "Per hektar (t C/ha)": fmt(t / ha if ha else 0, 1),
+                          "Förloras (%)": fmt(f[p]), "Förloras (t CO₂)": fmt(t * f[p] / 100 * c2co2)})
+        tot = sum(sum(float(y[f"{p}_t"]) for y in ytor) * f[p] / 100 for p in POOLNAMN) * c2co2
+        st.dataframe(pd.DataFrame(rader), hide_index=True, width="stretch")
+        st.caption(f"{fmt(ha, 1)} ha land i {len(ytor)} grupper ur CRB-filen. Förlust totalt **{fmt(tot)} t CO₂**, "
+                   "fördelad jämnt över respektive grupps byggår. En 10 m-ruta räknas när mittpunkten ligger i ytan, och en gång "
+                   "även där ytor överlappar.")
+        with st.expander("Per grupp"):
+            st.dataframe(pd.DataFrame([{"Grupp": y["grupp"], "Byggår": f"{y['start']}–{y['slut']}", "Land (ha)": fmt(y["ha"], 2),
+                                        "SOC (t C)": fmt(y["soc_t"], 1), "DOM (t C)": fmt(y["dom_t"], 1),
+                                        "Biomassa (t C)": fmt(y["bio_t"], 1)} for y in ytor]), hide_index=True, width="stretch")
+    kalla("Markkol och förna: " + kalla_text("SLU_MARKKOL2023") + ". Biomassa: " + kalla_text("SLU_SGD2") + ", urvalet "
+          "Vegetation (NDVI ur " + kalla_text("SENTINEL2") + ", byggnad och vatten enligt " + kalla_text("NMD2023") + " utesluts, "
+          "takandel ur " + kalla_text("OSM") + "). Lägg inte in samma yta som markövergång nedan, då räknas den två gånger.")
+
+
 def mark():
     m = ss.scen["mark"]
+    kartmark()
     st.markdown("En rad per markövergång. Arean ersätter kartans polygoner. Skog räknas med Skogskolmodellen 10.4; öppen mark med kolförråd per pool.")
     df = editor("overgangar", lambda: pd.DataFrame([{
         "Från marktyp": o["fran"], "Till markanvändning": o["till"], "Yta (ha)": float(o["ha"]), "År": int(o["ar"]),
@@ -648,24 +709,104 @@ def mark():
 
 
 # ---------- 4 Mobilitet ----------
+BILMETOD = {"kommun": "Kommunens värde", "modell": "Täthet och läge (statistisk modell)", "deso": "Som hushållen i områdets DeSO i dag",
+            "ptal": "P-tal (bilplatser per bostad)", "egen": "Eget värde"}
+KMMETOD = {"kommun": "Kommunens värde", "deso": "Skattad per DeSO (kollektivtrafik, avstånd, inkomst)", "egen": "Eget värde"}
+
+
+def _hushall_full(s: dict) -> float:
+    bta = sum(sum(takt(b).values()) for b in s["byggnader"] if BYGGNADSTYPER.get(b.get("typ"), ("", False))[1])
+    return bta / float(s["hushall"]["bta_per_hushall"] or 1)
+
+
+def _lage(s: dict) -> dict | None:
+    """Ytornas läge ur CRB-geometrin (cachat per scenario och geometri)."""
+    from . import kolkarta
+    fc = (s.get("crb_import") or {}).get("geojson")
+    if not fc or not kolkarta.finns():
+        return None
+    nyckel = "lage_" + str(hash(json.dumps(fc, sort_keys=True)))
+    if nyckel not in ss:
+        ss[nyckel] = kolkarta.lage(fc)
+    return ss[nyckel]
+
+
+def _bilar_och_km(mob: dict):
+    """Bilar per hushåll och körsträcka per bil enligt valda metoder, som kolkartans flik Kol och vägtrafik."""
+    from . import kolkarta
+    s = ss.scen
+    r = fb().kommuner[fb().kommuner["kommun"] == s["projekt"]["kommun"]]
+    r = (r if not r.empty else fb().kommuner[fb().kommuner["kommun"] == "Annan kommun"]).iloc[0]
+    if "bilmetod" not in mob:
+        mob["bilmetod"] = mob["kmmetod"] = "kommun" if mob.get("kommunvarden", True) else "egen"
+    lg = _lage(s)
+    i_malmo = bool(lg and lg.get("i_malmo"))
+    dv = kolkarta.deso_varden(lg["deso"]) if i_malmo else None
+    bval = [b for b in BILMETOD if i_malmo or b not in ("modell", "deso")]
+    kval = [x for x in KMMETOD if i_malmo or x != "deso"]
+    c1, c2 = st.columns(2)
+    with c1:
+        b = st.radio("Bilar per hushåll", bval, format_func=BILMETOD.get, key=k("mob/bilmetod"),
+                     index=bval.index(mob["bilmetod"]) if mob["bilmetod"] in bval else 0)
+        mob["bilmetod"] = b = giltigt(b, bval, "kommun", BILMETOD.get)
+        if b == "kommun":
+            mob["bilar_per_hushall"] = float(r["bilar_per_hushall"])
+            kalla(f"{r['kommun']}: {fmt(mob['bilar_per_hushall'], 3)} bilar per hushåll, {r['status']} ({kalla_text(r['kalla'])}).")
+        elif b == "modell":
+            m = kolkarta.bilmodell()
+            hh = _hushall_full(s)
+            tathet = hh / lg["ha"] if lg["ha"] else 0
+            mob["bilar_per_hushall"] = kolkarta.bilar_per_hushall(tathet, lg["dist_km"])
+            st.metric("Bilar per hushåll", fmt(mob["bilar_per_hushall"], 3))
+            kalla(f"{fmt(hh)} hushåll på {fmt(lg['ha'], 1)} ha = {fmt(tathet, 1)} hushåll per ha, {fmt(lg['dist_km'], 1)} km till Malmö C. "
+                  f"Modellen: bilar per hushåll = {fmt(m['beta'][0], 3)} {fmt(m['beta'][1], 3)} · ln(hushåll per ha) + "
+                  f"{fmt(m['beta'][2], 3)} · km till Malmö C, anpassad på Malmös {m['n']} DeSO med hushållen som vikt "
+                  f"(R² {fmt(m['r2'], 2)}), och hållen inom {fmt(m['min'], 2)}–{fmt(m['max'], 2)}. Underlag: personbilar och hushåll "
+                  f"per DeSO 2024 ({kalla_text('SCB_TAB6589')}, {kalla_text('SCB_TAB6568')}).")
+        elif b == "deso":
+            mob["bilar_per_hushall"] = dv["bph"]
+            st.metric("Bilar per hushåll", fmt(dv["bph"], 3))
+            kalla("Areaviktat över " + ", ".join(f"{x['kod']} ({fmt(x['andel'] * 100)} %)" for x in lg["deso"]) +
+                  ". Ett tätt område på mark i en villa-DeSO får villornas bilinnehav.")
+        elif b == "ptal":
+            mob["ptal"] = st.number_input("P-tal, bilplatser per bostad", 0.0, 3.0, float(mob.get("ptal", 0.5)), 0.05, key=k("mob/ptal"),
+                                          help="Antalet bilar per hushåll sätts lika med parkeringstalet. Körsträckan väljs separat.")
+            mob["bilar_per_hushall"] = float(mob["ptal"])
+            kalla("Antagande: hushållen har lika många bilar som det finns bilplatser per bostad. Påverkar inte körsträckan.")
+        else:
+            num("Bilar per hushåll", ("mobilitet", "bilar_per_hushall"), min_value=0.0, max_value=3.0, step=0.01)
+    with c2:
+        kv = st.radio("Körsträcka per bil", kval, format_func=KMMETOD.get, key=k("mob/kmmetod"),
+                      index=kval.index(mob["kmmetod"]) if mob["kmmetod"] in kval else 0)
+        mob["kmmetod"] = kv = giltigt(kv, kval, "kommun", KMMETOD.get)
+        if kv == "kommun":
+            mob["km_per_bil"] = float(r["km_per_bil"])
+            kalla(f"{r['kommun']}: {fmt(mob['km_per_bil'])} km per bil och år ({kalla_text(r['kalla'])}).")
+        elif kv == "deso":
+            mob["km_per_bil"] = dv["km_deso"]
+            st.metric("Körsträcka per bil (km/år)", fmt(dv["km_deso"]))
+            kalla(f"Vägvis {kolkarta.ladda()['vagvis_version']} modell B, valbar skattning per DeSO: kollektivtrafikutbud (GTFS 2024), "
+                  "avstånd till centrum och dagligvaror och inkomst fördelar körsträckan; kommunens medel behålls "
+                  f"(kommunvärdet i samma DeSO {fmt(dv['km_kommun'])} km). Valda antaganden, inte validerade per DeSO. "
+                  + kalla_text("VAGVIS231") + ".")
+        else:
+            num("Körsträcka per bil (km/år)", ("mobilitet", "km_per_bil"), min_value=0.0, step=100.0,
+                help=f"Riksmedel 12 753 km: {param_info('mob.km_riket')}")
+    mob["kommunvarden"] = mob["bilmetod"] == "kommun" and mob["kmmetod"] == "kommun"
+    mob["lage"] = ({"ha": lg["ha"], "dist_km": lg["dist_km"], "deso": lg["deso"]} if lg else None)
+    if not i_malmo:
+        kalla("Täthet och läge och värden per DeSO kräver CRB-ytor i Malmö (kartunderlaget). Övriga kommuner: kommunens värde, P-tal eller eget värde.")
+
+
 def mobilitet():
     mob = ss.scen["mobilitet"]
     st.markdown("De boendes bilar: antal hushåll × bilar per hushåll × körsträcka, med livscykelfaktor per drivlina och modellens elkurva.")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        if chk("Använd kommunens värden", ("mobilitet", "kommunvarden")):
-            r = fb().kommuner[fb().kommuner["kommun"] == ss.scen["projekt"]["kommun"]].iloc[0]
-            mob["bilar_per_hushall"] = float(r["bilar_per_hushall"]); mob["km_per_bil"] = float(r["km_per_bil"])
-            st.metric("Bilar per hushåll", fmt(mob["bilar_per_hushall"], 3))
-            st.metric("Körsträcka per bil (km/år)", fmt(mob["km_per_bil"]))
-            kalla(f"{r['kommun']}: {r['status']} ({kalla_text(r['kalla'])}).")
-        else:
-            num("Bilar per hushåll", ("mobilitet", "bilar_per_hushall"), min_value=0.0, max_value=3.0, step=0.01)
-            num("Körsträcka per bil (km/år)", ("mobilitet", "km_per_bil"), min_value=0.0, step=100.0, help=f"Riksmedel 12 753 km: {param_info('mob.km_riket')}")
-            kd = mob.get("kalla_deso")
-            if kd:
-                kalla(f"Förifyllt från {len(kd.get('deso', []))} valda DeSO ({kd.get('modell', 'Vägvis')}, SCB {kd.get('dataar', '')}). "
-                      "Se Trafik & geodata.")
+    _bilar_och_km(mob)
+    kd = mob.get("kalla_deso")
+    if kd and mob.get("bilmetod") == "egen":
+        kalla(f"Förifyllt från {len(kd.get('deso', []))} valda DeSO ({kd.get('modell', 'Vägvis')}, SCB {kd.get('dataar', '')}). "
+              "Se Trafik & geodata.")
+    c2, c3 = st.columns(2)
     with c2:
         mob["phev_eldrift"] = st.slider("Laddhybridens eldriftsandel", 0.0, 1.0, float(mob["phev_eldrift"]), 0.05, key=k("phev"), help=param_info("mob.phev_eldrift"))
         st.caption("Ökningen av elbilar och laddhybrider, bilproduktionens klimatavtryck och förändringen av bilinnehav och körsträcka "

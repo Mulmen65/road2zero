@@ -78,6 +78,27 @@ I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp e
 Välj datalager, kommun och byggperiod för objekt som saknar årtal. Granska **Byggnader** och **Anläggningsytor**
 och välj sedan **Importera**. Varje import skapar ett nytt projekt med modellens standardantaganden.
 
+**Kolet i marken (Malmö):** ligger CRB-ytorna i Malmö räknas kolförrådet under dem per 10 m-ruta med samma underlag och
+regler som Malmö kolkarta 4.20: markkol (SOC 0–0,5 m) och förna och död ved (DOM) ur SLU:s markkolskartor 2023 och biomassa
+ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvändning väljer du hur stor andel av varje pool som
+förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
+under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
+
+**Karta och bilar (Malmö):** Karta & områden visar ytorna på OpenStreetMap (DeSO-gränserna tänds vid behov) och kolet
+i marken per 10 m-ruta. Under Indata → 4 Mobilitet väljs bilar per hushåll som kommunens värde, täthet och läge (kolkartans
+statistiska modell över Malmös DeSO), värdet i områdets DeSO i dag, P-tal eller eget värde, och körsträckan som kommunens
+värde, Vägvis skattning per DeSO (kollektivtrafik, avstånd till centrum och dagligvaror, inkomst) eller eget värde.
+
+**Klimatbudget för den exploaterade ytan:** sidan Klimatbudget visar som standard utsläppen från förändrad markanvändning och
+hushållens bilar mot den del av de nya invånarnas klimatbudget som mark och trafik får (Konsumtionskompassen 2022: trafik 10,4 %,
+mark 5,1 %), med samma metod och förval som Malmö kolkarta (Weber m.fl. 2026, 1,7 °C, metan −30 %, till och med 2050).
+Forster m.fl. 2026, andra temperaturer, Skånes eller Sveriges andelar och egna andelar går att välja. I CityScenario visas de tre
+scenarierna sida vid sida.
+
+**Gränssnitt i CityScenario (0.22.0):** som Malmö kolkarta, med flikarna överst, en mörkgrön rubrik med Road2Zero-logotypen,
+sidans namn och modellversionen, och resultatet i korthet (ett kort per scenario: nettoutsläpp, BTA, invånare och hur många gånger
+ytans budget mark och trafik tar) högst upp på varje sida. Filer och scenarioval ligger kvar i sidopanelen.
+
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
 Anläggningsytorna räknas med vald ytschablon. Exempelvis föreslås bostadsgård för kvartersytor och park för planteringsstråk.
