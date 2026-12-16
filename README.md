@@ -10,7 +10,7 @@ kartor med DeSO-områden och OpenStreetMap i bakgrunden.
 |---|---|---|
 | **Road2Zero-OP** | `op/streamlit_app.py` | se hela stadens klimatavtryck per DeSO enligt översiktsplanen: energi i befintliga byggnader, mobilitet och utbyggnaden 2030–2050, och jämföra klimatavtrycket med stadens territoriella bokföring och GHG Protocol for Cities. Ett projekt per stad i `op/projekt/`; först **Malmö_ÖP**. |
 | **Road2Zero-Plan** | `plan/streamlit_app.py` | analysera en plan i detalj (till exempel Jägersro): tio klimatkategorier år för år mot en koldioxidbudget. |
-| **Road2Zero-CityScenario** | `cityscenario/streamlit_app.py` | testa planer mot varandra, i samma eller olika stadsdelar, med rättvis jämförelse. Indata från JSON eller Excel. |
+| **Road2Zero-CityScenario** | `cityscenario/streamlit_app.py` | testa planer mot varandra, i samma eller olika stadsdelar, med rättvis jämförelse. Indata från CRB, JSON eller Excel. |
 
 Plan och CityScenario räknar med samma motor (`road2zero/`) och jämför nettoutsläppen med en vetenskapligt baserad
 koldioxidbudget (Forster m.fl. 2026), fördelad lika per person på de invånare som faktiskt bor i området. Alla schabloner är
@@ -70,6 +70,32 @@ eller ett i taget som JSON eller Excel, kopiera ett scenario till ett annat elle
 **Excel:** arbetsboken har bladet *Värden* (alla enskilda värden, Scenario · Sökväg · Värde), bladet *Utveckling* (årlig förändring
 per faktor och period), ett blad per lista (till exempel *byggnader* och *anlaggning.ytor*, en rad per post) och bladet *Läs mig*.
 Spara en arbetsbok från appen och använd den som mall. Värden som saknas får standardvärden när filen läses in.
+
+## CRB från Klimatanalys 3.0 och Klimatbudget
+
+I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp en CRB-projektfil
+(formatversion 1.x, provkörd med en export från Klimatanalys 3.0.4). I CityScenario ersätter importen det valda scenariot.
+Välj datalager, kommun och byggperiod för objekt som saknar årtal. Granska **Byggnader** och **Anläggningsytor**
+och välj sedan **Importera**. Varje import skapar ett nytt projekt med modellens standardantaganden.
+
+Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
+För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
+Anläggningsytorna räknas med vald ytschablon. Exempelvis föreslås bostadsgård för kvartersytor och park för planteringsstråk.
+Vattenytor och okända typer lämnas för eget typval. Förhandsgranskningen visar även objekt som faller bort på grund av status,
+scenarioalternativ eller objektklass. Välj ett lager i taget när flera beskriver alternativa planer för samma yta.
+
+Under **Indata → Importunderlag från CRB** finns mängder, typval och kompletteringar vid importen.
+Road2Zero räknar själv från dessa mängder. Exporterade resultatsummor och kartpolygoner ingår inte i omräkningen.
+Komplettera exempelvis tidigare markanvändning, masshantering, energival och mobilitet under Indata.
+
+Menysidan **Klimatbudget** har två underlag. **Aktivt projekt** följer projektets befolkning, byggperiod, utsläpp
+och budgetinställningar. **Malmö kolkarta** öppnar originalets interaktiva Malmöanalys med områdesval, etappindelning,
+markkol, biomassa, vägtrafik, temperaturmål, budgetbanor och CSV-export. Den använder Malmö ÖP:s geografiska underlag.
+
+Öppna kolkartans ZIP-arkiv i budgetvyn en gång per session. Version 4.20 stöds (Malmo_kolkarta, revision
+`d276815`). Road2Zero läser budgetsidans filer direkt ur arkivet. Kartunderlaget lagras i användarens Streamlit-session.
+För en installation där budgetunderlaget ska finnas för alla appens användare kan driftansvarig peka miljövariabeln
+`R2Z_MALMO_KOLKARTA` på en separat mapp med den versionen av kolkartan. Då öppnas fliken direkt.
 
 ## Road2Zero-OP
 
