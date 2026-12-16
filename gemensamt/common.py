@@ -148,6 +148,8 @@ def sidopanel(res: Resultat):
         sb.markdown(f"<div class='r2z-sb-status fel'>{len(fel)} fel i indata. Se Indata.</div>", unsafe_allow_html=True)
     elif varn:
         sb.markdown(f"<div class='r2z-sb-status varning'>{len(varn)} varningar i indata. Se Indata.</div>", unsafe_allow_html=True)
+    elif ss.scen.get("crb_import"):
+        sb.caption("CRB-import. Kontrollera areor och schabloner under Indata.")
     else:
         sb.markdown("<div class='r2z-sb-status ok'>Indata är kompletta.</div>", unsafe_allow_html=True)
 
@@ -162,17 +164,25 @@ def sidopanel(res: Resultat):
                        file_name=f"road2zero_{p['namn']}.xlsx".replace(" ", "_"),
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch",
                        help="Arbetsbok med alla indata. Fyll i och öppna den här igen, eller i Road2Zero-CityScenario.")
-    fil = sb.file_uploader("Öppna sparade indata (JSON eller Excel)", type=["json", "xlsx"], key=k("uppladdning"))
+    fil = sb.file_uploader("Öppna fil (CRB, JSON eller Excel)", type=["crb", "json", "xlsx"], key=k("uppladdning"))
     if fil is not None:
         try:
-            if fil.name.lower().endswith(".xlsx"):
-                delar = fran_excel(fil.getvalue(), fb())
-                ladda_indata(next(iter(delar.values())))
-                if len(delar) > 1:
-                    ss["_meddelande"] = f"Arbetsboken har {len(delar)} scenarier; det första ({next(iter(delar))}) lästes in."
+            if fil.name.lower().endswith(".crb"):
+                from .ui_crb import forhandsgranska
+                nytt = forhandsgranska(fil, "planen")
+                if nytt is not None:
+                    ladda_indata(nytt)
+                    ss["_meddelande"] = "CRB-filen har lästs in. Importunderlaget finns under Indata."
+                    st.rerun()
             else:
-                ladda_indata(fran_json(fil.getvalue().decode("utf-8"), fb()))
-            st.rerun()
+                if fil.name.lower().endswith(".xlsx"):
+                    delar = fran_excel(fil.getvalue(), fb())
+                    ladda_indata(next(iter(delar.values())))
+                    if len(delar) > 1:
+                        ss["_meddelande"] = f"Arbetsboken har {len(delar)} scenarier; det första ({next(iter(delar))}) lästes in."
+                else:
+                    ladda_indata(fran_json(fil.getvalue().decode("utf-8"), fb()))
+                st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
     std = standardprojekt(fb())

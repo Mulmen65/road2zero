@@ -113,9 +113,10 @@ def etikett(n: str) -> str:
     return f"{n} · {ss.scenarier[n]['projekt']['namn']}"
 
 
-def medtagna() -> list[str]:
-    """Scenarier med byggnader; tomma scenarier jämförs inte."""
-    return [n for n in NAMN if ss.scenarier[n]["byggnader"]]
+def medtagna(krav_byggnader=False) -> list[str]:
+    """Ordinarie jämförelse omfattar också planer med enbart anläggningsytor."""
+    return [n for n in NAMN if ss.scenarier[n]["byggnader"] or
+            (not krav_byggnader and ss.scenarier[n]["anlaggning"]["ytor"])]
 
 
 def valjare():
@@ -168,16 +169,24 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
-    fil = sb.file_uploader("Öppna fil (JSON eller Excel)", type=["json", "xlsx"], key=f"upp_{sum(ss.versioner.values())}",
+    fil = sb.file_uploader("Öppna fil (CRB, JSON eller Excel)", type=["crb", "json", "xlsx"], key=f"upp_{sum(ss.versioner.values())}",
                            help=f"En fil med alla tre scenarier läses till A, B och C. En fil med ett scenario (från Road2Zero-Plan eller "
                                 f"Spara scenario) läses till scenario {a}. Excel: spara en arbetsbok härifrån och använd den som mall.")
     if fil is not None:
         try:
-            if fil.name.lower().endswith(".xlsx"):
-                ss["_meddelande"] = oppna_excel(fil.getvalue(), a)
+            if fil.name.lower().endswith(".crb"):
+                from gemensamt.ui_crb import forhandsgranska
+                nytt = forhandsgranska(fil, f"scenario {a}")
+                if nytt is not None:
+                    satt(a, nytt)
+                    ss["_meddelande"] = "CRB-filen har lästs in. Importunderlaget finns under Indata."
+                    st.rerun()
             else:
-                ss["_meddelande"] = oppna(fil.getvalue().decode("utf-8"), a)
-            st.rerun()
+                if fil.name.lower().endswith(".xlsx"):
+                    ss["_meddelande"] = oppna_excel(fil.getvalue(), a)
+                else:
+                    ss["_meddelande"] = oppna(fil.getvalue().decode("utf-8"), a)
+                st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
     for namn, f in fardiga_paket().items():
