@@ -97,6 +97,15 @@ section[data-testid="stSidebar"] [data-baseweb="select"] * {{color: {BLACK};}}
   color: {BLACK}; margin-top: 5px;}}
 .r2z-notis {{background: #fcf1db; border-left: 3px solid {BARNSTEN}; padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 0.92rem;}}
 .r2z-fot {{margin-top: 2.5rem; padding-top: 0.8rem; border-top: 1px solid {LINJE}; font-size: 12px; color: {DOV};}}
+
+.r2z-kpirad {{display:grid; gap:12px; margin:6px 0 14px;}}
+.r2z-kpi {{background:#fff; border:1px solid #dde3e0; border-radius:10px; padding:12px 16px;
+  box-shadow:0 1px 2px rgba(16,40,32,.06),0 1px 8px rgba(16,40,32,.04);}}
+.r2z-kpi.huvud {{border-top:3px solid #1f6a50; padding-top:10px;}}
+.r2z-kpi .rubrik {{font-size:.76rem; font-weight:600; color:#5b6762;}}
+.r2z-kpi .tal {{font-size:1.75rem; font-weight:600; letter-spacing:-.02em; line-height:1.25; font-variant-numeric:tabular-nums; color:#17211d;}}
+.r2z-kpi .tal small {{font-size:.82rem; font-weight:500; color:#5b6762; letter-spacing:0; margin-left:5px;}}
+.r2z-kpi p {{margin:2px 0 0; font-size:.76rem; color:#5b6762; line-height:1.4;}}
 </style>
 """
 
@@ -153,6 +162,18 @@ def sidrubrik(stig: list[str], eyebrow: str, titel: str, betonad: str = "", ingr
         f'<div class="r2z-eyebrow">{escape(eyebrow)}</div>'
         f'<div class="r2z-h1">{escape(titel)}{"<br><em>" + escape(betonad) + "</em>" if betonad else ""}</div>'
         + (f'<div class="r2z-ingress">{ingress}</div>' if ingress else ""), unsafe_allow_html=True)
+
+
+def kpi(rubrik: str, tal: str, enhet: str = "", text: str = "", huvud: bool = False, farg: str | None = None) -> str:
+    """Nyckeltalskort som i Malmö kolkarta: rubrik, stort tal med enhet och en rad förklaring."""
+    stil = f' style="border-top-color:{farg}"' if farg else ""
+    return (f'<div class="r2z-kpi{" huvud" if huvud or farg else ""}"{stil}><div class="rubrik">{escape(rubrik)}</div>'
+            f'<div class="tal">{tal}<small>{escape(enhet)}</small></div>' + (f"<p>{text}</p>" if text else "") + "</div>")
+
+
+def kpi_rad(kort_html: list[str]):
+    st.markdown(f'<div class="r2z-kpirad" style="grid-template-columns:repeat({len(kort_html)},minmax(0,1fr))">'
+                + "".join(kort_html) + "</div>", unsafe_allow_html=True)
 
 
 def kort(rubrik: str, text: str) -> str:

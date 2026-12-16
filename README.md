@@ -89,6 +89,12 @@ i marken per 10 m-ruta. Under Indata → 4 Mobilitet väljs bilar per hushåll s
 statistiska modell över Malmös DeSO), värdet i områdets DeSO i dag, P-tal eller eget värde, och körsträckan som kommunens
 värde, Vägvis skattning per DeSO (kollektivtrafik, avstånd till centrum och dagligvaror, inkomst) eller eget värde.
 
+**Klimatbudget för den exploaterade ytan:** sidan Klimatbudget visar som standard utsläppen från förändrad markanvändning och
+hushållens bilar mot den del av de nya invånarnas klimatbudget som mark och trafik får (Konsumtionskompassen 2022: trafik 10,4 %,
+mark 5,1 %), med samma metod och förval som Malmö kolkarta (Weber m.fl. 2026, 1,7 °C, metan −30 %, till och med 2050).
+Forster m.fl. 2026, andra temperaturer, Skånes eller Sveriges andelar och egna andelar går att välja. I CityScenario visas de tre
+scenarierna sida vid sida.
+
 Planerade byggnader sammanställs efter typ, material och byggperiod. Filens BTA summeras i m².
 För byggnader som saknar BTA visas känd BYA som stöd. Ange deras sammanlagda BTA separat.
 Anläggningsytorna räknas med vald ytschablon. Exempelvis föreslås bostadsgård för kvartersytor och park för planteringsstråk.

@@ -73,3 +73,7 @@ jmf.m2_per_arbetsplats;Jämförelse;BTA per arbetsplats i verksamheter;20;m² BT
 mark.karta_forlust_soc;Förändrad markanvändning;Andel av markkolet (SOC) i den exploaterade ytan som förloras;100;%;Modellval;MODELLVAL;Samma standard som kolkartan: allt kol i jord inom ytan förloras i takt med att marken bebyggs
 mark.karta_forlust_dom;Förändrad markanvändning;Andel av förna och död ved (DOM) i den exploaterade ytan som förloras;100;%;Modellval;MODELLVAL;Samma standard som kolkartan
 mark.karta_forlust_bio;Förändrad markanvändning;Andel av biomassan i den exploaterade ytan som förloras när den ingår;100;%;Modellval;MODELLVAL;Samma standard som kolkartan, biomassan ingår inte som standard
+budget.weber_bas20;Klimatbudget;Weber m.fl.: budget för 2,0 °C utan metanminskning, från 2025;600;Gt CO2;Litteraturvärde;WEBER2026;Under 600 Gt utan metanminskning, 50 % sannolikhet
+budget.weber_bas17;Klimatbudget;Weber m.fl.: budget för 1,7 °C utan metanminskning, från 2025;0;Gt CO2;Litteraturvärde;WEBER2026;Förbrukad före 2025 utan metanminskning
+budget.weber_lutning;Klimatbudget;Weber m.fl.: ökad budget per procentenhet lägre metanutsläpp 2050 mot 2020;16.5;Gt CO2 per procentenhet;Härlett;WEBER2026;Cirka 165 Gt per 10 % (128–225), samma lutning antas för 1,7 °C (kolkartans tolkning, linjärt i temperaturen)
+budget.weber_metan;Klimatbudget;Metanminskning till 2050 jämfört med 2020, förval;30;%;Antagande;WEBER2026;IPCC AR6 och Lamboll m.fl. 2023 antar −27 till −35 %

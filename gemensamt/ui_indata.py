@@ -552,7 +552,7 @@ def anlaggning():
 # ---------- 3 Förändrad markanvändning ----------
 POOLNAMN = {"soc": "Markkol (SOC, organiskt kol i jorden 0–0,5 m)", "dom": "Förna och död ved (DOM)",
             "bio": "Biomassa (biogent kol i träd och annan växtlighet ovan mark)"}
-BIOVAL = {"nej": "Ingår inte", "utslapp": "Räknas som utsläpp"}
+BIOVAL = {"nej": "Ingår inte", "utslapp": "Räknas som utsläpp", "budget": "Dras från budgeten"}
 
 
 def _procent(label, pid, **kw):
@@ -582,7 +582,10 @@ def kartmark():
                        key=k("mark/karta/bio"))
         km["bio"] = giltigt(bio, list(BIOVAL), "nej", BIOVAL.get)
         f["bio"] = _procent("Andel av biomassan som förloras", "mark.karta_forlust_bio", disabled=km["bio"] == "nej")
-        if km["bio"] == "nej":
+        if km["bio"] == "budget":
+            st.caption("Biomassan som förloras dras från markens del av ytans klimatbudget (sidan Klimatbudget), i samma takt som "
+                       "marken bebyggs. Utsläppen är oförändrade. Välj ett av sätten; de läggs aldrig ihop.")
+        if km["bio"] != "utslapp":
             f["bio"] = 0
     with c2:
         ha = sum(float(y["ha"]) for y in ytor)

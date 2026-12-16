@@ -140,6 +140,11 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (ln hushåll/ha + km från hushållsviktad mittpunkt till Malmö C, vikt hushåll, klämd till min–max; `kolkarta.bilmodell`), täthet =
   hushåll vid full utbyggnad / CRB-ytornas area. deso = areaviktat över DeSO under ytorna. ptal = bilar per hushåll lika med
   P-talet (bilplatser per bostad), påverkar inte körsträckan. Körsträcka deso = Vägvis B_gtfs (kollektivtrafik, avstånd, inkomst).
+- **Ytans klimatbudget (0.21.0, `road2zero/omradesbudget.py`, sidan Klimatbudget → Exploaterad yta):** som kolkartans Klimatbudget.
+  Förändrad markanvändning och Mobilitet och transport mot nya invånare × budget per person (`andel_per_person`) × andel
+  (trafik = transport − flyg, mark = investeringar × nybyggnadsandel, delat med hela fotavtrycket; `budgetandelar.csv`).
+  Förval som kolkartan: Weber m.fl. 2026, 1,7 °C, metan −30 % (452 Gt från 2026), Malmös andelar, t.o.m. 2050; valen i
+  `scen.budget.yta` och i CityScenario samma för alla tre. `mark.karta.bio` = `budget` drar biomassan från markens budget.
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.
