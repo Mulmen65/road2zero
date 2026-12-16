@@ -65,7 +65,7 @@ Excel från sidopanelen.
 Välj överst på sidorna vilket av scenario A, B och C du ändrar; alla indata, emissionsfaktorer över tid och egna parametrar gäller
 det valda scenariot. **Jämförelse** och **Rättvis jämförelse** visar alla tre sida vid sida. I sidopanelen läser **Öppna fil** en
 JSON- eller Excel-fil: en fil med alla tre scenarier läses till A, B och C, en fil med ett scenario till det valda. Spara alla tre
-eller ett i taget som JSON eller Excel, kopiera ett scenario till ett annat eller hämta ett färdigt fall ur `fall/`.
+eller ett i taget som JSON eller Excel, eller kopiera ett scenario till ett annat. Filer läses in i rutan för scenario A, B eller C.
 
 **Excel:** arbetsboken har bladet *Värden* (alla enskilda värden, Scenario · Sökväg · Värde), bladet *Utveckling* (årlig förändring
 per faktor och period), ett blad per lista (till exempel *byggnader* och *anlaggning.ytor*, en rad per post) och bladet *Läs mig*.
@@ -184,7 +184,7 @@ källor och antaganden, behålls i JSON. Resultatexporten (Excel) har också ind
 
 ## Färdiga fall
 
-`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) öppnas från sidopanelen; i Road2Zero-CityScenario finns de i rullistan **Färdigt fall**, och knappen **Hämta Malmöfallen till A, B och C** läser `fall/malmofallen.json` med alla tre på en gång. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, gator och fjärrvärme, så att de kan jämföras. Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
+`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, gator och fjärrvärme, så att de kan jämföras. Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
 
 ## Jämföra stadsdelar
 

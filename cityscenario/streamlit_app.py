@@ -104,13 +104,13 @@ def oversikt(res: dict):
                 text = (f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare<br>"
                         + "<br>".join(f"Nivå {L}: <b>{fmt(nk['netto'][L] / 1000, 1)} kt CO₂e</b>" for L in (1, 2, 3)))
             else:
-                text = "Inga byggnader ännu. Öppna en fil eller hämta ett färdigt fall i sidopanelen."
+                text = "Inga byggnader ännu. Läs in en fil i scenariots ruta i sidopanelen."
             st.markdown(varumarke.kort(f"Scenario {n}", f"<span style='color:{scenarier.FARG[n]};font-weight:700'>■</span> "
                                                        f"<b>{s['projekt']['namn']}</b> · {s['projekt'].get('kommun', '')}<br>{text}"),
                         unsafe_allow_html=True)
     st.markdown("#### Kom igång")
     k = st.columns(4)
-    steg = [("1 · Läs in", "Hämta Malmöfallen till A, B och C, eller öppna egna filer (CRB, JSON eller Excel) i sidopanelen.", "indata", "Öppna Indata"),
+    steg = [("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil i rutan för scenario A, B eller C i sidopanelen.", "indata", "Öppna Indata"),
             ("2 · Jämför", "Nettoutsläpp per nivå och kategori, per person och per m² BTA, sida vid sida.", "jamforelse", "Visa jämförelsen"),
             ("3 · Rättvist", "Boende per invånare, verksamheter per arbetsplats, lika förutsättningar och livscykel per år.", "rattvis",
              "Rättvis jämförelse"),
@@ -178,7 +178,7 @@ def sammanfattning(res: dict):
     if kort:
         varumarke.kpi_rad(kort)
     else:
-        st.caption("Inga scenarier har byggnader ännu. Läs in en CRB-fil, JSON eller Excel i sidopanelen, eller hämta Malmöfallen.")
+        st.caption("Inga scenarier har byggnader ännu. Lägg en CRB-, JSON- eller Excelfil i rutan för scenario A, B eller C i sidopanelen.")
 
 
 varumarke.stil()

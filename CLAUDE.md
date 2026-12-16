@@ -55,7 +55,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   nummerområde för ss.v per scenario), `ui_jamforelse.py` (Jämförelse och Rättvis jämförelse).
 - `op/` – Road2Zero-OP (från MalmoOP 1.2): `app/` (HTML, JavaScript och CSS; beräkningen i `model.js`), `projekt/<id>/` med
   `projekt.json` och `data/`, `tools/` (bygger underlaget; välj projekt med miljövariabeln `R2Z_OP_PROJEKT`), `tests/`.
-- `fall/` – färdiga fall för CityScenario, byggda av `verktyg/bygg_malmofall.py`. Ändra skriptet, inte JSON-filerna.
+- `fall/` – fall för `verktyg/jamfor_stadsdelar.py` och testerna (visas inte i appen sedan 0.22.3), byggda av `verktyg/bygg_malmofall.py`. Ändra skriptet, inte JSON-filerna.
 - `verktyg/` – skript som bygger data. `underlag/` – källfiler som skripten läser; visas aldrig i gränssnittet.
 - `tests/test_motor.py` – regressionstester, källkonsistens, Excel, geodata och test för rent gränssnitt.
 
@@ -69,7 +69,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    `cityscenario/`, `road2zero/` och rotens startfil. Undantag: standardprojektets JSON-fil, `fall/`, skriptet som bygger fallen,
    DeSO-underlaget och `op/` får namnge verkliga platser.
 3. **Startläge:** Road2Zero-Plan startar med standardprojektet (`scenario.standardprojekt()`, Jägersro, Svensk Travsports del).
-   CityScenario startar med tre tomma scenarier; Malmöfallen hämtas med en knapp. `scenario.exempel()` används bara av testerna.
+   CityScenario startar med tre tomma scenarier; filer läses in per scenario (0.22.3: inga färdiga fall i appen). `scenario.exempel()` används bara av testerna.
 4. **Allt indata som påverkar resultatet har ett förifyllt värde med källa** som användaren kan ändra.
 5. **Svenskt talformat** i gränssnittet: mellanslag som tusentalsavgränsare och decimalkomma (`fmt()`).
 6. **Sidor som visar resultat** ritar dem med `senare()`, så att de fylls efter att sidans indata lästs och resultatet beräknats.

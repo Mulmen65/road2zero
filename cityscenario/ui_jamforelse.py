@@ -42,7 +42,7 @@ def _rel(x: float, bas: float) -> str:
 def _saknas(n_med: list[str], krav="byggnader eller anläggningsytor") -> bool:
     if len(n_med) < 2:
         st.info(f"Jämförelsen visas när minst två scenarier har {krav}. Välj scenario överst och lägg in indata, "
-                "öppna en sparad fil eller hämta ett färdigt fall i sidopanelen.")
+                "läs in en fil i scenariots ruta i sidopanelen.")
         return True
     return False
 

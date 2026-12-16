@@ -6,7 +6,6 @@ och varje scenario har ett eget nummerområde för ss.v, så att fälten alltid 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import streamlit as st
 
@@ -20,7 +19,6 @@ NAMN = ["A", "B", "C"]
 FARG = {"A": "#2a78d6", "B": "#eb6834", "C": "#1baf7a"}   # de tre första kategorifärgerna; validerade för alla par
 STEG = 1_000_000                                          # nummerområde per scenario för widgetnycklarna
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-FALL = Path(__file__).resolve().parents[1] / "fall"
 
 
 def _nytt(n: str) -> dict:
@@ -139,30 +137,6 @@ def markering(n: str, text: str = "") -> str:
             f"margin-right:8px;vertical-align:-1px'></span><b>{etikett(n)}</b>{text}")
 
 
-def _fall_i_mappen(paket: bool) -> dict[str, Path]:
-    ut = {}
-    for f in sorted(FALL.glob("*.json")):
-        try:
-            d = json.loads(f.read_text(encoding="utf-8"))
-            if paket and d.get("typ") == SCENARIOSET:
-                ut[d.get("namn") or f.stem] = f
-            elif not paket and "projekt" in d:
-                ut[d["projekt"]["namn"]] = f
-        except Exception:  # noqa: BLE001
-            continue
-    return ut
-
-
-def fardiga_fall() -> dict[str, Path]:
-    """Färdiga fall med ett scenario var i mappen fall/."""
-    return _fall_i_mappen(False)
-
-
-def fardiga_paket() -> dict[str, Path]:
-    """Färdiga filer med tre scenarier i mappen fall/; läses till A, B och C med en knapp."""
-    return _fall_i_mappen(True)
-
-
 def sidopanel(resultat: dict):
     sb = st.sidebar
     sb.divider()
@@ -204,9 +178,6 @@ def sidopanel(resultat: dict):
                 st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas till scenario {n}: {e}")
-    for namn, f in fardiga_paket().items():
-        if sb.button(f"Hämta {namn.split(':')[0]} till A, B och C", width="stretch", help=namn):
-            ss["_meddelande"] = oppna(f.read_text(encoding="utf-8"), a); st.rerun()
     paket = {"typ": SCENARIOSET, "modellversion": __version__, "aktiv": a, "scenarier": ss.scenarier}
     c1, c2 = sb.columns(2)
     c1.download_button("Alla tre (JSON)", data=json.dumps(paket, ensure_ascii=False, indent=2).encode("utf-8"),
@@ -221,13 +192,6 @@ def sidopanel(resultat: dict):
                        file_name=f"road2zero_{a}_{p['namn']}.json".replace(" ", "_"), mime="application/json", width="stretch")
     c2.download_button(f"Spara {a} (Excel)", data=till_excel({a: ss.scenarier[a]}),
                        file_name=f"road2zero_{a}_{p['namn']}.xlsx".replace(" ", "_"), mime=XLSX, width="stretch")
-    fall = fardiga_fall()
-    if fall:
-        val = giltigt(sb.selectbox("Färdigt fall", ["Välj …"] + list(fall), key="fall_val",
-                                   help="Fallen som följer med verktyget (mappen fall/ i repot). Egna filer öppnar du med Öppna fil."),
-                      ["Välj …"] + list(fall), "Välj …")
-        if sb.button(f"Hämta till scenario {a}", width="stretch", disabled=val == "Välj …"):
-            ss["_meddelande"] = oppna(fall[val].read_text(encoding="utf-8"), a); st.rerun()
     andra = [n for n in NAMN if n != a]
     fran = giltigt(sb.selectbox("Kopiera från", andra, key="kopiera_fran", format_func=kort), andra, andra[0], kort)
     if sb.button(f"Kopiera till scenario {a}", width="stretch", help=f"Ersätter scenario {a} med en kopia av det valda scenariot"):

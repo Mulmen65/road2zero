@@ -483,26 +483,23 @@ def test_scenarioappen_laser_fil_med_tre_scenarier():
 
 
 def test_fardiga_fall_finns_och_gar_att_rakna():
-    """De färdiga fallen i fall/ visas i rullistan i road2zero-scenario och kan räknas utan fel."""
-    from cityscenario.scenarier import fardiga_fall
+    """Fallen i fall/ (för verktyg/jamfor_stadsdelar.py; visas inte i appen) kan öppnas och räknas utan fel."""
     fb = ladda()
-    fall = fardiga_fall()
+    fall = {json.loads(f.read_text(encoding="utf-8")).get("projekt", {}).get("namn"): f for f in (ROT / "fall").glob("*.json")}
     assert {"Västra hamnen väster om Stora Varvsgatan, Malmö", "Varvsstaden, Malmö", "Jägersro SMT, Malmö"} <= set(fall)
-    for f in fall.values():
+    for f in [f for n, f in fall.items() if n]:
         s = fran_json(f.read_text(encoding="utf-8"), fb)
         assert not [x for x in validera(s, fb) if x[0] == "fel"]
         assert berakna(s, fb).netto(3) > 0
 
 
 def test_fardigt_paket_med_tre_scenarier():
-    """fall/malmofallen.json läses med en knapp till A, B och C."""
+    """En fil med tre scenarier (fall/malmofallen.json) läses till A, B och C, oavsett vilken ruta den läggs i."""
     import streamlit as st
     from cityscenario import scenarier
-    paket = scenarier.fardiga_paket()
-    assert paket, "fall/ saknar en fil med tre scenarier"
     st.session_state.clear()
     scenarier.init()
-    text = scenarier.oppna(next(iter(paket.values())).read_text(encoding="utf-8"), "A")
+    text = scenarier.oppna((ROT / "fall" / "malmofallen.json").read_text(encoding="utf-8"), "B")
     assert all(st.session_state.scenarier[n]["byggnader"] for n in scenarier.NAMN), text
     st.session_state.clear()
 
