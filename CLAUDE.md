@@ -94,6 +94,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     med budgetandelen per person och Rättvis jämförelse. Nivåerna förklaras kort med `common.niva_forklaring()`.
     0.26.0 (användarens val): Klimatbudget → Exploaterad yta har enhetsvalet (`kb_enhet`, `ui_klimatbudget.i_vald_enhet()`;
     per invånare och år = personår t.o.m. budgetens slutår, diagram år för år) och kryssrutor `kb_visa_A/B/C` för scenarierna som visas.
+    0.27.0 (användarens val): där också ett kort per klimatkategori (alla tio, i vald enhet; budget för de valda) och
+    stapeldiagrammet Kvar av budgeten år för år (hela periodens budget minus ackumulerade utsläpp, randigt under noll) i stället
+    för linjerna; expandern Post i fotavtrycket (`_fotavtryck_text()`) förklarar andelarna med områdets siffror.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 
