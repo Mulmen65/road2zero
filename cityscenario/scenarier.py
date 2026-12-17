@@ -6,6 +6,7 @@ och varje scenario har ett eget nummerområde för ss.v, så att fälten alltid 
 from __future__ import annotations
 
 import json
+import zlib
 
 import streamlit as st
 
@@ -16,7 +17,7 @@ from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 from gemensamt.common import fb, giltigt, ss
 
 NAMN = ["A", "B", "C"]
-FARG = {"A": "#2a78d6", "B": "#eb6834", "C": "#1baf7a"}   # de tre första kategorifärgerna; validerade för alla par
+FARG = {"A": "#225b90", "B": "#cb7d34", "C": "#22876b"}   # dova: skifferblått, bränd orange, havsgrönt; validerade för alla par
 STEG = 1_000_000                                          # nummerområde per scenario för widgetnycklarna
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -66,6 +67,23 @@ def kort(n: str) -> str:
 def _byt():
     ss.aktiv = giltigt(ss.get("scenario_val"), NAMN, ss.get("aktiv", "A"), kort)
     _ny_version(ss.aktiv)
+
+
+def _namnnyckel(n: str) -> str:
+    """Nyckeln byts när namnet eller scenariot byts, så att fältet alltid visar det aktuella namnet."""
+    return f"namn_{n}_{ss.versioner[n]}_{zlib.crc32(ss.scenarier[n]['projekt']['namn'].encode())}"
+
+
+def byt_namn(n: str, nyckel: str):
+    """Sätter ett eget namn på scenario n, oavsett om det kommer från en fil eller skapats här."""
+    namn = str(ss.get(nyckel) or "").strip()
+    if not namn:
+        return
+    ss.scenarier[n]["projekt"]["namn"] = namn
+    _ny_version(n)                     # fältet Projektnamn under Indata läser om det nya namnet
+    if n == ss.aktiv:
+        ss.scen = ss.scenarier[n]
+        ss.v = ss.versioner[n]
 
 
 def satt(n: str, s: dict):
@@ -153,11 +171,15 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
-    sb.caption("Varje scenario har en egen rad: spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
+    sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
                "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
         sb.markdown(f"<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'>{markering(n)}</div>", unsafe_allow_html=True)
         p = ss.scenarier[n]["projekt"]
+        nyckel = _namnnyckel(n)
+        sb.text_input(f"Namn på scenario {n}", value=p["namn"], key=nyckel, on_change=byt_namn, args=(n, nyckel),
+                      placeholder=f"Scenario {n}", label_visibility="collapsed", help="Skriv ett eget namn och tryck Enter. Namnet syns i alla flikar, diagram och "
+                      "sparade filer. Det går att ändra även för importerade filer.")
         fnamn = f"road2zero_{n}_{p['namn']}".replace(" ", "_")
         c1, c2, c3 = sb.columns(3)
         c1.download_button("JSON", data=till_json(ss.scenarier[n]).encode("utf-8"), file_name=fnamn + ".json",

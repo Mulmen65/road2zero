@@ -76,6 +76,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    Appen ritar en sida per körning: sidans indata, sedan `resultat()`, `kor_senare(res)` och sidopanelen.
 7. **Diagram**: den dova färgskalan i `road2zero/konstanter.py` (kategorier) och `gemensamt/diagram.py` (layout och övriga linjer);
    aldrig två y-axlar. Scenariofärgerna A, B och C står i `cityscenario/scenarier.py`.
+   0.29.0 (användarens val): dov jordfärgsskala utan pasteller (OKLCH L 0,45–0,69, C ≥ 0,10), kontrollerad för färgblindhet
+   (intilliggande ΔE ≥ 8, normalt seende ≥ 15); scenarierna A skifferblå, B bränd orange, C havsgrön.
 8. **Sparade indata** ska fortsätta gå att öppna, som JSON och som Excel. Ändras datamodellen: lägg migrering i
    `scenario.fran_json()` (Excel går via den) och ett test.
 9. **Val i st.radio och st.selectbox:** Streamlit sparar valet som etikettens text. Etiketter som kan ändras (namn, parametervärden)
@@ -84,7 +86,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
 11. **Samma utseende i alla tre:** logotyp, färger och menyns förklaringssidor ändras i `gemensamt/varumarke.py` och i
     `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har rubriken och flikarna överst
     (`varumarke.flikar()`, rubrik med logotyp och modellversion) och resultat i korthet (`sammanfattning()`) som Malmö kolkarta;
-    Plan har kvar menyn i sidopanelen (`varumarke.meny()`). Sidopanelen i CityScenario har en rad per scenario (A, B, C): spara som JSON eller Excel, töm och en filruta.
+    Plan har kvar menyn i sidopanelen (`varumarke.meny()`). Sidopanelen i CityScenario har en rad per scenario (A, B, C): namn (0.29.0, `scenarier.byt_namn()`, går att ändra även för importerade filer), spara som JSON eller Excel, töm och en filruta.
     Resultat i tre enheter (0.22.5, `common.TRE_ENHETER`, `delare()`, `i_enhet()`): t CO₂e för hela ytan, t per invånare vid full
     utbyggnad och kg per m² BTA, alla som summa över perioden; i resultatkorten, Jämförelse (val av enhet), Klimatbudget och Resultat.
     0.22.6: fjärde enheten t per invånare och år (summan / personår; per år: årets invånare från 10 % av full utbyggnad) och

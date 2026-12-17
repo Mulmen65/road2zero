@@ -16,7 +16,7 @@ from road2zero.scenario import till_json
 from gemensamt.common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, UTAN_BTA_TEXT, delare, delare_ar, fb, fmt, giltigt, i_enhet,
                               kategorier_i_enhet, netto_i_enhet, niva_forklaring, per_m2_bta, ss, utan_bta)
 from cityscenario.scenarier import FARG, etikett, kort, markering, medtagna
-from gemensamt.diagram import CONF, INK, INK2, SURF
+from gemensamt.diagram import CONF, INK, INK2, SKIFFER, SURF
 from gemensamt.diagram import layout as _layout
 
 
@@ -248,7 +248,7 @@ def _excel(res, med) -> bytes:
 
 
 # ---------------------------------------------------------------- Rättvis jämförelse
-KOMPFARG = {"byggskede": KATFARG["Byggnad"], "parkering": KATFARG["Övrig konsumtion"], "anlaggning_mark": KATFARG["Anläggning"],
+KOMPFARG = {"byggskede": KATFARG["Byggnad"], "parkering": SKIFFER, "anlaggning_mark": KATFARG["Anläggning"],
             "drift": KATFARG["Energi"]}
 
 

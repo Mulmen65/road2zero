@@ -1,7 +1,7 @@
-"""Gemensam diagramstil: dov färgskala i petrol, turkos, grönt och blått, typsnitt, rutnät och layout för alla Plotly-diagram.
+"""Gemensam diagramstil: dov jordfärgsskala, typsnitt, rutnät och layout för alla Plotly-diagram.
 
 Kategorifärgerna står i road2zero.konstanter.KATEGORIER. Intilliggande kategorier är kontrollerade för färgblindhet
-(protanopi och deuteranopi, Machado m.fl. 2009) med minst ΔE 15 i OKLab, så att staplade staplar går att skilja åt.
+(protanopi och deuteranopi, Machado m.fl. 2009) med minst ΔE 8 i OKLab, och med normalt seende minst ΔE 15.
 """
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ FONT = dict(family="Inter, system-ui, sans-serif", size=13, color=INK)
 CONF = {"displaylogo": False, "locale": "sv", "toImageButtonOptions": {"format": "png", "scale": 2}}
 
 # Färger för linjer som inte är klimatkategorier
-PETROL, TURKOS, BLA, MELLANBLA, MOSSA, SKIFFER = "#1f5a6e", "#4fa8a0", "#2c6e9e", "#5a86b8", "#7aa65a", "#5c6f78"
-BUDGET = "#2f6b3f"          # budget och negativa utsläpp: skogsgrön
-VARNING = "#a4442c"         # budgeten förbrukad
+PETROL, TURKOS, BLA, MELLANBLA, MOSSA, SKIFFER = "#255e93", "#309ab7", "#225b90", "#4f78a3", "#899845", "#69757a"
+OCKRA, TERRAKOTTA, UMBRA, PLOMMON = "#c49139", "#b45244", "#934d2c", "#6e4079"
+BUDGET = "#236532"          # budget och negativa utsläpp: skogsgrön
+VARNING = "#9e3a2c"         # budgeten förbrukad
 
 
 def rgba(h: str, a: float) -> str:

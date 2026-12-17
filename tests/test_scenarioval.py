@@ -21,3 +21,28 @@ def test_fil_till_annat_scenario_efter_valjaren():
     at.button[0].click().run()
     assert not at.exception, at.exception
     assert at.session_state["aktiv"] == "B" and at.radio(key="scenario_val").value == "B"
+
+
+def _app_namn():
+    import sys
+    sys.path.insert(0, __import__('os').getcwd())
+    from cityscenario import scenarier
+    scenarier.init()
+    scenarier.valjare()
+    scenarier.sidopanel({})
+    scenarier.spara_aktiv()
+
+
+def test_eget_namn_pa_scenario():
+    """Namnet på ett scenario kan skrivas in i sidopanelen och slår igenom i scenariot och etiketten."""
+    at = AppTest.from_function(_app_namn, default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+    falt = [t for t in at.sidebar.text_input if str(t.key).startswith("namn_B_")][0]
+    falt.input("Hyllie tät").run()
+    assert not at.exception, at.exception
+    assert at.session_state["scenarier"]["B"]["projekt"]["namn"] == "Hyllie tät"
+    assert any(t.value == "Hyllie tät" for t in at.sidebar.text_input if str(t.key).startswith("namn_B_"))
+    falt = [t for t in at.sidebar.text_input if str(t.key).startswith("namn_A_")][0]
+    falt.input("Jägersro").run()                                   # det aktiva scenariot
+    assert at.session_state["scen"]["projekt"]["namn"] == "Jägersro"

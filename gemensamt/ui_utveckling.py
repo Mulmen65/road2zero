@@ -12,11 +12,11 @@ from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KO
 from road2zero.utveckling import standard as utveckling_standard
 
 from .common import editor, eget_param, fb, fmt, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
-from .diagram import CONF, GRID, INK, INK2, LINJE as AXEL, MELLANBLA, MOSSA, PETROL, SKIFFER, SURF, TURKOS
+from .diagram import CONF, GRID, INK, INK2, LINJE as AXEL, MELLANBLA, MOSSA, OCKRA, PETROL, SKIFFER, SURF, TERRAKOTTA
 
 COL = st.column_config
 # Betong blå, stål petrol, trä mossgrön; övriga linjer i samma dova skala
-BLA, ORANGE, AQUA, NEUTRAL = MELLANBLA, PETROL, MOSSA, SKIFFER
+BLA, ORANGE, AQUA, NEUTRAL = PETROL, TERRAKOTTA, MOSSA, SKIFFER
 GRUPPER = ["Byggpåverkan", "Energi", "Mobilitet", "Konsumtion och offentlig sektor"]
 NYCKELAR = [2030, 2035, 2040, 2050, 2070, 2100]
 # Stommarna: material ger kulör, BAU heldragen och BÄST streckad linje
@@ -26,7 +26,7 @@ STOMLINJE = {
     "bygg.tra_bau": (AQUA, "solid"), "bygg.tra_bast": (AQUA, "dash"),
     "anl": (NEUTRAL, "dot"),
 }
-LINJE = {"el": (BLA, "solid"), "el_iea": (BLA, "dash"), "el_wem": (BLA, "dot"), "fjv": (TURKOS, "solid"),
+LINJE = {"el": (BLA, "solid"), "el_iea": (BLA, "dash"), "el_wem": (BLA, "dot"), "fjv": (OCKRA, "solid"),
          "bilprod": (BLA, "solid"), "forbranning": (ORANGE, "solid"), "bilar_hh": (AQUA, "solid"), "km_bil": (NEUTRAL, "solid"),
          "mat": (AQUA, "solid"), "ovrig": (BLA, "solid"), "flyg": (ORANGE, "solid"), "offentlig": (NEUTRAL, "solid")}
 

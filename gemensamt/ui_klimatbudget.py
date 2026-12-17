@@ -253,7 +253,7 @@ def ytbudget(_res=None):
         kort = [kpi(f"Valda kategorier mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
                     jmf + ". " +
                     ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
-                    farg=_farg(namn) or ("#1f6a50" if o["kvot"] <= 1 else "#a4442c")),
+                    farg=_farg(namn) or ("#236532" if o["kvot"] <= 1 else "#9e3a2c")),
                 kpi("Budgeten förbrukad", str(o["forbrukad"] or "—"), "",
                     "Året då ackumulerade utsläpp passerar hela periodens budget." if o["forbrukad"] else
                     f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else ""))]

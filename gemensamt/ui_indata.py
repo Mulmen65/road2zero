@@ -766,7 +766,7 @@ def mark():
             d = fb().skogskurva(namn)
             st.markdown(f"##### Kurva för ny skog: {o['tradslag']}, {o['skotsel'].lower()}")
             st.line_chart(d.rename(columns={"ar": "År efter plantering", "netto_kumulativt_tCO2_ha": "Kumulativt upptag (t CO2/ha)"}),
-                          x="År efter plantering", y="Kumulativt upptag (t CO2/ha)", height=200, color="#2f6b3f")
+                          x="År efter plantering", y="Kumulativt upptag (t CO2/ha)", height=200, color="#236532")
             kalla("Förberäknad med " + kalla_text("SKOGSKOL104") + ".")
     st.markdown("##### Modulens bidrag")
     bidrag("3 ")
