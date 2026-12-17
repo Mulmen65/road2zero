@@ -155,13 +155,15 @@ Varje faktor har ett startvärde som gäller 2026 och en årlig förändring i p
 | Byggpåverkan per stomme | Kurvorna i Tabell A utökad (SBUF 14381 till 2035, försiktig extrapolering till 2070, därefter 0 %); Generisk följer Betong BAU | Tabell A utökad, SBUF 14381 |
 | Anläggning | Samma som Betong BAU | Modellval enligt beställning |
 | El, tre val | **Boverket** (standard): 37 g CO2e/kWh, EU:s referensscenario 2020 till 2050, därefter samma takt. **IEA handelskorrigerad**: 26 g CO2e/kWh med livscykel och nätförluster, −6,68 % per år 2027–2030 och därefter −3,7 %. **Eget startvärde**: användarens värde, Sveriges WEM-prognos (−8,2 % per år 2027–2030, −1,69 %, −0,91 %, därefter 0 %) | Boverket; EU Reference Scenario 2020; IEA timdata 2025/26 och Electricity 2026; Naturvårdsverket 2025 (WEM) |
-| Fjärrvärme | EU:s referensscenario 2020 till 2050, därefter oförändrad | EU Reference Scenario 2020 |
+| Fjärrvärme | Malmö/Burlöv 107,7 g CO₂e/kWh med 0 eller 1 % minskning (1 % förval i Jägersro), även med CCS från 2030 eller 2035. Sverige 55,4 g med 0, 2 eller 4 %. Egen bana har redigerbart startvärde och periodtakter. | Energiföretagen 2025, Naturvårdsverket 2026, Sysav och modellantaganden |
 | Bilproduktion och övrig konsumtion | Global elens klimatfaktor −3,7 % per år | IEA Electricity 2026 |
 | Elbilar och laddhybrider | +3,0 respektive +1,7 procentenheter per år | Trafikanalys, körsträckor 2024 och 2025 |
 | Bilar per hushåll, körsträcka, förbränningsbilar | 0 % | Användarval |
 | Matkonsumtion | −1,73 % per år | Naturvårdsverket: livsmedel per person −23 % 2008–2023 |
 | Flyg | −1,9 till −4,1 % per år till 2050, sedan −1,5 % | ReFuelEU Aviation (hållbart flygbränsle 6–70 %) och bränsleeffektivitet (IATA) |
 | Offentlig sektor | −5,74 % per år 2027–2030, −13,96 % per år 2031–2050, därefter 0 % | EU:s klimatlag: −55 % 2030, −90 % 2040; EEA 2025 |
+
+Fjärrvärmebanan väljs per scenario under Antaganden & scenario → Emissionsfaktorer över tid. För de sju banorna gäller basvärdet till och med 2026. Första minskningen görs 2027 och 2050 års värde används även efter 2050. CCS får halvt genomslag första året. Vid rättvis jämförelse med fasta faktorer används den valda banans basvärde.
 
 Elvalet görs under Antaganden & scenario → Emissionsfaktorer över tid och gäller hela modellen: byggnadernas el, elbilarnas laddning och solel. Samma tre val finns i Road2Zero-OP och i Vägvis 2.4.0. IEA-värdet bygger på IEA:s handelskorrigerade timvärden för Sverige juli 2025–juni 2026 (9,4 g CO2/kWh vid förbränning, viktat med SCB:s elanvändning) plus livscykel för vatten-, kärn-, vind- och solkraft och nätförluster. Äldre sparade filer med eget startvärde öppnas som Eget startvärde med sin tidigare kurva.
 
@@ -188,7 +190,7 @@ källor och antaganden, behålls i JSON. Resultatexporten (Excel) har också ind
 
 ## Färdiga fall
 
-`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, gator och fjärrvärme, så att de kan jämföras. Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
+`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, och gator. Jägersro använder den lokala fjärrvärmebanan. De två andra sparade fallen har sina tidigare värmeantaganden. Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
 
 ## Jämföra stadsdelar
 

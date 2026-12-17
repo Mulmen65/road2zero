@@ -8,7 +8,8 @@
     "slutar": 2076
   },
   "fjarrvarme": {
-    "startvarde": 83.0
+    "bana": "malmo_1",
+    "startvarde": 107.7
   },
   "utveckling": {
     "takt": {

@@ -36,6 +36,7 @@ ALGORITMER = [
                  "Elens klimatfaktor har tre val med egna startvärden och kurvor: Boverket (37 g CO2e/kWh, EU:s referensscenario 2020), "
                  "IEA handelskorrigerad (26 g CO2e/kWh med livscykel och nätförluster, sammansatt IEA-kurva) och Eget startvärde "
                  "(användarens värde, kurva enligt Sveriges prognos med befintliga styrmedel, WEM).",
+                 "Fjärrvärme följer vald nät- eller riksbana till 2050 och därefter 2050 års faktor. Med eget startvärde används periodtakterna.",
                  "Index efter 2100 hålls konstant.",
                  "År före 2026 (befintliga stadsdelar med tidigt startår) får index 1: startvärdena gäller bakåt och skrivs inte om "
                  "till historiska nivåer. Utsläppen före 2026 blir därför en undre skattning."],
@@ -73,9 +74,12 @@ ALGORITMER = [
             r"E_{\mathrm{undviket}}(t) = -\max(0, Q_{\mathrm{sol}} - Q_{\mathrm{el}}) \cdot (f_{\mathrm{el}}(t) - f_{\mathrm{panel}}) / 10^6",
         ],
         "steg": ["Atemp = 0,9 × andelens BTA i drift.", "Slå upp andelens energiklass och andel fjärrvärme, eller använd egna värden per m² BTA.",
+                 "Vid CCS minskar den kvarvarande avfallsförbränningsposten med 70 % vid helårsdrift. "
+                 "Med n år efter 2026 och d = 0 före start, 0,5 startåret och 1 därefter blir faktorn "
+                 "0,99ⁿ × (107,7 − 102,5 × 0,70 × d) + 2 × d. Påslaget avser CCS-kedjan.",
                  "Den valda elfaktorn (startvärde och kurva) gäller i hela modellen: byggnader, elbilar och solel."],
         "parametrar": ["allm.atemp_andel", "el.startvarde", "el.startvarde_iea", "el.startvarde_egen", "fjv.startvarde", "sol.produktion", "sol.panel"],
-        "tabeller": ["energiklasser", "utveckling"],
+        "tabeller": ["energiklasser", "utveckling", "fjarrvarmebanor"],
     },
     {
         "modul": "2 Anläggning",
@@ -212,6 +216,7 @@ ALGORITMER = [
 ]
 
 TABELLKALLOR = {
+    "fjarrvarmebanor": ("Fjärrvärmens reduktionsbanor för Malmö/Burlöv och Sverige", "EF_FJV2025,EF_RIKS2025,NV_KR2026,SYSAV_SKYZERO,MODELLVAL"),
     "byggschabloner": ("Byggskedets startvärden per byggnadstyp och stomme (Tabell A utökad)", "TABELL_A_UTOKAD,MALMQVIST2023,SBUF14381"),
     "reduktionskurvor": ("Reduktionskurvor per byggnadskategori och stomme (Tabell A utökad)", "TABELL_A_UTOKAD,SBUF14381,HEIDELBERG_SLITE,STEGRA_SSAB"),
     "energiklasser": ("Energiklasser per byggnadstyp", "BOVERKET_BBR,MODELLVAL"),

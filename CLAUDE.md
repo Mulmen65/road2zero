@@ -113,7 +113,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   IEA handelskorrigerad 26 g CO2e/kWh (IEA:s timdata för Sverige 2025/26, 9,4 g vid förbränning, plus livscykel och nätförluster;
   sammansatt IEA-kurva, raden `el_iea`); eget startvärde `el.startvarde_egen` med Sveriges WEM-prognos (raden `el_wem`).
   Samma elfaktor i hela modellen (byggnader, elbilar, solel), i OP (`EL_ALT` i `model.js`, även elbilarnas laddel ur Vägvis) och i Vägvis 2.4.0.
-- **Fjärrvärme:** ortens värde (användaren anger), förändring enligt EU:s referensscenario 2020.
+- **Fjärrvärme i Plan och CityScenario:** sju banor ur `fjarrvarmebanor.json` eller egen ortsfaktor med periodtakter. Jägersro har Malmö/Burlöv med 1 % årlig minskning från 2027 som förval. De sju banorna behåller 2050 års nivå därefter.
 - **Mobilitet:** de boendes bilar: hushåll × bilar per hushåll × körsträcka; livscykelfaktor per drivlina (ICCT 2025, direktiv 2015/652).
   Drivlinemix 2025 (Trafikanalys). Bilproduktionen följer den globala elens klimatfaktor (IEA). Bilar per hushåll och körsträcka
   är kommunens värden som standard; användaren kan föra över värdena för planens DeSO från Vägvis 2.3.1 (sidan Trafik & geodata).

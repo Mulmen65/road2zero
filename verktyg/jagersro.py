@@ -106,6 +106,7 @@ def anlaggningsytor(m: dict[str, float], bya: dict[str, float]) -> list[tuple[st
 def bygg() -> dict:
     fb = ladda()
     s = tomt(fb)
+    s["fjarrvarme"] = {"bana": "malmo_1", "startvarde": fb.fjarrvarmebanor["startvarden"]["malmo"]}
     s["projekt"].update(namn="Jägersro, Svensk Travsports del", kommun="Malmö", fas="Planprogram", startar=2026, slutar=2076)
     s["mobilitet"] = standard_mobilitet(fb, "Malmö")
     bta, bya = las_byggnader()
