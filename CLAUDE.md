@@ -92,6 +92,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     0.25.0 (användarens val): enheterna per invånare och per person tar inte med Byggnad och Energi (`common.BTA_KATEGORIER`,
     `netto_i_enhet()`, `kategorier_i_enhet()`); de redovisas i kg per m² BTA (`per_m2_bta()`). Gäller alla flikar utom jämförelsen
     med budgetandelen per person och Rättvis jämförelse. Nivåerna förklaras kort med `common.niva_forklaring()`.
+    0.26.0 (användarens val): Klimatbudget → Exploaterad yta har enhetsvalet (`kb_enhet`, `ui_klimatbudget.i_vald_enhet()`;
+    per invånare och år = personår t.o.m. budgetens slutår, diagram år för år) och kryssrutor `kb_visa_A/B/C` för scenarierna som visas.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 
