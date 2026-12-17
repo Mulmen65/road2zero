@@ -141,23 +141,26 @@ def test_per_invanare_utan_byggnad_och_energi():
 
 
 def test_klimatbudget_i_vald_enhet():
-    """Klimatbudget i samma enheter som Jämförelse; per invånare utan Byggnad och Energi, som räknas per m² BTA."""
+    """Klimatbudget i samma enheter som Jämförelse; alla kategorier, även Byggnad och Energi, i vald enhet (0.27.1)."""
     from road2zero import omradesbudget
     from gemensamt.ui_klimatbudget import i_vald_enhet
     s = crb.skapa(projekt(), *crb.grupper(projekt(), [0], 2030, 2034), "Malmö", [0], ladda())
     s.setdefault("budget", {})["yta"] = dict(omradesbudget.val(s), kategorier=["Byggnad", "Mobilitet och transport"])
     r = berakna(s)
     o = omradesbudget.berakna(r, ladda()) | {"_res": r}
-    trafik = o["kategorier"]["Mobilitet och transport"]
+    bygg = o["kategorier"]["Byggnad"]
     t = i_vald_enhet(o, "t")
     assert t["utslapp"] == pytest.approx(o["utslapp_t"]) and t["serie"][1].iloc[-1] == pytest.approx(o["utslapp_t"])
     inv = i_vald_enhet(o, "inv")
-    assert inv["kategorier"] == ["Mobilitet och transport"]
-    assert inv["utslapp"] == pytest.approx(trafik["utslapp_t"] / max(r.invanare.values()))
-    assert inv["per_kategori"]["Byggnad"][2] == "m2"
-    assert inv["per_kategori"]["Byggnad"][0] == pytest.approx(o["kategorier"]["Byggnad"]["utslapp_t"] * 1000 / r.bta_totalt())
+    n = max(r.invanare.values())
+    assert inv["kategorier"] == ["Byggnad", "Mobilitet och transport"]
+    assert inv["utslapp"] == pytest.approx(o["utslapp_t"] / n)
+    u, b, e_ = inv["per_kategori"]["Byggnad"]
+    assert e_ == "inv" and u == pytest.approx(bygg["utslapp_t"] / n) and b == pytest.approx(bygg["budget_t"] / n)
+    assert inv["alla"]["Byggnad"][2] == "inv" and inv["alla"]["Energi"][1] == pytest.approx(inv["alla"]["Energi"][0] / n)
+    assert inv["kvar"][1].iloc[-1] == pytest.approx((o["budget_t"] - o["utslapp_t"]) / n)
     ar = i_vald_enhet(o, "inv_ar")
-    assert ar["budget"] == pytest.approx(trafik["budget_t"] / o["tabell"]["invanare"].sum())
+    assert ar["budget"] == pytest.approx(o["budget_t"] / o["tabell"]["invanare"].sum())
     m2 = i_vald_enhet(o, "m2")
     assert m2["utslapp"] == pytest.approx(o["utslapp_t"] * 1000 / r.bta_totalt())
 

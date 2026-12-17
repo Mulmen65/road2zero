@@ -11,8 +11,7 @@ from road2zero.konstanter import KATEGORI_NAMN
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
-from .common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, UTAN_BTA_TEXT, _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text,
-                     senare, ss, utan_bta)
+from .common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss)
 from .varumarke import kpi, kpi_rad
 
 VYER = {"yta": "Exploaterad yta: valda kategorier", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
@@ -136,17 +135,12 @@ DEC = {"t": 0, "inv": 2, "inv_ar": 2, "m2": 0}
 
 
 def _per(o: dict, t: float, kat: str | None = None) -> str:
-    """Summan per invånare vid full utbyggnad och per m² BTA. Byggnad och Energi redovisas bara per m² BTA och ingår inte i
-    summan per invånare."""
+    """Summan per invånare vid full utbyggnad och per m² BTA. I Klimatbudget ingår alla kategorier per invånare (0.27.1)."""
     r = o["_res"]
     pm = i_enhet(r, t, "m2")
     m2 = f"{fmt(pm) if pm is not None else '–'} kg per m² BTA"
-    if kat in BTA_KATEGORIER:
-        return m2
-    if kat is None:
-        t = t - sum(x["utslapp_t"] for c, x in o.get("kategorier", {}).items() if c in BTA_KATEGORIER)
     pi = i_enhet(r, t, "inv")
-    return f"{fmt(pi, 2) if pi is not None else '–'} t per invånare" + (" utan byggnad och energi" if kat is None else "") + " · " + m2
+    return f"{fmt(pi, 2) if pi is not None else '–'} t per invånare · " + m2
 
 
 def _delare(o: dict, enhet: str) -> float | None:
@@ -162,7 +156,7 @@ def _delare(o: dict, enhet: str) -> float | None:
 
 def _med(o: dict, enhet: str) -> list[str]:
     """Kategorierna som räknas i summan i enheten: per invånare utan Byggnad och Energi."""
-    return [c for c in o["kategorier"] if not (utan_bta(enhet) and c in BTA_KATEGORIER)]
+    return list(o["kategorier"])
 
 
 def i_vald_enhet(o: dict, enhet: str) -> dict:
@@ -198,10 +192,7 @@ def i_vald_enhet(o: dict, enhet: str) -> dict:
     per = r.lang[r.lang["ar"] <= slut].groupby("kategori")["t"].sum()
     for c in KATEGORI_NAMN:
         t = float(per.get(c, 0.0))
-        if utan_bta(enhet) and c in BTA_KATEGORIER:
-            ut["alla"][c] = (t, t / dm2 if dm2 else None, "m2")
-        else:
-            ut["alla"][c] = (t, t / d, enhet)
+        ut["alla"][c] = (t, t / d, enhet)
     return ut
 
 
@@ -236,8 +227,9 @@ def ytbudget(_res=None):
                         list(TRE_ENHETER), "t")
     with c2:
         valda = _scenarier_som_visas(utfall)
-    if utan_bta(enhet):
-        st.caption(UTAN_BTA_TEXT + " Antalet gånger budgeten räknas med alla valda kategorier och beror inte på enheten.")
+    if enhet != "t":
+        st.caption("I Klimatbudget ingår alla klimatkategorier, även Byggnad och Energi, i den valda enheten. Byggnad och Energi "
+                   "visar också kg per m² BTA. Antalet gånger budgeten beror inte på enheten.")
     utfall = {n: v for n, v in utfall.items() if n in valda}
     if not utfall:
         st.info("Välj minst ett scenario att visa.")
@@ -257,7 +249,7 @@ def ytbudget(_res=None):
             jmf = f"{fmt(o['utslapp_t'])} t CO₂e mot {fmt(o['budget_t'])} t ({_per(o, o['utslapp_t'])})"
         else:
             jmf = (f"{fmt(e['utslapp'], dec)} mot {fmt(e['budget'], dec)} {ek.rstrip('.')}" +
-                   (" utan byggnad och energi" if utan_bta(enhet) and len(e["kategorier"]) < len(o["kategorier"]) else ""))
+                   "")
         kort = [kpi(f"Valda kategorier mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
                     jmf + ". " +
                     ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
@@ -267,7 +259,7 @@ def ytbudget(_res=None):
                     f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else ""))]
         kpi_rad(kort, 4)
         st.caption(f"Alla klimatkategorier t.o.m. {o['slutar']}, {TRE_ENHETER[enhet]}" +
-                   (" (Byggnad och Energi per m² BTA)" if utan_bta(enhet) else "") + ". Kategorierna i budgeten visar sin budget.")
+                   ". Kategorierna i budgeten visar sin budget.")
         kort = []
         for kat in KATEGORI_NAMN:
             if e["saknas"]:
@@ -278,6 +270,10 @@ def ytbudget(_res=None):
             varde = fmt(v, DEC[ke]) if v is not None else fmt(t)
             enh = ENHET_KORT[ke] if v is not None else "t"
             text = f"<b>{fmt(t)} t CO₂e</b>" if ke != "t" or v is None else ""
+            if kat in BTA_KATEGORIER and ke not in ("m2",):
+                pm = i_enhet(o["_res"], t, "m2")
+                if pm is not None:
+                    text += ("<br>" if text else "") + f"{fmt(pm)} kg/m² BTA"
             x = o["kategorier"].get(kat)
             if x is not None:
                 g = x["utslapp_t"] / x["budget_t"] if x["budget_t"] > 0 else None
@@ -306,14 +302,11 @@ def ytbudget(_res=None):
                     hovertemplate=f"{etikett} %{{x}}: %{{y:,.{dec + 1 if dec else 0}f}} {ek} kvar<extra></extra>")
     if fig.data:
         under = (f"Hela periodens budget minus ackumulerade utsläpp, valda kategorier, {TRE_ENHETER[enhet]}" +
-                 (" utan byggnad och energi" if utan_bta(enhet) else "") +
                  f".<br>Under noll (randiga staplar) är budgeten förbrukad. {o0['kalla']}.")
         diagram.layout(fig, "Kvar av budgeten år för år", under, hojd=430)
         fig.update_layout(barmode="group", bargap=0.15, margin=dict(t=100))
         fig.update_yaxes(title=TRE_ENHETER[enhet] + " kvar", tickformat=",.2f" if dec == 2 else ",.0f")
         st.plotly_chart(fig, width="stretch", config=diagram.CONF)
-    elif utan_bta(enhet):
-        st.info("De valda kategorierna är Byggnad och Energi, som inte redovisas per invånare. Välj t CO₂e eller kg CO₂e per m² BTA.")
     with st.expander("År för år (t CO₂e)"):
         for namn, (scen, o) in utfall.items():
             tab = o["tabell"]

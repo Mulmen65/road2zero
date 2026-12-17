@@ -97,6 +97,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     0.27.0 (användarens val): där också ett kort per klimatkategori (alla tio, i vald enhet; budget för de valda) och
     stapeldiagrammet Kvar av budgeten år för år (hela periodens budget minus ackumulerade utsläpp, randigt under noll) i stället
     för linjerna; expandern Post i fotavtrycket (`_fotavtryck_text()`) förklarar andelarna med områdets siffror.
+    0.27.1 (användarens val): i Klimatbudget ingår Byggnad och Energi i alla enheter, även per invånare (undantag från 0.25.0);
+    deras kort visar också kg per m² BTA.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 

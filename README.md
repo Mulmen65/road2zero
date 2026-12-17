@@ -109,7 +109,8 @@ Jämförelsen med budgetandelen per person och sidan Rättvis jämförelse räkn
 Klimatbudget för den exploaterade ytan (0.26.0) har samma val av enhet som Jämförelsen och kryssrutor för vilka scenarier som
 visas. Per invånare och år visas diagrammet år för år; i de andra enheterna ackumulerat. Antalet gånger budgeten beror inte på enheten.
 Sedan 0.27.0 visas alla klimatkategorier som kort i vald enhet, och diagrammet visar kvar av budgeten år för år som staplar
-(negativa när budgeten är förbrukad). En förklaring av kolumnen Post i fotavtrycket visar hur andelarna räknas.
+(negativa när budgeten är förbrukad). En förklaring av kolumnen Post i fotavtrycket visar hur andelarna räknas. Sedan 0.27.1 redovisas Byggnad och Energi i Klimatbudget
+i samma enhet som övriga kategorier, även per invånare.
 CRB-importen (0.24.1) tar med filens byggpåverkan och köpta energi per m² BTA och förväljer bilar per hushåll efter täthet och
 läge och körsträcka per DeSO för ytor i Malmö.
 
