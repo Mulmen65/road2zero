@@ -53,12 +53,51 @@ def _avrunda(c):
     return [_avrunda(x) for x in c] if isinstance(c, list) and c and isinstance(c[0], list) else [round(float(v), 6) for v in c]
 
 
+def nyckeltal(d) -> dict[str, dict]:
+    """Byggpåverkan (kg CO2e/m² BTA) och köpt fjärrvärme och el (kWh/m² BTA och år vid full drift) per objekt-id.
+    Läses ur objektets egenskaper (bygg_kg_co2e_m2, fjv_kwh_m2_bta, el_kwh_m2_bta) eller ur filens sparade beräkning."""
+    ut = {}
+    for res in d.get("calculation_results") or []:
+        for o in (res.get("object_results") or []) if isinstance(res, dict) else []:
+            p = o.get("parameters") or {}
+            bta = _tal(_varde(o.get("bta_m2"), p.get("bta_m2"), p.get("bta")))
+            if not bta or str(o.get("feature_category", "")).casefold() != "byggnad":
+                continue
+            rader = [r for r in o.get("rows") or [] if r.get("calc_dimension") == "energy"]
+            sista = max((r.get("year", 0) for r in rader), default=None)
+            kwh = {k: sum(float(r.get("quantity") or 0) for r in rader if r.get("year") == sista
+                          and r.get("activity_id") == "energy." + k) / bta for k in ("district_heating", "electricity")}
+            n = {"bygg": _tal(p.get("material_factor_kg_co2_per_m2"))}
+            if rader:
+                n.update(fjv=kwh["district_heating"], el=kwh["electricity"])
+            ut[o.get("feature_id")] = {k: v for k, v in n.items() if v is not None}
+    for skikt in d["data_files"]:
+        for f in skikt["features"]:
+            gj = f.get("geojson") or {}
+            p = gj.get("properties") or {}
+            n = {k: x for k, x in (("bygg", _tal(p.get("bygg_kg_co2e_m2"))), ("fjv", _noll(p.get("fjv_kwh_m2_bta"))),
+                                   ("el", _noll(p.get("el_kwh_m2_bta")))) if x is not None}
+            if n:
+                ut.setdefault(gj.get("id") or p.get("id"), {}).update(n)
+    return ut
+
+
+def _noll(v):
+    """Som _tal men 0 är ett giltigt värde (t.ex. ingen fjärrvärme)."""
+    try:
+        x = float(str(v).replace(",", "."))
+    except (ValueError, TypeError):
+        return None
+    return x if math.isfinite(x) and x >= 0 else None
+
+
 def grupper(d, lager, start, slut, geometrier: list | None = None):
     """Summerar valda objekt per grupp. Med listan geometrier läggs (radens id, objektklass, GeoJSON-geometri) till för
     varje objekt som räknas, byggnader före anläggningsytor."""
     if not 1990 <= start <= slut <= 2150:
         raise ValueError("Kontrollera byggperiodens första och sista år.")
     rader, bort = {}, Counter()
+    nt = nyckeltal(d)
     for i in dict.fromkeys(lager):
         skikt = d["data_files"][i]
         gruppnamn = {g.get("id"): g.get("name") for g in skikt.get("feature_groups", [])}
@@ -98,7 +137,8 @@ def grupper(d, lager, start, slut, geometrier: list | None = None):
                 matt = _tal(_varde(db.get("area_m2"), p.get("area_m2"), p.get("yta_m2")))
             key = klass, namn, material, a, b
             rad = rader.setdefault(key, dict(id=str(len(rader)), klass=klass, grupp=namn, typ=typ, material=material,
-                                              stomme=stomme, start=a, slut=b, antal=0, mangd=0.0, saknas=0, bya_utan_bta=0.0))
+                                              stomme=stomme, start=a, slut=b, antal=0, mangd=0.0, saknas=0, bya_utan_bta=0.0,
+                                              _nt={}))
             g = (f.get("geojson") or {}).get("geometry")
             if geometrier is not None and isinstance(g, dict) and g.get("type") in ("Polygon", "MultiPolygon"):
                 geometrier.append((rad["id"], klass, {"type": g["type"], "coordinates": _avrunda(g["coordinates"])}))
@@ -109,6 +149,17 @@ def grupper(d, lager, start, slut, geometrier: list | None = None):
                     rad["bya_utan_bta"] += _tal(_varde(db.get("bya"), p.get("bya_m2"))) or 0
             else:
                 rad["mangd"] += matt
+                if klass == "byggnad":
+                    n = nt.get((f.get("geojson") or {}).get("id")) or nt.get(p.get("id")) or {}
+                    for k_, v in n.items():
+                        s_ = rad["_nt"].setdefault(k_, [0.0, 0.0])
+                        s_[0] += v * matt
+                        s_[1] += matt
+    for rad in rader.values():
+        # BTA-viktat medel, bara när alla objekt med BTA i gruppen har nyckeltalet
+        for k_, (summa, m) in rad.pop("_nt").items():
+            if m and abs(m - rad["mangd"]) < 1e-6 * max(1.0, rad["mangd"]):
+                rad[{"bygg": "bygg_kg_m2", "fjv": "fjv_kwh_m2", "el": "el_kwh_m2"}[k_]] = round(summa / m, 4)
     if geometrier is not None:
         geometrier.sort(key=lambda x: x[1] != "byggnad")
     return list(rader.values()), dict(bort)
@@ -117,8 +168,12 @@ def grupper(d, lager, start, slut, geometrier: list | None = None):
 KARTFALT = ("soc_t", "dom_t", "bio_t", "ha")
 
 
-def skapa(d, rader, bort, kommun, lager, fb, geometrier: list | None = None):
-    """Nytt scenario ur granskade rader. Rader med kolförråd ur kartan (soc_t, dom_t, bio_t, ha) ger den exploaterade ytans
+NYCKELTAL = {"bygg_kg_m2": "manuellt_kg_m2", "fjv_kwh_m2": "egen_fjv_kwh", "el_kwh_m2": "egen_el_kwh"}
+
+
+def skapa(d, rader, bort, kommun, lager, fb, geometrier: list | None = None, nyckeltal: bool = True):
+    """Nytt scenario ur granskade rader. Med nyckeltal=True får byggnaderna filens byggpåverkan och köpta energi per m² BTA
+    när filen anger dem; annars modellens schabloner för typ, stomme och energiklass. Rader med kolförråd ur kartan (soc_t, dom_t, bio_t, ha) ger den exploaterade ytans
     markkol; geometrierna sparas för kartan."""
     s = tomt(fb)
     s["projekt"].update(namn=d["project"].get("name") or "CRB-projekt", kommun=kommun)
@@ -133,7 +188,10 @@ def skapa(d, rader, bort, kommun, lager, fb, geometrier: list | None = None):
         if not r["typ"] or not mangd:
             continue
         if r["klass"] == "byggnad":
-            s["byggnader"].append(ny_andel(r["typ"], r["stomme"], mangd, r["start"], sista_ar=r["slut"]))
+            b = ny_andel(r["typ"], r["stomme"], mangd, r["start"], sista_ar=r["slut"])
+            if nyckeltal:
+                b.update({falt: r[k] for k, falt in NYCKELTAL.items() if r.get(k) is not None})
+            s["byggnader"].append(b)
         else:
             s["anlaggning"]["ytor"].append(dict(typ=r["typ"], utforande="standard", namn=r["grupp"],
                                                 yta_m2=mangd, forsta_ar=r["start"], sista_ar=r["slut"]))

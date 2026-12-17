@@ -317,3 +317,24 @@ def deso_varden(deso: list[dict]) -> dict | None:
     return {"bph": sum(d["bilar"] / d["hushall"] * a for d, a in rad) / s,
             "km_deso": sum(d["km_per_bil_deso"] * a for d, a in rad) / s,
             "km_kommun": sum((d["km_per_bil_kommun"] or 0) * a for d, a in rad) / s}
+
+
+def mobilitet_fran_lage(s: dict) -> dict | None:
+    """Bilar per hushåll ur täthet och läge (bilmodell) och körsträcka per bil skattad per DeSO, för ett scenario med CRB-ytor
+    i Malmö. Samma värden som metoderna Täthet och läge och Skattad per DeSO under Mobilitet. None utanför Malmö."""
+    from road2zero.konstanter import BYGGNADSTYPER
+    from road2zero.scenario import takt
+    fc = (s.get("crb_import") or {}).get("geojson")
+    if not fc or not finns():
+        return None
+    lg = lage(fc)
+    if not lg or not lg.get("i_malmo") or not lg["ha"]:
+        return None
+    dv = deso_varden(lg["deso"])
+    bta = sum(sum(takt(b).values()) for b in s["byggnader"] if BYGGNADSTYPER.get(b.get("typ"), ("", False))[1])
+    hh = bta / float(s["hushall"]["bta_per_hushall"] or 1)
+    ut = {"bilmetod": "modell", "bilar_per_hushall": bilar_per_hushall(hh / lg["ha"], lg["dist_km"]), "kommunvarden": False,
+          "tathet": hh / lg["ha"], "dist_km": lg["dist_km"]}
+    if dv:
+        ut.update(kmmetod="deso", km_per_bil=dv["km_deso"])
+    return ut

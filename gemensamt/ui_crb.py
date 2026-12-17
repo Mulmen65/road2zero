@@ -59,6 +59,13 @@ def forhandsgranska(fil, mal):
                     r["stomme"] = st.selectbox("Stomme", list(STOMMAR), index=list(STOMMAR).index(r["stomme"]),
                                                format_func=STOMMAR.get, key=id_ + "stomme",
                                                help=f"CRB-material: {r['material'] or 'saknas'}. Generisk motsvarar Betong BAU.")
+                if klass == "byggnad" and any(r.get(x) is not None for x in crb.NYCKELTAL):
+                    delar = []
+                    if r.get("bygg_kg_m2") is not None:
+                        delar.append(f"byggpåverkan {fmt(r['bygg_kg_m2'], 1)} kg CO2e/m² BTA")
+                    if r.get("fjv_kwh_m2") is not None or r.get("el_kwh_m2") is not None:
+                        delar.append(f"fjärrvärme {fmt(r.get('fjv_kwh_m2') or 0, 1)} och el {fmt(r.get('el_kwh_m2') or 0, 1)} kWh/m² BTA och år")
+                    st.caption("Filens nyckeltal: " + ", ".join(delar) + ".")
                 if r["saknas"]:
                     st.caption(f"{r['saknas']} objekt saknar giltig {etikett}. Ange deras sammanlagda area för att inkludera dem.")
                     if r["bya_utan_bta"]:
@@ -70,8 +77,21 @@ def forhandsgranska(fil, mal):
     utelamnas = sum(r["antal"] for r in rader if not r["typ"]) + sum(bort.values())
     if saknas or utelamnas:
         sb.warning(f"{saknas} objekt i valda grupper saknar area. {utelamnas} objekt har utelämnats genom klass- eller statusval.")
+    finns_nt = any(r.get(x) is not None for r in rader if r["klass"] == "byggnad" for x in crb.NYCKELTAL)
+    nt = finns_nt and sb.checkbox(
+        "Använd filens byggpåverkan och energi per m² BTA", value=True, key=prefix + "nyckeltal",
+        help="Filen anger byggpåverkan (kg CO2e/m² BTA) och köpt fjärrvärme och el (kWh/m² BTA och år) per byggnadstyp. "
+             "De läggs in som egna värden på andelarna under Byggnader. Utan bock används modellens schabloner.")
+    lage = kol is not None and sb.checkbox(
+        "Bilar och körsträcka efter läget", value=True, key=prefix + "lage",
+        help="Bilar per hushåll ur täthet och avstånd till Malmö C och körsträcka per bil skattad per DeSO (metoderna Täthet och "
+             "läge och Skattad per DeSO under Mobilitet). Utan bock används kommunens värden.")
     if sb.button(f"Importera till {mal}", key=prefix + "import"):
-        return crb.skapa(d, rader, bort, kommun, lager, fb(), geometrier)
+        s = crb.skapa(d, rader, bort, kommun, lager, fb(), geometrier, nyckeltal=bool(nt))
+        mob = kolkarta.mobilitet_fran_lage(s) if lage else None
+        if mob:
+            s["mobilitet"].update({x: v for x, v in mob.items() if x not in ("tathet", "dist_km")})
+        return s
     return None
 
 
@@ -87,7 +107,9 @@ def protokoll(s):
             "klass": "Objektklass", "grupp": "Källgrupp", "typ": "Vald typ", "material": "Material i filen",
             "stomme": "Vald stomme", "start": "Första år", "slut": "Sista år", "antal": "Antal",
             "mangd": "BTA eller yta i filen (m²)", "saknas": "Utan giltig area", "tillagg": "Tillagd area (m²)",
-            "bya_utan_bta": "Känd BYA för byggnader utan BTA (m²)"})
+            "bya_utan_bta": "Känd BYA för byggnader utan BTA (m²)",
+            "bygg_kg_m2": "Byggpåverkan i filen (kg CO2e/m² BTA)", "fjv_kwh_m2": "Fjärrvärme i filen (kWh/m² BTA, år)",
+            "el_kwh_m2": "El i filen (kWh/m² BTA, år)"})
         st.dataframe(df, hide_index=True)
         if prot.get("undantagna"):
             st.write("Undantagna objekt", prot["undantagna"])

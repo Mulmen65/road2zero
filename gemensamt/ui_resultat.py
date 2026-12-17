@@ -21,7 +21,7 @@ from road2zero.modules.budget import andel_per_person, global_gt
 from road2zero.modules.mobilitet import mix_for_ar
 from road2zero.scenario import till_json
 
-from .common import fb, fmt, k, ss
+from .common import BTA_KATEGORIER, UTAN_BTA_TEXT, fb, fmt, k, niva_forklaring, ss
 from .diagram import BUDGET, CONF, GRID, INK, INK2, MELLANBLA, PETROL, SURF, VARNING, layout, rgba
 from .ui_berakningar import visa_modul
 
@@ -64,7 +64,8 @@ def valj(res) -> Urval:
         hoghojd = c2.toggle("Räkna med flygets höghöjdseffekt", value=True, key=k("res_hoghojd"),
                             help="Flygets värde per invånare räknar med höghöjdseffekt (faktor 1,89 enligt Kamb och Larsson 2018), "
                                  "som är vetenskapligt osäker. Utan den räknas bara koldioxiden från bränslet.")
-    c2.caption(NIVA_INNEHALL[niva] if kat == std else f"Eget urval: {len(kat)} av {len(KATEGORI_NAMN)} kategorier.")
+    c2.caption((NIVA_INNEHALL[niva] if kat == std else f"Eget urval: {len(kat)} av {len(KATEGORI_NAMN)} kategorier.") +
+               ". " + niva_forklaring())
     a0, a1 = res.ar()[0], res.ar()[-1]
     std_p = (min(max(SNITT[0], a0), a1), max(min(SNITT[1], a1), a0))
     period = c1.slider("Analysperiod för snitt per person", a0, a1, std_p, 1, key=k(f"res_period_{a0}_{a1}"),
@@ -108,9 +109,11 @@ def person_matt(res, u: Urval) -> dict:
 
 def omraknad(res, df: pd.DataFrame, enhet: str) -> pd.DataFrame:
     """Tabell i t CO2e per år räknad om till vald enhet."""
-    if enhet == "person":
+    if enhet == "person":                  # Byggnad och Energi redovisas per m² BTA, inte per person
         inv = invanare(res).reindex(df.index)
-        return df.div(inv.where(inv > 0), axis=0)
+        ut = df.div(inv.where(inv > 0), axis=0)
+        ut[[c for c in BTA_KATEGORIER if c in ut.columns]] = float("nan")
+        return ut
     if enhet == "m2":
         bta = res.bta_totalt()
         return df * 1000 / bta if bta else df * float("nan")
@@ -184,7 +187,8 @@ def staplar_per_ar(res, u: Urval, enhet: str = "t"):
     fig.add_scatter(x=s.index, y=s.values, name="Summa", mode="lines", line=dict(color=INK, width=2),
                     hovertemplate=f"Summa: %{{y:,.{2 if enhet == 'person' else 0}f}}<extra></extra>")
     fig.update_layout(barmode="relative", bargap=0.18, hovermode="x unified")
-    fig = layout(fig, "Utsläpp per år och klimatkategori", _undertitel(res, u) + " · negativa utsläpp under nollinjen · linjen är summan",
+    fig = layout(fig, "Utsläpp per år och klimatkategori", _undertitel(res, u) + " · negativa utsläpp under nollinjen · linjen är summan" +
+                 (" · utan Byggnad och Energi" if enhet == "person" else ""),
                  480, yt=ENHETER[enhet])
     if enhet == "person":
         fig.update_yaxes(tickformat=",.1f")
@@ -497,17 +501,18 @@ def tabell_kategori(res, u: Urval, m: dict) -> pd.DataFrame:
     i_snitt = [y for y in pp.index if u.period[0] <= y <= u.period[1]]
     bta = res.bta_totalt()
     inv = max(res.invanare.values()) if res.invanare else 0.0
+    utan = float(sum(tot[c] for c in u.kat if c in BTA_KATEGORIER))     # Byggnad och Energi: bara per m² BTA
     rader = [{"Klimatkategori": c, "Nivå": NIVA[c], "t CO2e": round(float(tot[c])),
-              "t CO2e per invånare": tot[c] / inv if inv else None,
+              "t CO2e per invånare": tot[c] / inv if inv and c not in BTA_KATEGORIER else None,
               "Andel av brutto": tot[c] / brutto if tot[c] > 0 and brutto else None,
               "kg CO2e per m² BTA": tot[c] * 1000 / bta if bta else None,
-              "t per person och år, hela perioden": tot[c] / personar if personar else None,
+              "t per person och år, hela perioden": tot[c] / personar if personar and c not in BTA_KATEGORIER else None,
               f"t per person och år, snitt {u.period[0]}–{u.period[1]}": float(pp.loc[i_snitt, c].mean()) if i_snitt else None,
               "t per person, ackumulerat": float(pp[c].sum()) if len(pp) else None} for c in u.kat]
     rader.append({"Klimatkategori": "Summa för urvalet", "Nivå": None, "t CO2e": round(float(tot.sum())), "Andel av brutto": None,
-                  "t CO2e per invånare": tot.sum() / inv if inv else None,
+                  "t CO2e per invånare": (tot.sum() - utan) / inv if inv else None,
                   "kg CO2e per m² BTA": tot.sum() * 1000 / bta if bta else None,
-                  "t per person och år, hela perioden": tot.sum() / personar if personar else None,
+                  "t per person och år, hela perioden": (tot.sum() - utan) / personar if personar else None,
                   f"t per person och år, snitt {u.period[0]}–{u.period[1]}": m["snitt"], "t per person, ackumulerat": m["ackumulerat"]})
     rader.append({"Klimatkategori": "Budgetandel per person", "t per person och år, hela perioden": None,
                   f"t per person och år, snitt {u.period[0]}–{u.period[1]}": m["snitt_budget"], "t per person, ackumulerat": m["ackumulerat_budget"]})
@@ -516,7 +521,7 @@ def tabell_kategori(res, u: Urval, m: dict) -> pd.DataFrame:
 
 def tabell_per_ar(res, u: Urval, enhet: str) -> pd.DataFrame:
     p = per_ar(res, u)
-    p["Summa"] = p.sum(axis=1)
+    p["Summa"] = p.drop(columns=[c for c in BTA_KATEGORIER if c in p.columns] if enhet == "person" else []).sum(axis=1)
     tab = omraknad(res, p, enhet)
     if enhet == "person":
         tab["Ackumulerat per person"] = tab["Summa"].fillna(0).cumsum().where(tab["Summa"].notna())
@@ -533,7 +538,7 @@ def tabell_delposter(res, u: Urval) -> pd.DataFrame:
     d["kategori"] = pd.Categorical(d["kategori"], KATEGORI_NAMN, ordered=True)
     d = d.sort_values(["kategori", "t"], ascending=[True, False])
     personar = res.personar()
-    d["t per person och år"] = d["t"] / personar if personar else None
+    d["t per person och år"] = (d["t"] / personar).where(~d["kategori"].isin(BTA_KATEGORIER)) if personar else None
     return d.rename(columns={"kategori": "Klimatkategori", "delpost": "Delpost", "modul": "Indatamodul", "t": "t CO2e"})
 
 
@@ -668,7 +673,8 @@ def visa(res):
             "t CO2e per invånare": st.column_config.NumberColumn(format="localized"),
             **{c: st.column_config.NumberColumn(format="localized") for c in tk.columns if c.startswith("t per person")},
         })
-        st.caption(f"{fmt(res.personar())} personår under perioden. Undvikna utsläpp från exporterad solel, utanför summan: {fmt(res.nyckeltal()['undvikna'])} t.")
+        st.caption(UTAN_BTA_TEXT + " Jämförelsen med budgetandelen per person tar med alla valda kategorier. "
+                   f"{fmt(res.personar())} personår under perioden. Undvikna utsläpp från exporterad solel, utanför summan: {fmt(res.nyckeltal()['undvikna'])} t.")
         st.markdown(f"##### Per år, {ENHETER[enhet]}")
         tab = tabell_per_ar(res, u, enhet)
         tab = tab.round(2 if enhet == "person" else 1).round({"Invånare": 0})
