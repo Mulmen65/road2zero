@@ -274,6 +274,19 @@ def _kolinlagring(b: dict) -> float:
     return sum(takt(b).values()) * v * eget_param(VIRKESPRODUKTER[virkesprodukt(b)]) / 1000
 
 
+KOL_T = "Kolinlagring (t CO2)"
+KOL_M2 = "Kolinlagring (kg CO2/m² BTA)"
+
+
+def _kol_varden(b: dict) -> tuple[float | None, float | None]:
+    """Kolinlagring i trästomme för en andel som negativt tal: t CO2 och kg CO2 per m² BTA. None för andra stommar."""
+    if b.get("stomme") not in TRASTOMMAR:
+        return None, None
+    t = _kolinlagring(b)
+    bta = sum(takt(b).values())
+    return -round(t, 1), (-round(t * 1000 / bta, 1) if bta else None)
+
+
 def _bygg_df(andelar: list[dict] | None = None):
     rader = []
     for b in ss.scen["byggnader"] if andelar is None else andelar:
@@ -287,11 +300,12 @@ def _bygg_df(andelar: list[dict] | None = None):
             "Virke (m³/m² BTA)": b.get("virke_m3_m2"),
             "Eget byggvärde (kg CO2e/m²)": b.get("manuellt_kg_m2"), "Namn (valfritt)": b.get("namn") or "",
         })
+        rader[-1][KOL_T], rader[-1][KOL_M2] = _kol_varden(b)
     kol = ["Byggnadstyp", "Stomme", "BTA (m²)", "Första år klar", "Sista år klar", "Fördelning", "Energiklass", "Fjärrvärme (%)",
            "Köpt el (kWh/m² BTA)", "Köpt fjärrvärme (kWh/m² BTA)", "Solceller (m²)", "Pålning", "Pålad andel (%)", "Spontyta (m²)",
-           "Trä-produkt", "Virke (m³/m² BTA)", "Eget byggvärde (kg CO2e/m²)", "Namn (valfritt)"]
+           "Trä-produkt", "Virke (m³/m² BTA)", KOL_M2, KOL_T, "Eget byggvärde (kg CO2e/m²)", "Namn (valfritt)"]
     df = pd.DataFrame(rader, columns=kol)
-    for c in ("Köpt el (kWh/m² BTA)", "Köpt fjärrvärme (kWh/m² BTA)", "Virke (m³/m² BTA)", "Eget byggvärde (kg CO2e/m²)"):
+    for c in ("Köpt el (kWh/m² BTA)", "Köpt fjärrvärme (kWh/m² BTA)", "Virke (m³/m² BTA)", "Eget byggvärde (kg CO2e/m²)", KOL_M2, KOL_T):
         df[c] = pd.to_numeric(df[c], errors="coerce").astype(float)   # tomma fält som NaN, inte "None"
     return df
 
@@ -332,6 +346,18 @@ def _las_bygg_df(df: pd.DataFrame, gamla: list[dict] | None = None, standardtyp:
     return nya, rattat
 
 
+def _kol_andrad(df: pd.DataFrame, andelar: list[dict]) -> bool:
+    """Sant när kolumnerna med kolinlagring inte stämmer med andelarna (stomme, BTA eller virke ändrat), så att tabellen ritas om."""
+    if len(df) != len(andelar):
+        return False
+    for (_, r), b in zip(df.iterrows(), andelar):
+        t, _m2 = _kol_varden(b)
+        gammal = tal(r.get(KOL_T), None)
+        if (t is None) != (gammal is None) or (t is not None and abs(float(gammal) - t) > 0.05):
+            return True
+    return False
+
+
 def _bygg_kolumner() -> dict:
     return {
         "Byggnadstyp": COL.SelectboxColumn(options=[v[0] for v in BYGGNADSTYPER.values()], required=True),
@@ -352,6 +378,10 @@ def _bygg_kolumner() -> dict:
                                            help="Gäller Trä BAU och Trä BÄST. Schablon: stomvirke för Trä BAU, limträ/glulam för Trä BÄST (EN 16449)"),
         "Virke (m³/m² BTA)": COL.NumberColumn(min_value=0.0, max_value=1.0, step=0.01, format="%.2f",
                                               help="Mängd inbyggt stomvirke. Tomt = schablonen 0,15 m³/m² BTA för trästomme; räknas inte för andra stommar"),
+        KOL_M2: COL.NumberColumn(format="%.1f", disabled=True,
+                                 help="Räknas fram: −(virke × F_produkt) för Trä BAU och Trä BÄST (EN 16449), även för importerade andelar "
+                                      "och andelar med eget byggvärde. Redovisas som negativt utsläpp."),
+        KOL_T: COL.NumberColumn(format="localized", disabled=True, help="Räknas fram: kolinlagring per m² BTA × BTA, fördelat över byggtiden."),
         "Eget byggvärde (kg CO2e/m²)": COL.NumberColumn(min_value=0, step=5, help="Ersätter schablonen och ändras inte över tid"),
         "Namn (valfritt)": COL.TextColumn(),
     }
@@ -374,6 +404,7 @@ def byggnader():
     if not grupper:
         df = editor("byggnader", _bygg_df, num_rows="dynamic", column_config=_bygg_kolumner())
         nya, rattat = _las_bygg_df(df)
+        flyttad = _kol_andrad(df, nya)
     for typ in [t for t in BYGGNADSTYPER if t in grupper]:
         rader = grupper[typ]
         with st.expander(BYGGNADSTYPER[typ][0], expanded=True):
@@ -383,6 +414,7 @@ def byggnader():
             df = editor(f"byggnader_{typ}", lambda r=rader: _bygg_df(r), num_rows="dynamic", column_config=_bygg_kolumner())
             n, r_ = _las_bygg_df(df, rader, typ)
             flyttad |= any(b["typ"] != typ for b in n)
+            flyttad |= _kol_andrad(df, n)
             nya += n; rattat += r_
     ss.scen["byggnader"] = nya
     if rattat or flyttad:          # rättade energival eller ändrad byggnadstyp: bygg om avsnitten
