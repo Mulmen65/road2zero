@@ -105,3 +105,24 @@ def test_deso_klippta_mot_land():
     for r in d["ringar"]:
         yta += abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]))) / 2
     assert yta * 1e6 < 200
+
+
+def test_mobilitet_fran_lage_foljer_tathet_och_avstand():
+    """Samma BTA nära Malmö C ger färre bilar per hushåll än i utkanten; värdena överlever Excel."""
+    from road2zero.scenario import ny_andel, tomt
+    fb = ladda()
+
+    def scen(lon, lat):
+        s = tomt(fb)
+        s["byggnader"] = [ny_andel("flerbostadshus", "generisk", 50000, 2030)]
+        s["crb_import"] = {"geojson": {"type": "FeatureCollection", "features": [{"geometry": ruta(lon, lat, 0.002)}]}}
+        return s
+    nara, langt = scen(13.003, 55.612), scen(13.065, 55.5715)
+    a, b = kolkarta.mobilitet_fran_lage(nara), kolkarta.mobilitet_fran_lage(langt)
+    assert a["bilmetod"] == "modell" and a["kmmetod"] == "deso"
+    assert a["bilar_per_hushall"] < b["bilar_per_hushall"] and a["dist_km"] < b["dist_km"]
+    nara["mobilitet"].update({k: v for k, v in a.items() if k not in ("tathet", "dist_km")})
+    igen = fran_excel(till_excel({"A": nara}), fb)["A"]["mobilitet"]
+    assert igen["bilar_per_hushall"] == pytest.approx(a["bilar_per_hushall"]) and igen["bilmetod"] == "modell"
+    utanfor = scen(18.0, 59.3)
+    assert kolkarta.mobilitet_fran_lage(utanfor) is None

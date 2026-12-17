@@ -83,3 +83,44 @@ def test_generell_anlaggningstyp_doljer_inte_kand_grupp():
     rader, _ = crb.grupper(d, [0], 2030, 2034)
     typer = {r["grupp"]: (r["typ"], r["mangd"]) for r in rader}
     assert typer == {"Gator och stråk": ("lokalgata", 300), "Övrig anläggning": ("", 40)}
+
+
+def _hus(id_, bta, **p):
+    return {"geojson": {"id": id_, "properties": {"id": id_, **p}},
+            "db_fields": {"feature_category": "Byggnad", "status": "planned", "building_type": "flerbostadshus", "bta": bta}}
+
+
+def test_filens_nyckeltal_for_bygg_och_energi():
+    """Byggpåverkan och energi per m² BTA följer med ur objektens egenskaper eller ur filens sparade beräkning."""
+    rader_ber = [{"year": 2050, "calc_dimension": "energy", "activity_id": "energy.district_heating", "quantity": 6363.0},
+                 {"year": 2050, "calc_dimension": "energy", "activity_id": "energy.electricity", "quantity": 900.0},
+                 {"year": 2040, "calc_dimension": "energy", "activity_id": "energy.electricity", "quantity": 450.0}]
+    d = {"format": "klimatanalys-project", "format_version": "1.0.0", "project": {"name": "Nyckeltal"},
+         "data_files": [{"name": "Plan", "features": [
+             _hus("a", 100), _hus("b", 300, bygg_kg_co2e_m2=300, fjv_kwh_m2_bta=60, el_kwh_m2_bta=10),
+             {**_hus("c", 50), "db_fields": {**_hus("c", 50)["db_fields"], "building_type": "skola"}}]}],
+         "calculation_results": [{"object_results": [
+             {"feature_id": "a", "feature_category": "Byggnad", "parameters": {"bta": 100, "material_factor_kg_co2_per_m2": 280},
+              "rows": rader_ber}]}]}
+    d = crb.las(json.dumps(d).encode())
+    rader, _ = crb.grupper(d, [0], 2030, 2034)
+    hus = next(r for r in rader if r["grupp"] == "flerbostadshus")
+    assert hus["bygg_kg_m2"] == pytest.approx((280 * 100 + 300 * 300) / 400)
+    assert hus["fjv_kwh_m2"] == pytest.approx((63.63 * 100 + 60 * 300) / 400)
+    assert hus["el_kwh_m2"] == pytest.approx((9 * 100 + 10 * 300) / 400)
+    skola = next(r for r in rader if r["grupp"] == "skola")
+    assert "bygg_kg_m2" not in skola
+    fb = ladda()
+    s = crb.skapa(d, rader, {}, "Malmö", [0], fb)
+    b = next(x for x in s["byggnader"] if x["typ"] == "flerbostadshus")
+    assert (b["manuellt_kg_m2"], b["egen_fjv_kwh"], b["egen_el_kwh"]) == (
+        hus["bygg_kg_m2"], hus["fjv_kwh_m2"], hus["el_kwh_m2"])
+    utan = crb.skapa(d, rader, {}, "Malmö", [0], fb, nyckeltal=False)
+    assert all(x["manuellt_kg_m2"] is None and x["egen_fjv_kwh"] is None for x in utan["byggnader"])
+
+
+def test_nyckeltal_kravs_for_hela_gruppen():
+    d = {"format": "klimatanalys-project", "format_version": "1.0.0", "project": {"name": "Delvis"},
+         "data_files": [{"name": "Plan", "features": [_hus("a", 100), _hus("b", 100, bygg_kg_co2e_m2=300)]}]}
+    rader, _ = crb.grupper(crb.las(json.dumps(d).encode()), [0], 2030, 2030)
+    assert "bygg_kg_m2" not in rader[0]
