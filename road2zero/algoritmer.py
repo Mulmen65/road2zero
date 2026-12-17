@@ -29,6 +29,7 @@ ALGORITMER = [
         "formler": [
             r"I_f(2026) = 1, \qquad I_f(t) = I_f(t-1) \cdot \left(1 + \tfrac{r_{f,p(t)}}{100}\right) \quad (t = 2027 \ldots 2100)",
             r"e_f(t) = e_f(2026) \cdot I_f(t)",
+            r"I_{\mathrm{fjv}}(t) = 1 - M x,\ (1-M)^{x}\ \text{eller}\ 1 - M \tfrac{\ln(1 + k x)}{\ln(1 + k)}, \quad x = \min\!\left(1, \max\!\left(0, \tfrac{t - (t_0 - 1)}{t_1 - (t_0 - 1)}\right)\right) \quad \text{(egen kurva)}",
             r"a_{\mathrm{el}}(t) = \min\!\left(1,\ a_{\mathrm{el}}(2025) + \sum_{\tau=2027}^{t} \tfrac{\Delta_{\mathrm{el},p(\tau)}}{100}\right)",
         ],
         "steg": ["Perioder: 2027–2030, 2031–2035, 2036–2040, 2041–2045, 2046–2050, 2051–2060, 2061–2070 och 2071–2100.",
@@ -36,11 +37,14 @@ ALGORITMER = [
                  "Elens klimatfaktor har tre val med egna startvärden och kurvor: Boverket (37 g CO2e/kWh, EU:s referensscenario 2020), "
                  "IEA handelskorrigerad (26 g CO2e/kWh med livscykel och nätförluster, sammansatt IEA-kurva) och Eget startvärde "
                  "(användarens värde, kurva enligt Sveriges prognos med befintliga styrmedel, WEM).",
-                 "Fjärrvärme följer vald nät- eller riksbana till 2050 och därefter 2050 års faktor. Med eget startvärde används periodtakterna.",
+                 "Fjärrvärme följer vald nät- eller riksbana till 2050 och därefter 2050 års faktor. Med eget startvärde används periodtakterna. "
+                 "Med egen kurva anges startvärde, minskning M (% av startvärdet), form (linjär, exponentiell eller logaritmisk) "
+                 "och årtalen t0–t1; före t0 gäller startvärdet och efter t1 slutnivån.",
                  "Index efter 2100 hålls konstant.",
                  "År före 2026 (befintliga stadsdelar med tidigt startår) får index 1: startvärdena gäller bakåt och skrivs inte om "
                  "till historiska nivåer. Utsläppen före 2026 blir därför en undre skattning."],
-        "parametrar": ["el.startvarde", "el.startvarde_iea", "el.startvarde_egen", "fjv.startvarde"],
+        "parametrar": ["el.startvarde", "el.startvarde_iea", "el.startvarde_egen", "fjv.startvarde",
+                       "fjv.kurva_minskning", "fjv.kurva_start", "fjv.kurva_slut", "fjv.kurva_log_branthet"],
         "tabeller": ["utveckling"],
     },
     {

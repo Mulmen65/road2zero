@@ -92,3 +92,33 @@ def test_cityscenario_val_av_ccs_galler_aktivt_scenario():
     assert not at.exception and meny().value == "egen"
     at.radio(key="scenario_val").set_value("A").run()
     assert not at.exception and meny().value == "malmo_ccs2035"
+
+
+def test_egen_kurva_for_fjarrvarmen():
+    """Egen kurva: startvärde, minskning till slutåret, form och årtal; sparas i JSON och Excel."""
+    import pytest
+    from road2zero.engine import berakna
+    from road2zero.excel_indata import fran_excel, till_excel
+    from road2zero.factlib import ladda
+    from road2zero.kontext import Kontext
+    from road2zero.scenario import exempel, fran_json, till_json
+    fb = ladda()
+    s = exempel()
+    s["fjarrvarme"]["bana"] = "kurva"
+    s["fjarrvarme"]["egen_kurva"] = {"startvarde": 60.0, "minskning": 80.0, "form": "linjar", "start_ar": 2030, "slut_ar": 2045}
+    kx = Kontext(fb, s)
+    assert kx.fjv(2029) == pytest.approx(60.0) and kx.fjv(2045) == pytest.approx(12.0) and kx.fjv(2060) == pytest.approx(12.0)
+    assert kx.fjv(2037) == pytest.approx(60.0 * (1 - 0.8 * 8 / 16))
+    s["fjarrvarme"]["egen_kurva"]["form"] = "exponentiell"
+    kx = Kontext(fb, s)
+    assert kx.fjv(2045) == pytest.approx(12.0)
+    assert kx.fjv(2031) / kx.fjv(2030) == pytest.approx(kx.fjv(2041) / kx.fjv(2040))     # samma procent varje år
+    s["fjarrvarme"]["egen_kurva"]["form"] = "logaritmisk"
+    kx = Kontext(fb, s)
+    assert kx.fjv(2045) == pytest.approx(12.0) and kx.fjv(2037) < 60.0 * (1 - 0.8 * 8 / 16)         # mer tidigt än linjärt
+    r1 = berakna(s).totalt_per_kategori()["Energi"]
+    s2 = fran_json(till_json(s), fb)
+    assert s2["fjarrvarme"]["bana"] == "kurva" and s2["fjarrvarme"]["egen_kurva"]["form"] == "logaritmisk"
+    s3 = next(iter(fran_excel(till_excel({"A": s}), fb).values()))
+    assert s3["fjarrvarme"]["egen_kurva"] == s["fjarrvarme"]["egen_kurva"]
+    assert berakna(s3).totalt_per_kategori()["Energi"] == pytest.approx(r1)

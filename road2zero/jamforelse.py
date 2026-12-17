@@ -22,7 +22,7 @@ from .engine import berakna
 from .factlib import Faktabibliotek, ladda
 from .konstanter import BYGGNADSTYPER
 from .scenario import takt
-from .utveckling import BASAR, EL_RAD, PERIODER, fjv_arsfaktor, fjv_val
+from .utveckling import BASAR, EL_RAD, PERIODER, fjv_arsfaktor, fjv_kurva, fjv_val
 
 NARSERVICE_TYPER = {"skola"}                               # närservice räknas till boendefunktionen
 PARKERING_TYPER = {"mobilitetshus", "underjordisk_parkering"}
@@ -49,7 +49,9 @@ def lika_forutsattningar(s: dict, fb: Faktabibliotek | None = None) -> dict:
     fb = fb or ladda()
     s = copy.deepcopy(s)
     bana = fjv_val(fb, s)
-    if bana != "egen":
+    if bana == "kurva":
+        s["fjarrvarme"]["startvarde"] = fjv_kurva(fb, s)["startvarde"]
+    elif bana != "egen":
         s["fjarrvarme"]["startvarde"] = fjv_arsfaktor(fb.fjarrvarmebanor, bana, BASAR)
     s["fjarrvarme"]["bana"] = "egen"
     s["utveckling"]["takt"]["fjv"] = [0.0] * len(PERIODER)

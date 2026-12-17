@@ -8,7 +8,7 @@ import streamlit as st
 from road2zero.algoritmer import TABELLKALLOR
 from road2zero.kontext import Kontext
 from road2zero.modules.mobilitet import mix_for_ar
-from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KOPPLINGAR, PERIODNAMN, PROCENTENHETER, SLUTAR, Utveckling, el_val, fjv_arsfaktor, fjv_val
+from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KOPPLINGAR, PERIODER, PERIODNAMN, PROCENTENHETER, SLUTAR, Utveckling, el_val, fjv_arsfaktor, fjv_val, FJV_FORMER, fjv_kurva
 from road2zero.utveckling import standard as utveckling_standard
 
 from .common import editor, eget_param, fb, fmt, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
@@ -50,7 +50,52 @@ def _u() -> dict:
 
 def _fjv_etiketter():
     return {**{k: r["namn"] for k, r in fb().fjarrvarmebanor["banor"].items()},
-            "egen": "Eget startvärde och egna periodtakter"}
+            "egen": "Eget startvärde och egna periodtakter",
+            "kurva": "Egen kurva: startvärde, minskning, form och årtal"}
+
+
+def _fjv_kurva_val(varme: dict):
+    """Egen kurva för fjärrvärmen: startvärde, minskning i procent till slutåret, form och årtal."""
+    kv = fjv_kurva(fb(), ss.scen)
+    c1, c2 = st.columns(2)
+    kv["startvarde"] = c1.number_input("Startvärde 2026 (g CO2e/kWh)", 0.0, 1000.0, float(kv["startvarde"]), 1.0, key=k("fjvk_start"),
+                                       help=f"Ortens fjärrvärme 2026. Förifyllt: {param_info('fjv.startvarde')}.")
+    former = list(FJV_FORMER)
+    form = c2.selectbox("Form", former, index=former.index(kv["form"]), format_func=FJV_FORMER.get, key=k("fjvk_form"),
+                        help="Linjär: lika många g per år. Exponentiell: samma procent varje år. Logaritmisk: det mesta av "
+                             "minskningen tidigt, sedan långsammare.")
+    kv["form"] = giltigt(form, former, "linjar", FJV_FORMER.get)
+    hogst = 99.0 if kv["form"] == "exponentiell" else 100.0
+    kv["minskning"] = st.slider("Minskning till slutåret (% av startvärdet)", 0.0, hogst, min(float(kv["minskning"]), hogst), 1.0,
+                                key=k("fjvk_minsk"), help="Hur mycket lägre faktorn är slutåret än 2026. Exponentiell kan inte nå 100 %.")
+    a, b = st.slider("Minskningen sker mellan", BASAR + 1, SLUTAR, (int(kv["start_ar"]), int(kv["slut_ar"])), 1, key=k("fjvk_ar"),
+                     help="Startvärdet gäller till och med året före det första året. Efter slutåret ligger faktorn kvar på slutårets nivå.")
+    kv["start_ar"], kv["slut_ar"] = int(a), int(max(a, b))
+    varme["egen_kurva"] = kv
+    varme["startvarde"] = kv["startvarde"]
+    utv = Utveckling(fb(), ss.scen)
+    ar_ = max(1, kv["slut_ar"] - kv["start_ar"] + 1)
+    snitt = ((1 - kv["minskning"] / 100) ** (1 / ar_) - 1) * 100 if kv["minskning"] < 100 else -100.0
+    st.caption("g CO₂e/kWh: " + " · ".join(f"{y}: {fmt(kv['startvarde'] * utv.index('fjv', y), 1)}"
+                                           for y in sorted({BASAR, kv["start_ar"], 2030, 2040, 2050, kv["slut_ar"]}))
+               + f". Motsvarar i snitt {fmt(snitt, 2)} % per år {kv['start_ar']}–{kv['slut_ar']}.")
+
+
+def _fjv_kurva_tabell():
+    """Fjärrvärmens egna kurva per period: årlig förändring i snitt och faktorn vid periodens slut (läses, ändras ovan)."""
+    utv = Utveckling(fb(), ss.scen)
+    s0 = utv.fjv_kurva["startvarde"]
+    rad_takt = {"Fjärrvärme, egen kurva": "Förändring per år (%)"}
+    rad_g = {"Fjärrvärme, egen kurva": "Vid periodens slut (g CO2e/kWh)"}
+    for (a, b), n in zip(PERIODER, PERIODNAMN):
+        i0, i1 = utv.index("fjv", a - 1), utv.index("fjv", b)
+        rad_takt[n] = ((i1 / i0) ** (1 / (b - a + 1)) - 1) * 100 if i0 > 0 and i1 > 0 else (-100.0 if i0 > 0 else 0.0)
+        rad_g[n] = s0 * i1
+    df = pd.DataFrame([rad_takt, rad_g])
+    st.dataframe(df, hide_index=True, width="stretch",
+                 column_config={n: COL.NumberColumn(format="%.2f") for n in PERIODNAMN})
+    st.caption("Fjärrvärmens egna kurva per period: genomsnittlig förändring per år och faktorn vid periodens slut. "
+               "Ändras under Startvärden 2026.")
 
 
 def _vilande(u: dict, f: str) -> bool:
@@ -92,7 +137,10 @@ def _tabell(grupp: str, u: dict):
 def _kommentarer(grupp: str, u: dict):
     meta = _meta()
     with st.expander("Källor och motivering för standardvärdena"):
-        if grupp == "Energi" and fjv_val(fb(), ss.scen) != "egen":
+        if grupp == "Energi" and fjv_val(fb(), ss.scen) == "kurva":
+            st.markdown("**Fjärrvärme, egen kurva.** Startvärde, minskning, form och årtal är dina val. Förvalen är modellval: "
+                        "ortens värde " + param_info("fjv.startvarde") + ", minskning " + param_info("fjv.kurva_minskning") + ".")
+        elif grupp == "Energi" and fjv_val(fb(), ss.scen) != "egen":
             st.markdown("**Fjärrvärme.** Uppmätta och beräknade miljövärden för 2025 är startvärden. "
                         "Minskningstakter och CCS-genomslag är scenarioantaganden. " + kalla_text(TABELLKALLOR["fjarrvarmebanor"][1]))
         for f in [f for f in meta.index if meta.loc[f, "grupp"] == grupp and not (f == "fjv" and _vilande(u, f))]:
@@ -226,7 +274,9 @@ def visa():
         varme = ss.scen["fjarrvarme"]
         if bana != tidigare:
             varme["bana"] = bana
-        if bana == "egen":
+        if bana == "kurva":
+            _fjv_kurva_val(varme)
+        elif bana == "egen":
             varme["startvarde"] = st.number_input("Ortens fjärrvärme (g CO2e/kWh)", 0.0, 1000.0,
                                                  float(varme["startvarde"]), 1.0, key=k("utv_fjv0"),
                                                  help=f"Förifyllt: {param_info('fjv.startvarde')}. Periodtakterna anges under Energi.")
@@ -256,6 +306,8 @@ def visa():
     st.caption("Elens förändring gäller i hela modellen: byggnadernas el, elbilarnas laddning och solel. Tabellen visar kurvan för det val "
                "som gjorts under Startvärden 2026; källorna för alla tre kurvorna finns under tabellen.")
     _tabell("Energi", u)
+    if fjv_val(fb(), ss.scen) == "kurva":
+        _fjv_kurva_tabell()
     c1, c2 = st.columns([1, 3])
     with c1:
         _aterstall("Energi")

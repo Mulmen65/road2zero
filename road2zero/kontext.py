@@ -43,6 +43,10 @@ class Kontext:
         return self.p(EL_START[self.utv.el_val])
 
     def _bygg_fjvkurva(self):
+        if self.utv.fjv_kurva is not None:
+            for pid in ("fjv.kurva_minskning", "fjv.kurva_start", "fjv.kurva_slut", "fjv.kurva_log_branthet"):
+                self.anvanda.add(pid)
+            return self.utv.fjv_kurva["startvarde"]
         if self.utv.fjv_val != "egen":
             self.tabell("fjarrvarmebanor")
             return fjv_arsfaktor(self.fb.fjarrvarmebanor, self.utv.fjv_val, BASAR)

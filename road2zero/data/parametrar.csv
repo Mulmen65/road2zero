@@ -7,6 +7,10 @@ el.startvarde;Projekt;Elens klimatfaktor 2026, Boverket (svensk elmix);37;g CO2e
 el.startvarde_iea;Projekt;Elens klimatfaktor 2026, IEA handelskorrigerad med livscykel;26;g CO2e/kWh;Härlett;IEA_RT2026,SCB_TAB78,UNECE2021,IPCC2014;"IEA:s handelskorrigerade timvärden för Sverige juli 2025–juni 2026, viktade med SCB:s elanvändning per månad: 9,4 g CO2/kWh vid förbränning. Plus livscykel för vatten-, kärn-, vind- och solkraft med 2025/26 års produktionsmix (mitt mellan UNECE 2021 och IPCC 2014), 0–3 g för kraftvärmens bränslekedjor och nätförluster 7,1 % av användningen. Spann 20–31 g."
 el.startvarde_egen;Projekt;Elens klimatfaktor 2026, eget startvärde;37;g CO2e/kWh;Antagande;BOVERKET_KLIMATDATA;"Förifyllt med Boverkets värde. Ange ett eget värde; det följer Sveriges WEM-kurva."
 fjv.startvarde;Projekt;Fjärrvärmens klimatfaktor, ortens värde;83;g CO2e/kWh;Användarval;MODELLVAL;"Ange leverantörens värde; kurvform enligt EU:s referensscenario"
+fjv.kurva_minskning;Projekt;Fjärrvärme, egen kurva: minskning från startvärdet till slutåret;50;%;Antagande;MODELLVAL;"Förval för den egna kurvan; ange leverantörens eller kommunens mål"
+fjv.kurva_start;Projekt;Fjärrvärme, egen kurva: första år med minskning;2027;år;Modellval;MODELLVAL;"Startvärdet gäller till och med året före"
+fjv.kurva_slut;Projekt;Fjärrvärme, egen kurva: år då minskningen är nådd;2050;år;Modellval;MODELLVAL;"Faktorn ligger kvar på slutårets nivå därefter"
+fjv.kurva_log_branthet;Projekt;Fjärrvärme, egen kurva: branthet för logaritmisk form;9;–;Modellval;MODELLVAL;"Andel av minskningen = ln(1 + k·x) / ln(1 + k), x = andel av tiden; större k = mer av minskningen tidigt"
 sol.produktion;Byggnader;Solelproduktion per m² panel;150;kWh/m² och år;Branschschablon;MODELLVAL;
 sol.panel;Negativa utsläpp;Solpanelens klimatpåverkan per producerad kWh;30;g CO2e/kWh;Antagande;MODELLVAL;"Spann 7–44 g/kWh; används bara för undvikna utsläpp utanför nettot"
 bygg.paln;Byggnader;Pålning per m² BTA;0.026;t CO2e/m² BTA;Branschschablon;SBUF_SCHABLON;Schablon när jordart och jorddjup saknas

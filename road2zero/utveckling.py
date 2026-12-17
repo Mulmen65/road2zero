@@ -31,13 +31,51 @@ def el_val(scen: dict) -> str:
     return v if v in EL_VAL else "boverket"
 
 
+FJV_FORMER = {"linjar": "Linjär", "exponentiell": "Exponentiell (samma procent varje år)",
+              "logaritmisk": "Logaritmisk (det mesta tidigt)"}
+
+
+def fjv_kurva(fb: Faktabibliotek, scen: dict) -> dict:
+    """Den egna kurvan för fjärrvärmen med förval ur faktabiblioteket: startvärde 2026 (g CO2e/kWh), minskning i procent
+    av startvärdet till slutåret, form och årtal."""
+    varme = scen.get("fjarrvarme", {})
+    k = dict(varme.get("egen_kurva") or {})
+    std = {"startvarde": float(varme.get("startvarde", fb.param("fjv.startvarde"))),
+           "minskning": fb.param("fjv.kurva_minskning"), "form": "linjar",
+           "start_ar": int(fb.param("fjv.kurva_start")), "slut_ar": int(fb.param("fjv.kurva_slut"))}
+    for nyckel, v in std.items():
+        if k.get(nyckel) in (None, ""):
+            k[nyckel] = v
+    k["form"] = k["form"] if k["form"] in FJV_FORMER else "linjar"
+    k["start_ar"] = int(k["start_ar"])
+    k["slut_ar"] = max(int(k["slut_ar"]), k["start_ar"])
+    k["startvarde"] = float(k["startvarde"])
+    k["minskning"] = min(max(float(k["minskning"]), 0.0), 100.0)
+    return k
+
+
+def fjv_kurva_andel(k: dict, y: int, branthet: float) -> float:
+    """Andel av startvärdet år y. Startvärdet gäller till och med året före start_ar; minskningen är nådd slut_ar.
+    x = andel av tiden (0–1). Linjär: 1 − M·x. Exponentiell: (1 − M)^x, samma procentuella minskning varje år.
+    Logaritmisk: 1 − M·ln(1 + k·x)/ln(1 + k), det mesta av minskningen tidigt."""
+    a, b = k["start_ar"] - 1, k["slut_ar"]
+    x = min(max((y - a) / (b - a), 0.0), 1.0) if b > a else (1.0 if y >= b else 0.0)
+    m = k["minskning"] / 100
+    if k["form"] == "exponentiell" and m < 1:
+        return (1 - m) ** x
+    if k["form"] == "logaritmisk" and branthet > 0:
+        import math
+        return 1 - m * math.log(1 + branthet * x) / math.log(1 + branthet)
+    return 1 - m * x
+
+
 def fjv_val(fb: Faktabibliotek, scen: dict) -> str:
     """Ett uttryckligt val gäller före nätets förval."""
     data = fb.fjarrvarmebanor
     varme = scen.get("fjarrvarme", {})
     vald = varme.get("bana")
     if vald:
-        if vald != "egen" and vald not in data["banor"]:
+        if vald not in ("egen", "kurva") and vald not in data["banor"]:
             raise ValueError(f"Okänd fjärrvärmebana: {vald}")
         return vald
     projekt = scen.get("projekt", {})
@@ -104,6 +142,8 @@ class Utveckling:
         self.el_val = el_val(scen)
         self.fjv_val = fjv_val(fb, scen)
         self.fjv_data = fb.fjarrvarmebanor
+        self.fjv_kurva = fjv_kurva(fb, scen) if self.fjv_val == "kurva" else None
+        self._fjv_branthet = fb.param("fjv.kurva_log_branthet")
         self._cache: dict[str, dict[int, float]] = {}
 
     def el_rad(self) -> str:
@@ -127,6 +167,8 @@ class Utveckling:
 
     def index(self, faktor: str, y: int) -> float:
         """Index relativt 2026 (1 = startvärdet)."""
+        if faktor == "fjv" and self.fjv_kurva is not None:
+            return fjv_kurva_andel(self.fjv_kurva, int(y), self._fjv_branthet)
         if faktor == "fjv" and self.fjv_val != "egen":
             start = self.fjv_data["startvarden"][self.fjv_data["banor"][self.fjv_val]["nat"]]
             return fjv_arsfaktor(self.fjv_data, self.fjv_val, y) / start
