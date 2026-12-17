@@ -99,6 +99,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     för linjerna; expandern Post i fotavtrycket (`_fotavtryck_text()`) förklarar andelarna med områdets siffror.
     0.27.1 (användarens val): i Klimatbudget ingår Byggnad och Energi i alla enheter, även per invånare (undantag från 0.25.0);
     deras kort visar också kg per m² BTA.
+    0.27.3: ändras stomme eller energiklass i Byggbeståndet tas oförändrade egna värden bort (`ui_indata._byt_bort_egna()`:
+    eget byggvärde vid ny stomme, egen köpt el och fjärrvärme vid ny klass), så att CRB-filens nyckeltal inte döljer valet.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 

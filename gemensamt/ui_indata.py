@@ -341,7 +341,9 @@ def _las_bygg_df(df: pd.DataFrame, gamla: list[dict] | None = None, standardtyp:
             manuellt_kg_m2=tal(r["Eget byggvärde (kg CO2e/m²)"], None), namn=str(tal(r["Namn (valfritt)"], "") or ""),
         )
         if isinstance(idx, int) and 0 <= idx < len(gamla):
-            b["takt"] = gamla[idx].get("takt", {})
+            g = gamla[idx]
+            b["takt"] = g.get("takt", {})
+            rattat += _byt_bort_egna(b, g)
         nya.append(b)
     return nya, rattat
 
@@ -356,6 +358,32 @@ def _kol_andrad(df: pd.DataFrame, andelar: list[dict]) -> bool:
         if (t is None) != (gammal is None) or (t is not None and abs(float(gammal) - t) > 0.05):
             return True
     return False
+
+
+def _lika(x, y) -> bool:
+    x, y = tal(x, None), tal(y, None)
+    return (x is None and y is None) or (x is not None and y is not None and abs(float(x) - float(y)) < 1e-9)
+
+
+def _byt_bort_egna(b: dict, g: dict) -> list[str]:
+    """När stommen eller energiklassen ändras ska valet märkas. Egna värden (till exempel från en CRB-fil) som stod kvar
+    oförändrade tas då bort, så att stommens och energiklassens schabloner används. Returnerar vad som ändrades."""
+    namn = f"{BYGGNADSTYPER[b['typ']][0]}, {STOMMAR.get(b['stomme'], b['stomme'])}"
+    ut = []
+    if b["stomme"] != g.get("stomme") and tal(b.get("manuellt_kg_m2"), None) is not None \
+            and _lika(b.get("manuellt_kg_m2"), g.get("manuellt_kg_m2")):
+        ut.append(f"{namn}: stommen ändrades, så det egna byggvärdet ({fmt(float(b['manuellt_kg_m2']), 1)} kg CO2e/m²) togs bort "
+                  "och stommens schablon används.")
+        b["manuellt_kg_m2"] = None
+    if b.get("energiklass") != g.get("energiklass"):
+        egna = [(f, t) for f, t in (("egen_el_kwh", "köpt el"), ("egen_fjv_kwh", "köpt fjärrvärme"))
+                if tal(b.get(f), None) is not None and _lika(b.get(f), g.get(f))]
+        if egna:
+            ut.append(f"{namn}: energiklassen ändrades till {b['energiklass']}, så de egna värdena för " +
+                      " och ".join(t for _, t in egna) + " togs bort och energiklassens värden används.")
+            for f, _ in egna:
+                b[f] = None
+    return ut
 
 
 def _bygg_kolumner() -> dict:

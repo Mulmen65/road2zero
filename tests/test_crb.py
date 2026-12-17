@@ -179,3 +179,18 @@ def test_kolinlagring_for_importerad_trastomme():
     fb = ladda()
     vantat = sum(float(b["bta"]) for b in tra) * fb.param("bygg.virke_m3_m2") * fb.param("bygg.virke.limtra") / 1000
     assert kol == pytest.approx(-vantat, rel=1e-6)
+
+
+def test_byte_av_stomme_och_klass_tar_bort_filens_egna_varden():
+    """Ändrad stomme eller energiklass ska märkas: oförändrade egna värden (t.ex. från CRB-filen) tas bort."""
+    from road2zero.scenario import ny_andel
+    from gemensamt.ui_indata import _byt_bort_egna
+    g = ny_andel("flerbostadshus", "generisk", 1000, 2030, energiklass="C", egen_el_kwh=9.0, egen_fjv_kwh=63.0,
+                 manuellt_kg_m2=287.6)
+    b = dict(g, stomme="tra_bast", energiklass="A")
+    assert len(_byt_bort_egna(b, g)) == 2
+    assert b["manuellt_kg_m2"] is None and b["egen_el_kwh"] is None and b["egen_fjv_kwh"] is None
+    b = dict(g, energiklass="A", egen_el_kwh=5.0)            # nytt eget värde i samma ändring behålls
+    _byt_bort_egna(b, g)
+    assert b["egen_el_kwh"] == 5.0 and b["egen_fjv_kwh"] is None and b["manuellt_kg_m2"] == 287.6
+    assert _byt_bort_egna(dict(g), g) == []
