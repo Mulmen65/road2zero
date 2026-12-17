@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .factlib import Faktabibliotek
-from .utveckling import EL_START, Utveckling
+from .utveckling import BASAR, EL_START, Utveckling, fjv_arsfaktor
 
 
 @dataclass
@@ -43,6 +43,9 @@ class Kontext:
         return self.p(EL_START[self.utv.el_val])
 
     def _bygg_fjvkurva(self):
+        if self.utv.fjv_val != "egen":
+            self.tabell("fjarrvarmebanor")
+            return fjv_arsfaktor(self.fb.fjarrvarmebanor, self.utv.fjv_val, BASAR)
         self.anvanda.add("fjv.startvarde")
         return float(self.scen["fjarrvarme"]["startvarde"])
 
@@ -51,7 +54,7 @@ class Kontext:
         return self._el * self.utv.index(self.utv.el_rad(), y)
 
     def fjv(self, y: int) -> float:
-        """Fjärrvärmens klimatfaktor, g CO2e/kWh: ortens startvärde gånger index för fjärrvärme."""
+        """Fjärrvärmens klimatfaktor, g CO2e/kWh: vald banas startvärde gånger dess årsindex."""
         return self._fjv * self.utv.index("fjv", y)
 
     def index(self, faktor: str, y: int) -> float:

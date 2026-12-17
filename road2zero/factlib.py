@@ -58,6 +58,7 @@ class Faktabibliotek:
     kommuner: pd.DataFrame
     skog: pd.DataFrame
     personbil: dict
+    fjarrvarmebanor: dict
     utveckling: pd.DataFrame
     _kurvcache: dict = field(default_factory=dict, repr=False)
 
@@ -157,5 +158,6 @@ def ladda() -> Faktabibliotek:
         kommuner=_csv("kommuner.csv"),
         skog=pd.read_csv(DATA / "skogskol_kurvbibliotek.csv", sep=";"),
         personbil=json.loads((DATA / "personbil_livscykel.json").read_text(encoding="utf-8")),
+        fjarrvarmebanor=json.loads((DATA / "fjarrvarmebanor.json").read_text(encoding="utf-8")),
         utveckling=_csv("utveckling.csv"),
     )

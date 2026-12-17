@@ -22,7 +22,7 @@ from .engine import berakna
 from .factlib import Faktabibliotek, ladda
 from .konstanter import BYGGNADSTYPER
 from .scenario import takt
-from .utveckling import EL_RAD, PERIODER
+from .utveckling import BASAR, EL_RAD, PERIODER, fjv_arsfaktor, fjv_val
 
 NARSERVICE_TYPER = {"skola"}                               # närservice räknas till boendefunktionen
 PARKERING_TYPER = {"mobilitetshus", "underjordisk_parkering"}
@@ -44,9 +44,15 @@ def funktion(b: dict) -> str:
     return "verksamhet"
 
 
-def lika_forutsattningar(s: dict) -> dict:
+def lika_forutsattningar(s: dict, fb: Faktabibliotek | None = None) -> dict:
     """Alla emissionsfaktorer på startvärdet 2026 under hela perioden."""
+    fb = fb or ladda()
     s = copy.deepcopy(s)
+    bana = fjv_val(fb, s)
+    if bana != "egen":
+        s["fjarrvarme"]["startvarde"] = fjv_arsfaktor(fb.fjarrvarmebanor, bana, BASAR)
+    s["fjarrvarme"]["bana"] = "egen"
+    s["utveckling"]["takt"]["fjv"] = [0.0] * len(PERIODER)
     for f, v in s["utveckling"]["takt"].items():
         s["utveckling"]["takt"][f] = [0.0] * len(v)
     for f in EL_RAD.values():          # elkurvorna gäller oavsett om en äldre fil saknar dem
@@ -74,7 +80,7 @@ def analys(s: dict, fb: Faktabibliotek | None = None, livslangd: float | None = 
     fb = fb or ladda()
     livslangd = float(livslangd or fb.param("jmf.livslangd"))
     m2_arb = float(m2_per_arbetsplats or fb.param("jmf.m2_per_arbetsplats"))
-    s = lika_forutsattningar(s) if lika else copy.deepcopy(s)
+    s = lika_forutsattningar(s, fb) if lika else copy.deepcopy(s)
     slut = int(s["projekt"]["slutar"])
     klar = [max(t) for t in (takt(b) for b in s["byggnader"]) if t]
     full = max([slut] + klar) + 1                        # första året med hela beståndet i drift

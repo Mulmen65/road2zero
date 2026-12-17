@@ -125,6 +125,14 @@ def tabeller():
         st.caption("Tabell A utökad: SBUF 14381 Insteg (BAU, heldragen) och Färdplan (BÄST, streckad) 2025–2035, därefter försiktig "
                    "extrapolering till 2070. Ingen CCS för cement; försiktig extra reduktion för Stål BÄST efter 2030. "
                    "Modellen använder kurvorna som standardtakt per stomme under Antaganden & scenario → Emissionsfaktorer över tid.")
+    elif val == "fjarrvarmebanor":
+        from road2zero.utveckling import BASAR, fjv_arsfaktor
+        data = f.fjarrvarmebanor
+        ar = range(BASAR, data["sista_ar"] + 1)
+        st.dataframe(pd.DataFrame({"År": list(ar), **{rad["namn"]: [fjv_arsfaktor(data, bana, y) for y in ar]
+                                                     for bana, rad in data["banor"].items()}}),
+                     hide_index=True, width="stretch")
+        st.caption("g CO₂e/kWh levererad fjärrvärme. Startvärden från 2025. Minskningstakterna och CCS är scenarioantaganden.")
     elif val == "utveckling":
         u = f.utveckling.copy()
         from road2zero.utveckling import PERIODKOL, PERIODNAMN

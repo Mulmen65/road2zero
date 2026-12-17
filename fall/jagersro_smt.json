@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.8.0",
+  "modellversion": "0.24.0",
   "projekt": {
     "namn": "Jägersro SMT, Malmö",
     "kommun": "Malmö",
@@ -8,7 +8,8 @@
     "slutar": 2050
   },
   "fjarrvarme": {
-    "startvarde": 55.3
+    "bana": "malmo_1",
+    "startvarde": 107.7
   },
   "utveckling": {
     "takt": {
@@ -980,10 +981,8 @@
     },
     "kategorier": {
       "Energi": [
-        "Fjärrvärmens klimatfaktor 55.3 g CO2e/kWh: Energiföretagens medelvärde för levererad fjärrvärme 2024 (riksgenomsnitt). E.ON:s lokala miljövärde för Malmönätet kunde inte läsas (tabellen finns som Excel hos Energiföretagen). Byt till ortens värde och använd samma värde i alla fall som jämförs.",
-        "Elens klimatfaktor: modellens standard (Boverket 37 g CO2e/kWh) och utveckling enligt fliken Emissionsfaktorer över tid.",
-        "Andel fjärrvärme 100 % för uppvärmda byggnader: i princip alla bostäder i området är anslutna till fjärrvärme (Bo01:s lokala system med akviferlager, värmepump och solfångare levererar till nätet).",
-        "Energiklass efter byggår (antagande): D för 2001–2015 (byggregler före BBR 2015/2020 och uppföljda avvikelser mot Bo01:s mål), C från 2016 (nybyggnadskrav), B för Svanenmärkta hus i Varvsstaden."
+        "Malmö/Burlöv, platsbaserat 2025, 107,7 g CO2e/kWh. Årlig minskning med 1 % från 2027 till 2050.",
+        "El följer modellens standard. Uppvärmda byggnader använder fjärrvärme enligt andelarnas energival."
       ],
       "Tid": [
         "Modellen räknar inte bakåt: startvärdena 2026 gäller för alla år före 2026 (byggpåverkan, el, fjärrvärme, drivlinemix, konsumtion). Faktiska utsläpp före 2026 var högre (äldre byggmetoder, mer fossil el och fjärrvärme, nästan inga elbilar), så resultaten före 2026 är en undre skattning.",
@@ -1254,26 +1253,26 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.8.0",
+      "modellversion": "0.24.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 509703,
       "invanare_2050": 8073,
       "byggnad_kg_per_m2_bta": 197,
       "2030_2050": {
         "netto_t": {
-          "niva1": 118148,
-          "niva2": 361360,
-          "niva3": 373661
+          "niva1": 132512,
+          "niva2": 375724,
+          "niva3": 388025
         },
         "personar": 81765,
         "t_per_personar": {
-          "niva1": 1.44,
-          "niva2": 4.42,
-          "niva3": 4.57
+          "niva1": 1.62,
+          "niva2": 4.6,
+          "niva3": 4.75
         },
         "per_kategori_t": {
           "Byggnad": 100343,
-          "Energi": 12254,
+          "Energi": 26618,
           "Anläggning": 3615,
           "Förändrad markanvändning": 2042,
           "Mobilitet och transport": 23916,

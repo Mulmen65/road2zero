@@ -1,0 +1,16 @@
+{
+  "sista_ar": 2050,
+  "lokala_kommuner": ["Malmö", "Burlöv"],
+  "lokala_projektnamn": ["Jägersro", "Jagersro"],
+  "startvarden": {"malmo": 107.7, "sverige": 55.4},
+  "ccs": {"avfallsforbranning": 102.5, "genomslag": 0.70, "kedjepaslag": 2.0, "andel_startaret": 0.5},
+  "banor": {
+    "malmo_1": {"namn": "Malmö/Burlöv · 1 % årlig minskning", "nat": "malmo", "minskning_procent": 1},
+    "malmo_0": {"namn": "Malmö/Burlöv · oförändrad faktor", "nat": "malmo", "minskning_procent": 0},
+    "malmo_ccs2030": {"namn": "Malmö/Burlöv · 1 % och CCS från 2030", "nat": "malmo", "minskning_procent": 1, "ccs_ar": 2030},
+    "malmo_ccs2035": {"namn": "Malmö/Burlöv · 1 % och CCS från 2035", "nat": "malmo", "minskning_procent": 1, "ccs_ar": 2035},
+    "sverige_0": {"namn": "Sverige · oförändrad faktor", "nat": "sverige", "minskning_procent": 0},
+    "sverige_2": {"namn": "Sverige · 2 % årlig minskning", "nat": "sverige", "minskning_procent": 2},
+    "sverige_4": {"namn": "Sverige · 4 % årlig minskning", "nat": "sverige", "minskning_procent": 4}
+  }
+}

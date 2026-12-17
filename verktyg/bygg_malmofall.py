@@ -399,7 +399,7 @@ def jagersro():
     DOK_ANDELAR.clear()
     s = tomt(fb)
     s["projekt"].update(namn="Jägersro SMT, Malmö", kommun="Malmö", fas="Planprogram", startar=2030, slutar=2050)
-    s["fjarrvarme"]["startvarde"] = FJV_2024
+    s["fjarrvarme"] = {"bana": "malmo_1", "startvarde": fb.fjarrvarmebanor["startvarden"]["malmo"]}
     s["hushall"] = {"personer_per_hushall": 2.07, "bta_per_hushall": JAG_BTA}
     s["mobilitet"] = standard_mobilitet(fb, "Malmö")
     U = dict(status="Uppgift"); A = dict(status="Antagande")
@@ -462,6 +462,8 @@ def jagersro():
                         "arbetsplatser": "2 000 × 20 m² BTA"},
         "kategorier": {
             **gemensam_dok(),
+            "Energi": ["Malmö/Burlöv, platsbaserat 2025, 107,7 g CO2e/kWh. Årlig minskning med 1 % från 2027 till 2050.",
+                      "El följer modellens standard. Uppvärmda byggnader använder fjärrvärme enligt andelarnas energival."],
             "Byggnad": ["Stomme Generisk och energiklass C (inga beslut ännu). Ingen pålning (antagande om lermorän)."],
             "Anläggning": [f"{d['post']}: {d['underlag']}" for d in dok_anl],
             "Förändrad markanvändning": ["Före (antagande): 12 ha gräs på travbanornas innerplan och kringytor (urban grönyta), 24 ha banor, stall och parkering (hårdgjord), 5 ha oförändrat. "

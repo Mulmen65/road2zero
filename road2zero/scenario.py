@@ -13,7 +13,7 @@ from . import __version__
 from .factlib import Faktabibliotek, ladda
 from .konstanter import (BYGGNADSTYPER, MARKTYPER, OUPPVARMDA_KLASSER, SCHABLON_PRODUKT, STANDARD_VIRKESPRODUKT, STANDARDKLASS,
                          STOMME_MIGRERING, STOMMAR, TILL_MARK, TRASTOMMAR, VIRKESPRODUKTER)
-from .utveckling import standard as utveckling_standard
+from .utveckling import fjv_val, standard as utveckling_standard
 
 
 def standard_mat(fb: Faktabibliotek) -> dict:
@@ -265,6 +265,9 @@ def validera(s: dict, fb: Faktabibliotek | None = None) -> list[tuple[str, str, 
 
 
 def till_json(s: dict) -> str:
+    varme = s.get("fjarrvarme", {})
+    if not varme.get("bana"):
+        s = {**s, "fjarrvarme": {**varme, "bana": fjv_val(ladda(), s)}}
     return json.dumps(s, ensure_ascii=False, indent=2)
 
 
@@ -298,6 +301,7 @@ def fran_json(text: str, fb: Faktabibliotek | None = None) -> dict:
                          "Spara ett scenario i taget där om du vill öppna det här.")
     if not isinstance(data, dict) or not ({"projekt", "byggnader"} & set(data)):
         raise ValueError("Filen innehåller inga indata från Road2Zero.")
+    fb = fb or ladda()
     bas = tomt(fb)
     utan_elval = "el_val" not in (data.get("utveckling") or {})
 
@@ -315,6 +319,8 @@ def fran_json(text: str, fb: Faktabibliotek | None = None) -> dict:
     for nyckel in ("elbilsandel", "effektivisering"):
         data["mobilitet"].pop(nyckel, None)
     data["fjarrvarme"].pop("kurva", None)
+    varme = data["fjarrvarme"]
+    varme["bana"] = fjv_val(fb, data)
     if utan_elval:
         migrera_elval(data, fb)
     andelar = []

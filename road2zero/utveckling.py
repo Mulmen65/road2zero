@@ -31,6 +31,44 @@ def el_val(scen: dict) -> str:
     return v if v in EL_VAL else "boverket"
 
 
+def fjv_val(fb: Faktabibliotek, scen: dict) -> str:
+    """Ett uttryckligt val gäller före nätets förval."""
+    data = fb.fjarrvarmebanor
+    varme = scen.get("fjarrvarme", {})
+    vald = varme.get("bana")
+    if vald:
+        if vald != "egen" and vald not in data["banor"]:
+            raise ValueError(f"Okänd fjärrvärmebana: {vald}")
+        return vald
+    projekt = scen.get("projekt", {})
+    namn = projekt.get("namn", "").casefold()
+    if projekt.get("kommun") in data["lokala_kommuner"] or any(p.casefold() in namn for p in data["lokala_projektnamn"]):
+        # Äldre filer och direkta motoranrop kan innehålla egna antaganden utan sparat banval.
+        if "startvarde" in varme and float(varme["startvarde"]) != fb.param("fjv.startvarde"):
+            return "egen"
+        takt = ((scen.get("utveckling") or {}).get("takt") or {}).get("fjv")
+        if takt is not None:
+            rad = fb.utveckling.loc[fb.utveckling["faktor"] == "fjv"].iloc[0]
+            if list(takt) != [float(rad[c]) for c in PERIODKOL]:
+                return "egen"
+        return "malmo_1"
+    return "egen"
+
+
+def fjv_arsfaktor(data: dict, bana: str, ar: int) -> float:
+    """Absolut faktor per levererad kWh med halv CCS-effekt under startåret."""
+    rad = data["banor"][bana]
+    ar = min(max(ar, BASAR), data["sista_ar"])
+    index = (1 - rad["minskning_procent"] / 100) ** (ar - BASAR)
+    start = data["startvarden"][rad["nat"]]
+    driftar = rad.get("ccs_ar")
+    if driftar is None or ar < driftar:
+        return start * index
+    ccs = data["ccs"]
+    drift = ccs["andel_startaret"] if ar == driftar else 1.0
+    return (start - ccs["avfallsforbranning"] * ccs["genomslag"] * drift) * index + ccs["kedjepaslag"] * drift
+
+
 def standard(fb: Faktabibliotek) -> dict:
     """Standardtakter ur faktabiblioteket."""
     return {
@@ -64,6 +102,8 @@ class Utveckling:
                 self.takt[f] = list(self.takt[kalla])
         self.takt["bygg.generisk"] = list(self.takt["bygg.betong_bau"])   # Generisk = Betong BAU
         self.el_val = el_val(scen)
+        self.fjv_val = fjv_val(fb, scen)
+        self.fjv_data = fb.fjarrvarmebanor
         self._cache: dict[str, dict[int, float]] = {}
 
     def el_rad(self) -> str:
@@ -87,6 +127,9 @@ class Utveckling:
 
     def index(self, faktor: str, y: int) -> float:
         """Index relativt 2026 (1 = startvärdet)."""
+        if faktor == "fjv" and self.fjv_val != "egen":
+            start = self.fjv_data["startvarden"][self.fjv_data["banor"][self.fjv_val]["nat"]]
+            return fjv_arsfaktor(self.fjv_data, self.fjv_val, y) / start
         s = self._serie(faktor)
         return s[min(max(int(y), BASAR), SLUTAR)]
 

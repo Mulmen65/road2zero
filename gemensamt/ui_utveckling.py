@@ -5,9 +5,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from road2zero.algoritmer import TABELLKALLOR
 from road2zero.kontext import Kontext
 from road2zero.modules.mobilitet import mix_for_ar
-from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KOPPLINGAR, PERIODNAMN, PROCENTENHETER, SLUTAR, Utveckling, el_val
+from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KOPPLINGAR, PERIODNAMN, PROCENTENHETER, SLUTAR, Utveckling, el_val, fjv_arsfaktor, fjv_val
 from road2zero.utveckling import standard as utveckling_standard
 
 from .common import editor, eget_param, fb, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
@@ -47,8 +48,15 @@ def _u() -> dict:
     return u
 
 
+def _fjv_etiketter():
+    return {**{k: r["namn"] for k, r in fb().fjarrvarmebanor["banor"].items()},
+            "egen": "Eget startvärde och egna periodtakter"}
+
+
 def _vilande(u: dict, f: str) -> bool:
     """El-kurvor som inte hör till det valda alternativet visas inte i tabellen."""
+    if f == "fjv":
+        return fjv_val(fb(), ss.scen) != "egen"
     return f in EL_RAD.values() and f != EL_RAD[el_val({"utveckling": u})]
 
 
@@ -71,7 +79,7 @@ def _tabell(grupp: str, u: dict):
             r["Källa"] = kalla_kort(meta.loc[f, "kalla"])
             rader.append(r)
         return pd.DataFrame(rader)
-    namn = f"utv_{grupp}" + (f"_{el_val({'utveckling': u})}" if grupp == "Energi" else "")
+    namn = f"utv_{grupp}" + (f"_{el_val({'utveckling': u})}_{fjv_val(fb(), ss.scen)}" if grupp == "Energi" else "")
     df = editor(namn, bas, hide_index=True, disabled=["Faktor", "Enhet", "Källa"], column_config={
         "Faktor": COL.TextColumn(width="large", pinned=True),
         **{n: COL.NumberColumn(n, min_value=-100.0, max_value=100.0, step=0.01, format="%.2f",
@@ -84,7 +92,10 @@ def _tabell(grupp: str, u: dict):
 def _kommentarer(grupp: str, u: dict):
     meta = _meta()
     with st.expander("Källor och motivering för standardvärdena"):
-        for f in [f for f in meta.index if meta.loc[f, "grupp"] == grupp]:
+        if grupp == "Energi" and fjv_val(fb(), ss.scen) != "egen":
+            st.markdown("**Fjärrvärme.** Uppmätta och beräknade miljövärden för 2025 är startvärden. "
+                        "Minskningstakter och CCS-genomslag är scenarioantaganden. " + kalla_text(TABELLKALLOR["fjarrvarmebanor"][1]))
+        for f in [f for f in meta.index if meta.loc[f, "grupp"] == grupp and not (f == "fjv" and _vilande(u, f))]:
             r = meta.loc[f]
             st.markdown(f"**{r['namn']}.** {r['kommentar']}  \n<span style='color:{INK2};font-size:13px'>{r['status']} · "
                         f"{kalla_text(r['kalla'])}</span>", unsafe_allow_html=True)
@@ -139,10 +150,13 @@ def _diagram(u: dict):
                         width="stretch", config=CONF)
     with c2:
         kx = Kontext(fb(), ss.scen)
-        serier = [("El, " + (EL_ETIKETT[v] if v != "egen" else "eget startvärde") + (" (vald)" if v == utv.el_val else ""), ar,
-                   [Kontext(fb(), {**ss.scen, "utveckling": {**ss.scen.get("utveckling", {}), "el_val": v}}).el(y) for y in ar], *LINJE[EL_RAD[v]])
-                  for v in EL_VAL]
-        serier.append(("Fjärrvärme (ortens värde)", ar, [kx.fjv(y) for y in ar], *LINJE["fjv"]))
+        serier = []
+        for v in EL_VAL:
+            el_scen = {**ss.scen, "utveckling": {**u, "el_val": v}}
+            el_kontext = Kontext(fb(), el_scen)
+            etikett = EL_ETIKETT[v] + (" (vald)" if v == utv.el_val else "")
+            serier.append(("El, " + etikett, ar, [el_kontext.el(y) for y in ar], *LINJE[EL_RAD[v]]))
+        serier.append(("Fjärrvärme · " + _fjv_etiketter()[utv.fjv_val], ar, [kx.fjv(y) for y in ar], *LINJE["fjv"]))
         st.plotly_chart(_figur("Elens och fjärrvärmens klimatfaktor", "g CO2e per kWh", serier, "g CO2e/kWh"), width="stretch", config=CONF)
     c1, c2 = st.columns(2)
     with c1:
@@ -159,13 +173,13 @@ def _diagram(u: dict):
     st.plotly_chart(_figur("Konsumtion och offentlig sektor", "Index 2026 = 100", serier, "Index", legend_hoger=True), width="stretch", config=CONF)
 
     rader = []
-    for f in [f for f in meta.index if not _vilande(u, f)]:
+    for f in [f for f in meta.index if f == "fjv" or not _vilande(u, f)]:
         if f in PROCENTENHETER:
             m0 = ss.scen["mobilitet"]["mix"].get(f, 0.0)
             rad = {"Faktor": namn(f) + " (% av körsträckan)", "2026": round(m0 * 100, 1)}
             rad.update({str(y): round(mix_for_ar(kx, y)[f] * 100, 1) for y in NYCKELAR})
         else:
-            rad = {"Faktor": namn(f), "2026": 100.0}
+            rad = {"Faktor": _fjv_etiketter()[utv.fjv_val] if f == "fjv" else namn(f), "2026": 100.0}
             rad.update({str(y): round(utv.index(f, y) * 100, 1) for y in NYCKELAR})
         rader.append(rad)
     st.markdown("##### Index och andelar vid nyckelår")
@@ -202,9 +216,27 @@ def visa():
         else:
             st.number_input("Startvärde (g CO2e/kWh)", value=float(eget_param(pid)), disabled=True, key=k(f"utv_el_{val}"),
                             help=f"{fb().param_rad(pid)['namn']}: {param_info(pid)}. Välj Eget startvärde för att ange ett annat värde.")
-    ss.scen["fjarrvarme"]["startvarde"] = c2.number_input(
-        "Ortens fjärrvärme (g CO2e/kWh)", 0.0, 1000.0, float(ss.scen["fjarrvarme"]["startvarde"]), 1.0, key=k("utv_fjv0"),
-        help=f"Ange leverantörens värde enligt Energiföretagens miljövärdering. Förifyllt: {param_info('fjv.startvarde')}.")
+    with c2:
+        etiketter = _fjv_etiketter()
+        alternativ = list(etiketter)
+        tidigare = fjv_val(fb(), ss.scen)
+        bana = st.selectbox("Reduktionsbana för fjärrvärme", alternativ, index=alternativ.index(tidigare),
+                            format_func=etiketter.get, key=k("utv_fjv_bana"))
+        bana = giltigt(bana, alternativ, tidigare, etiketter.get)
+        varme = ss.scen["fjarrvarme"]
+        if bana != tidigare:
+            varme["bana"] = bana
+        if bana == "egen":
+            varme["startvarde"] = st.number_input("Ortens fjärrvärme (g CO2e/kWh)", 0.0, 1000.0,
+                                                 float(varme["startvarde"]), 1.0, key=k("utv_fjv0"),
+                                                 help=f"Förifyllt: {param_info('fjv.startvarde')}. Periodtakterna anges under Energi.")
+        else:
+            data = fb().fjarrvarmebanor
+            st.caption("g CO₂e/kWh levererad värme. " + " · ".join(
+                f"{ar}: {fmt(fjv_arsfaktor(data, bana, ar), 1)}" for ar in (BASAR, 2030, 2035, 2050)))
+            st.caption("2025 års värde gäller även 2026. Första minskningen sker 2027. Efter 2050 används 2050 års faktor.")
+            if data["banor"][bana].get("ccs_ar"):
+                st.caption("CCS har halvt genomslag under startåret och fullt genomslag från följande år.")
     c3.caption("Byggpåverkan per byggnadstyp och stomme (nivå 2026) väljs under Indata → Byggnader och visas under Antaganden & scenario → Faktorer och "
                "parametrar. Drivlinemixen 2025 anges under Indata → Mobilitet.")
 
