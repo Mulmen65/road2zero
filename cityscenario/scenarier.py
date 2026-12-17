@@ -82,7 +82,7 @@ def aktivera(n: str):
     ss.aktiv = n
     ss.scen = ss.scenarier[n]
     ss.v = ss.versioner[n]
-    ss["scenario_val"] = n
+    ss["_scenario_val_ny"] = n         # radioknappen kan redan vara ritad i körningen; valet sätts innan den ritas nästa gång
 
 
 def oppna_excel(data: bytes, mal: str) -> str:
@@ -127,6 +127,8 @@ def medtagna(krav_byggnader=False) -> list[str]:
 
 def valjare():
     """Väljer vilket scenario som ändras i indataflikarna."""
+    if "_scenario_val_ny" in ss:
+        ss["scenario_val"] = ss.pop("_scenario_val_ny")
     st.radio("Scenario som ändras", NAMN, index=NAMN.index(ss.aktiv), horizontal=True, key="scenario_val", on_change=_byt,
              format_func=kort, captions=[ss.scenarier[n]["projekt"]["namn"] for n in NAMN],
              help="Indata, emissionsfaktorer och parametrar gäller det valda scenariot. Jämförelseflikarna visar alla tre.")
