@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from road2zero import crb
-from road2zero.konstanter import ANLAGGNINGSTYPER, BYGGNADSTYPER, STOMMAR
+from road2zero.konstanter import ANLAGGNINGSTYPER, BYGGNADSTYPER, STANDARD_VIRKESPRODUKT, STOMMAR, TRASTOMMAR, VIRKESPRODUKTER
 
 from . import kolkarta
 from .common import fb, fmt, k
@@ -59,6 +59,13 @@ def forhandsgranska(fil, mal):
                     r["stomme"] = st.selectbox("Stomme", list(STOMMAR), index=list(STOMMAR).index(r["stomme"]),
                                                format_func=STOMMAR.get, key=id_ + "stomme",
                                                help=f"CRB-material: {r['material'] or 'saknas'}. Generisk motsvarar Betong BAU.")
+                if klass == "byggnad" and r["stomme"] in TRASTOMMAR:
+                    produkt = STANDARD_VIRKESPRODUKT[r["stomme"]]
+                    v, f = fb().param("bygg.virke_m3_m2"), fb().param(VIRKESPRODUKTER[produkt])
+                    m2 = r["mangd"] + r.get("tillagg", 0)
+                    st.caption(f"Kolinlagring i trästommen: −{fmt(v * f, 1)} kg CO2/m² BTA, −{fmt(v * f * m2 / 1000)} t CO2 "
+                               f"({produkt.lower()}, {fmt(v, 2)} m³ virke/m² BTA). Redovisas som negativt utsläpp, även med filens "
+                               "byggpåverkan; ändras under Byggnader.")
                 if klass == "byggnad" and any(r.get(x) is not None for x in crb.NYCKELTAL):
                     delar = []
                     if r.get("bygg_kg_m2") is not None:

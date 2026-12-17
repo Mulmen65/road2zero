@@ -18,7 +18,7 @@ ROT = Path(__file__).resolve().parents[1]
 FORVANTAT = {  # ton CO2e 2026–2076 för testfallet i scenario.exempel(), med standardtakterna i data/utveckling.csv
     "Byggnad": 17967, "Energi": 10268, "Anläggning": 2607, "Förändrad markanvändning": 2112,
     "Mobilitet och transport": 17682, "Flygresor": 26839, "Matkonsumtion": 61460, "Övrig konsumtion": 36639,
-    "Offentliga investeringar": 9539, "Negativa utsläpp": -5520,
+    "Offentliga investeringar": 9539, "Negativa utsläpp": -8547,
 }
 
 
@@ -47,9 +47,9 @@ def test_flyg_delas_i_bransle_och_hoghojdseffekt(res):
 
 
 def test_niva1_och_nyckeltal(res):
-    assert abs(res.netto(1) - 27434) <= 3
+    assert abs(res.netto(1) - 24407) <= 3
     nk = res.nyckeltal()
-    assert abs(nk["per_m2_niva1"] - 338.7) < 0.5
+    assert abs(nk["per_m2_niva1"] - 301.3) < 0.5
     assert abs(nk["personar"] - 54409.1) < 0.5
 
 
@@ -58,13 +58,13 @@ def test_budget(res):
     assert b["global_gt"] == 130
     assert abs(b["per_person_total"] - 20.27) < 0.01
     assert abs(b["stadsdel_t"] - 6653) < 2
-    assert b["slutar"] == {1: 2028, 2: 2028, 3: 2028}
+    assert b["slutar"] == {1: 2029, 2: 2028, 3: 2028}
 
 
 def test_budget_2_grader():
     s = exempel(); s["budget"].update(temperatur="2,0", sannolikhet=50)
     b = berakna(s).budget
-    assert b["slutar"][1] is None and b["slutar"][3] == 2053
+    assert b["slutar"][1] is None and b["slutar"][3] == 2054
 
 
 def test_halvarsregel(res):
@@ -226,7 +226,7 @@ def test_kolinlagring_i_trastomme():
     s["byggnader"] = [ny_andel("flerbostadshus", "tra_bau", 10000, 2027), ny_andel("flerbostadshus", "tra_bast", 10000, 2027, sista_ar=2028)]
     r = berakna(s)
     kol = r.lang[r.lang["delpost"] == "Kolinlagring i trästomme"]
-    assert abs(kol["t"].sum() - (-(10000 * 0.15 * 720.7 + 10000 * 0.15 * 786.0) / 1000)) < 1e-6
+    assert abs(kol["t"].sum() - (-(10000 * 0.25 * 720.7 + 10000 * 0.25 * 786.0) / 1000)) < 1e-6
     assert sorted(kol[kol["t"] < -1200]["ar"].unique().tolist()) == [2027]          # Trä BAU: allt 2027
     assert len(kol["ar"].unique()) == 2                                             # Trä BÄST fördelas på 2027 och 2028
     s["byggnader"] = [ny_andel("flerbostadshus", "tra_bau", 10000, 2027, virkesprodukt="KL-trä", virke_m3_m2=0.25)]

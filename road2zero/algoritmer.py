@@ -177,7 +177,7 @@ ALGORITMER = [
         "kod": "road2zero/modules/negativa.py, byggnader.py, mark.py",
         "text": "Kolinlagring i trästomme (Trä BAU och Trä BÄST, balanserande), biokol (bara EBC C-sink), stadsträd med tillväxtkurva, ny skog och förgröning. "
                 "Kolinlagringen = −(BTA × v × F_produkt) med bundet kol per m³ enligt EN 16449: stomvirke 720,7, limträ 786,0 och KL-trä 680,7 kg CO2/m³. "
-                "Schablon: stomvirke för Trä BAU och limträ för Trä BÄST, v = 0,15 m³ per m² BTA. Fördelas över byggtiden som BTA:n blir klar.",
+                "Schablon: stomvirke för Trä BAU och limträ för Trä BÄST, v = 0,25 m³ per m² BTA (modellval). Fördelas över byggtiden som BTA:n blir klar.",
         "formler": [
             r"U_{\mathrm{trä},i}(\tau) = -a_{i,\tau} \cdot v_i \cdot F_{\mathrm{produkt}} / 1000 \quad [\mathrm{t\,CO_2}], \quad v_i = 0{,}15 \text{ som schablon för Trä BAU och Trä BÄST}",
             r"U_{\mathrm{biokol}} = -n_{\mathrm{gropar}} \cdot 0{,}3 \qquad U_{\mathrm{träd}}(t) = -n \cdot 21{,}77 \cdot g(t-t_p) / 1000",

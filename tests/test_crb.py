@@ -160,3 +160,19 @@ def test_klimatbudget_i_vald_enhet():
     assert ar["budget"] == pytest.approx(trafik["budget_t"] / o["tabell"]["invanare"].sum())
     m2 = i_vald_enhet(o, "m2")
     assert m2["utslapp"] == pytest.approx(o["utslapp_t"] * 1000 / r.bta_totalt())
+
+
+def test_kolinlagring_for_importerad_trastomme():
+    """Importerade andelar med trästomme får kolinlagring även när filens byggpåverkan används."""
+    rader, bort = crb.grupper(projekt(), [0], 2030, 2034)
+    for r in rader:
+        if r["klass"] == "byggnad":
+            r["stomme"] = "tra_bast"
+    s = crb.skapa(projekt(), rader, bort, "Malmö", [0], ladda())
+    tra = [b for b in s["byggnader"] if b["stomme"] == "tra_bast"]
+    assert tra
+    r = berakna(s)
+    kol = r.lang[(r.lang["kategori"] == "Negativa utsläpp")]["t"].sum()
+    fb = ladda()
+    vantat = sum(float(b["bta"]) for b in tra) * fb.param("bygg.virke_m3_m2") * fb.param("bygg.virke.limtra") / 1000
+    assert kol == pytest.approx(-vantat, rel=1e-6)

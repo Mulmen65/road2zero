@@ -110,8 +110,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Tabell A utökad (`underlag/tabell_a_utokad.xlsx`): BAU = SBUF 14381 Insteg, BÄST = SBUF 14381 Färdplan, startvärden Malmqvist m.fl. 2023.
   Generisk följer alltid Betong BAU, både värde och kurva. Lokaler och underjordisk parkering använder kontorets värden (proxy).
 - **Kolinlagring i trästomme:** för Trä BAU och Trä BÄST, −(BTA × v × F_produkt), fördelat över byggtiden. F enligt EN 16449:
-  stomvirke 720,7, limträ 786,0, KL-trä 680,7 kg CO2/m³. Schablon: stomvirke för Trä BAU, limträ för Trä BÄST, v = 0,15 m³/m² BTA.
-  Inget krav på CCF-certifikat.
+  stomvirke 720,7, limträ 786,0, KL-trä 680,7 kg CO2/m³. Schablon: stomvirke för Trä BAU, limträ för Trä BÄST, v = 0,25 m³/m² BTA (användarens val 0.26.1; Dodoo m.fl. 2026: 0,15).
+  Inget krav på CCF-certifikat. Tabellen Byggbeståndet visar kolinlagringen per andel i kg CO2/m² BTA och t CO2 (0.26.1, räknas
+  fram, ej redigerbar), även för importerade andelar och andelar med eget byggvärde; CRB-importen visar den per grupp med trästomme.
 - **Grundläggning:** pålning 26 kg CO2e/m² BTA; spontyta 0 m² som standard (280,5 kg/m²). Båda redovisas under Anläggning.
 - **Anläggning:** följer Betong BAU:s kurva som standard; engångsvärden räknas som angivna.
 - **El (0.14.0):** tre val, `scen["utveckling"]["el_val"]`: Boverket 37 g CO2e/kWh med EU:s referensscenario 2020 (standard, raden `el`);
