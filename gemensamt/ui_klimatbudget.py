@@ -11,7 +11,7 @@ from road2zero.konstanter import KATEGORI_NAMN
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
-from .common import _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss
+from .common import BTA_KATEGORIER, _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss
 from .varumarke import kpi, kpi_rad
 
 VYER = {"yta": "Exploaterad yta: valda kategorier", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
@@ -98,12 +98,18 @@ def _ggr(x: float) -> str:
     return "∞" if x == float("inf") else fmt(x, 1)
 
 
-def _per(o: dict, t: float) -> str:
-    """Summan per invånare vid full utbyggnad och per m² BTA."""
+def _per(o: dict, t: float, kat: str | None = None) -> str:
+    """Summan per invånare vid full utbyggnad och per m² BTA. Byggnad och Energi redovisas bara per m² BTA och ingår inte i
+    summan per invånare."""
     r = o["_res"]
-    pi, pm = i_enhet(r, t, "inv"), i_enhet(r, t, "m2")
-    return (f"{fmt(pi, 2) if pi is not None else '–'} t per invånare · "
-            f"{fmt(pm) if pm is not None else '–'} kg per m² BTA")
+    pm = i_enhet(r, t, "m2")
+    m2 = f"{fmt(pm) if pm is not None else '–'} kg per m² BTA"
+    if kat in BTA_KATEGORIER:
+        return m2
+    if kat is None:
+        t = t - sum(x["utslapp_t"] for c, x in o.get("kategorier", {}).items() if c in BTA_KATEGORIER)
+    pi = i_enhet(r, t, "inv")
+    return f"{fmt(pi, 2) if pi is not None else '–'} t per invånare" + (" utan byggnad och energi" if kat is None else "") + " · " + m2
 
 
 def ytbudget(_res=None):
@@ -132,7 +138,7 @@ def ytbudget(_res=None):
         for kat, x in o["kategorier"].items():
             g = x["utslapp_t"] / x["budget_t"] if x["budget_t"] > 0 else None
             kort.append(kpi(kat, fmt(x["utslapp_t"]), "t CO₂e",
-                            f"<b>{_per(o, x['utslapp_t'])}</b><br>Budget {fmt(x['budget_t'])} t ({fmt(x['andel'] * 100, 1)} %)"
+                            f"<b>{_per(o, x['utslapp_t'], kat)}</b><br>Budget {fmt(x['budget_t'])} t ({fmt(x['andel'] * 100, 1)} %)"
                             + (f", {fmt(g, 1)} gånger" if g is not None else "")
                             + (f", efter avdrag för biomassa {fmt(o['avdrag_t'])} t" if kat == "Förändrad markanvändning" and o["avdrag_t"] else "")))
         for i in range(0, len(kort), 4):

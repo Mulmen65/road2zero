@@ -124,3 +124,17 @@ def test_nyckeltal_kravs_for_hela_gruppen():
          "data_files": [{"name": "Plan", "features": [_hus("a", 100), _hus("b", 100, bygg_kg_co2e_m2=300)]}]}
     rader, _ = crb.grupper(crb.las(json.dumps(d).encode()), [0], 2030, 2030)
     assert "bygg_kg_m2" not in rader[0]
+
+
+def test_per_invanare_utan_byggnad_och_energi():
+    """Per invånare ingår inte Byggnad och Energi; de redovisas per m² BTA."""
+    from gemensamt.common import kategorier_i_enhet, netto_i_enhet, per_m2_bta
+    s = crb.skapa(projekt(), *crb.grupper(projekt(), [0], 2030, 2034), "Malmö", [0], ladda())
+    r = berakna(s)
+    tot = r.totalt_per_kategori()
+    inv = max(r.invanare.values())
+    assert netto_i_enhet(r, 3, "inv") == pytest.approx((r.netto(3) - tot["Byggnad"] - tot["Energi"]) / inv)
+    assert netto_i_enhet(r, 3, "m2") == pytest.approx(r.netto(3) * 1000 / r.bta_totalt())
+    assert per_m2_bta(r)["Byggnad"] == pytest.approx(tot["Byggnad"] * 1000 / r.bta_totalt())
+    assert kategorier_i_enhet(["Byggnad", "Energi", "Flygresor"], "inv_ar") == ["Flygresor"]
+    assert kategorier_i_enhet(["Byggnad", "Flygresor"], "m2") == ["Byggnad", "Flygresor"]
