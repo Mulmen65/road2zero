@@ -194,3 +194,27 @@ def test_byte_av_stomme_och_klass_tar_bort_filens_egna_varden():
     _byt_bort_egna(b, g)
     assert b["egen_el_kwh"] == 5.0 and b["egen_fjv_kwh"] is None and b["manuellt_kg_m2"] == 287.6
     assert _byt_bort_egna(dict(g), g) == []
+
+
+def test_andel_fjarrvarme_i_indata_slar_igenom_over_filens_varden():
+    """Ändras andelen fjärrvärme i Indata ska det synas i Energi, även när filen gav egna kWh per m² BTA (0.28.1)."""
+    from road2zero.scenario import exempel, ny_andel
+    from gemensamt.ui_indata import _byt_bort_egna
+
+    def energi(b):
+        s = exempel()
+        s["byggnader"] = [b]
+        return berakna(s).totalt_per_kategori()["Energi"]
+
+    g = ny_andel("flerbostadshus", "generisk", 10000, 2030, energiklass="C", egen_el_kwh=9.0, egen_fjv_kwh=63.0)
+    b = dict(g, fjv_andel=0.0)                                  # all värme med värmepump i stället för fjärrvärme
+    assert len(_byt_bort_egna(b, g)) == 1
+    assert b["egen_el_kwh"] is None and b["egen_fjv_kwh"] is None
+    from road2zero.modules.byggnader import energi_kwh_m2
+    e = energi_kwh_m2(ladda(), b)
+    assert e["fjv"] == 0 and e["el"] > 9.0
+    assert energi(b) != pytest.approx(energi(dict(g, fjv_andel=0.0)))   # utan rättelsen hade Energi varit oförändrad
+    assert energi(dict(g, fjv_andel=0.0)) == pytest.approx(energi(g))
+    b2 = dict(g, fjv_andel=0.0, egen_fjv_kwh=0.0)              # eget värde ändrat i samma redigering behålls
+    _byt_bort_egna(b2, g)
+    assert b2["egen_fjv_kwh"] == 0.0 and b2["egen_el_kwh"] is None

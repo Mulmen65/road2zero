@@ -101,6 +101,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     deras kort visar också kg per m² BTA.
     0.27.3: ändras stomme eller energiklass i Byggbeståndet tas oförändrade egna värden bort (`ui_indata._byt_bort_egna()`:
     eget byggvärde vid ny stomme, egen köpt el och fjärrvärme vid ny klass), så att CRB-filens nyckeltal inte döljer valet.
+    0.28.1: samma sak när andelen fjärrvärme ändras (egen köpt el och fjärrvärme tas bort), så att valet slår igenom i Energi.
 
 ## Modellbeslut (ändras bara om användaren ber om det)
 

@@ -366,7 +366,7 @@ def _lika(x, y) -> bool:
 
 
 def _byt_bort_egna(b: dict, g: dict) -> list[str]:
-    """När stommen eller energiklassen ändras ska valet märkas. Egna värden (till exempel från en CRB-fil) som stod kvar
+    """När stommen, energiklassen eller andelen fjärrvärme ändras ska valet märkas. Egna värden (till exempel från en CRB-fil) som stod kvar
     oförändrade tas då bort, så att stommens och energiklassens schabloner används. Returnerar vad som ändrades."""
     namn = f"{BYGGNADSTYPER[b['typ']][0]}, {STOMMAR.get(b['stomme'], b['stomme'])}"
     ut = []
@@ -375,12 +375,16 @@ def _byt_bort_egna(b: dict, g: dict) -> list[str]:
         ut.append(f"{namn}: stommen ändrades, så det egna byggvärdet ({fmt(float(b['manuellt_kg_m2']), 1)} kg CO2e/m²) togs bort "
                   "och stommens schablon används.")
         b["manuellt_kg_m2"] = None
-    if b.get("energiklass") != g.get("energiklass"):
+    ny_klass = b.get("energiklass") != g.get("energiklass")
+    ny_andel = not _lika(b.get("fjv_andel"), g.get("fjv_andel"))
+    if ny_klass or ny_andel:
         egna = [(f, t) for f, t in (("egen_el_kwh", "köpt el"), ("egen_fjv_kwh", "köpt fjärrvärme"))
                 if tal(b.get(f), None) is not None and _lika(b.get(f), g.get(f))]
         if egna:
-            ut.append(f"{namn}: energiklassen ändrades till {b['energiklass']}, så de egna värdena för " +
-                      " och ".join(t for _, t in egna) + " togs bort och energiklassens värden används.")
+            vad = (f"energiklassen ändrades till {b['energiklass']}" if ny_klass else
+                   f"andelen fjärrvärme ändrades till {fmt(float(b.get('fjv_andel') or 0), 0)} %")
+            ut.append(f"{namn}: {vad}, så de egna värdena för " + " och ".join(t for _, t in egna) +
+                      " togs bort och energiklassens värden med den valda fördelningen mellan fjärrvärme och värmepump används.")
             for f, _ in egna:
                 b[f] = None
     return ut
