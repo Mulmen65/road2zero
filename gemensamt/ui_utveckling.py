@@ -11,7 +11,7 @@ from road2zero.modules.mobilitet import mix_for_ar
 from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KOPPLINGAR, PERIODNAMN, PROCENTENHETER, SLUTAR, Utveckling, el_val, fjv_arsfaktor, fjv_val
 from road2zero.utveckling import standard as utveckling_standard
 
-from .common import editor, eget_param, fb, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
+from .common import editor, eget_param, fb, fmt, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
 from .diagram import CONF, GRID, INK, INK2, LINJE as AXEL, MELLANBLA, MOSSA, PETROL, SKIFFER, SURF, TURKOS
 
 COL = st.column_config
