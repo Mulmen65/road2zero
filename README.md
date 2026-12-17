@@ -106,6 +106,8 @@ för diagram och tabell och ett reglage för ett enskilt år med staplar per kli
 Sedan 0.25.0 ingår Byggnad och Energi inte i värdena per invånare eller per person i någon flik; de hör till bebyggelsen
 (bostäder, kontor, skolor) och redovisas i kg CO₂e per m² BTA, så att områden med olika andel verksamheter kan jämföras.
 Jämförelsen med budgetandelen per person och sidan Rättvis jämförelse räknar som förut med alla kategorier.
+Klimatbudget för den exploaterade ytan (0.26.0) har samma val av enhet som Jämförelsen och kryssrutor för vilka scenarier som
+visas. Per invånare och år visas diagrammet år för år; i de andra enheterna ackumulerat. Antalet gånger budgeten beror inte på enheten.
 CRB-importen (0.24.1) tar med filens byggpåverkan och köpta energi per m² BTA och förväljer bilar per hushåll efter täthet och
 läge och körsträcka per DeSO för ytor i Malmö.
 
