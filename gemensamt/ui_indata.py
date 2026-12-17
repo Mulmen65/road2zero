@@ -219,7 +219,7 @@ def _byggare():
             virke = c2.number_input("Mängd virke (m³/m² BTA)", min_value=0.0, max_value=1.0, value=float(eget_param("bygg.virke_m3_m2")),
                                     step=0.01, format="%.2f", key=k("nb_virke"), disabled=not tra_valda,
                                     help=f"Mängd inbyggt stomvirke per m² BTA. Schablonvärde {fmt(eget_param('bygg.virke_m3_m2'), 2)} m³/m² BTA "
-                                         f"({kalla_kort('DODOO2026')}).")
+                                         f"(modellval; {kalla_kort('DODOO2026')} anger 0,15).")
             if abs(virke - eget_param("bygg.virke_m3_m2")) < 1e-9:
                 virke = None
 
@@ -377,7 +377,7 @@ def _bygg_kolumner() -> dict:
         "Trä-produkt": COL.SelectboxColumn(options=[SCHABLON_PRODUKT] + list(VIRKESPRODUKTER),
                                            help="Gäller Trä BAU och Trä BÄST. Schablon: stomvirke för Trä BAU, limträ/glulam för Trä BÄST (EN 16449)"),
         "Virke (m³/m² BTA)": COL.NumberColumn(min_value=0.0, max_value=1.0, step=0.01, format="%.2f",
-                                              help="Mängd inbyggt stomvirke. Tomt = schablonen 0,15 m³/m² BTA för trästomme; räknas inte för andra stommar"),
+                                              help="Mängd inbyggt stomvirke. Tomt = schablonen 0,25 m³/m² BTA för trästomme; räknas inte för andra stommar"),
         KOL_M2: COL.NumberColumn(format="%.1f", disabled=True,
                                  help="Räknas fram: −(virke × F_produkt) för Trä BAU och Trä BÄST (EN 16449), även för importerade andelar "
                                       "och andelar med eget byggvärde. Redovisas som negativt utsläpp."),
@@ -486,7 +486,7 @@ def _harledda():
         "Invånare vid full utbyggnad": COL.NumberColumn(format="%.0f"), "Kolinlagring (t CO2)": COL.NumberColumn(format="localized")})
     kalla("Byggpåverkan per typ och stomme: " + kalla_text("TABELL_A_UTOKAD,MALMQVIST2023,SBUF14381") + ". Energiklasser: " + kalla_text("BOVERKET_BBR") +
           " (kWh per m² Atemp, räknat om till BTA med Atemp = " + fmt(atemp_andel * 100) + " % av BTA). Pålning och spont: " +
-          kalla_text("SBUF_SCHABLON") + ". Kolinlagring i trästomme: " + kalla_text("EN16449") + ", mängd virke " + kalla_text("DODOO2026") + ".")
+          kalla_text("SBUF_SCHABLON") + ". Kolinlagring i trästomme: " + kalla_text("EN16449") + ", mängd virke 0,25 m³/m² BTA (modellval; " + kalla_text("DODOO2026") + " anger 0,15).")
     with st.expander("Anmärkning till byggpåverkan per byggnadstyp"):
         for typ in sorted({b["typ"] for b in nya}):
             r = fb().byggschablon_rad(typ, "generisk")
