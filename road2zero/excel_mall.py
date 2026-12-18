@@ -1,0 +1,622 @@
+"""Excel-mall: alla indata för ett eller flera scenarier i en ren arbetsbok med samma flikar som Indata i verktyget.
+
+Arbetsboken är byggd för att fyllas i för hand:
+  - ett blad per flik i Indata (0 Projekt, 1 Byggnader, 2 Anläggning … 8 Negativa utsläpp), plus Emissionsfaktorer och Egna faktorer,
+  - blad med enskilda värden har en kolumn per scenario (Scenario A, B, C) bredvid enhet och standardvärde,
+  - blad med listor (byggbestånd, anläggningsytor, markövergångar …) har en rad per post och kolumnen Scenario först,
+    så att man lägger till rader för fler byggnadstyper, stommar, energiklasser och liknande,
+  - val (byggnadstyp, stomme, energiklass, kommun, bana …) görs med rullistor; tal skrivs in,
+  - tomma celler betyder modellens standardvärde med källa.
+
+fran_mall() bygger indata per scenario och kör dem genom scenario.fran_json(), som för JSON-filer. excel_indata.fran_excel()
+känner igen mallen (det dolda bladet _listor) och läser den hit, så att alla filrutor i Plan och CityScenario tar emot mallen.
+Modulen använder inte Streamlit och innehåller inga faktorer: standardvärdena kommer ur faktabiblioteket.
+"""
+from __future__ import annotations
+
+import io
+import json
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+
+from .factlib import Faktabibliotek, ladda
+from .konstanter import (ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, MARKTYPER, NIVA_NAMN, SCHABLON_PRODUKT, SKOTSEL, STOMMAR,
+                         TILL_MARK, TRADSLAG, VIRKESPRODUKTER)
+from .scenario import fran_json, ny_andel, tomt
+from .utveckling import EL_ETIKETT, FJV_FORMER, PERIODNAMN, fjv_kurva
+
+MARKOR = "_listor"                  # dolt blad med rullistornas alternativ; visar att arbetsboken är en mall
+FORMAT = "road2zero-indatamall 1"
+RADER = 300                         # rader med rullistor i listbladen
+MORK = PatternFill("solid", fgColor="103C38")
+FYLL = PatternFill("solid", fgColor="FFF8E1")      # celler att fylla i
+STD = PatternFill("solid", fgColor="F1F3F2")        # standardvärden och förklaringar
+AVSNITT = PatternFill("solid", fgColor="DCE7E2")
+VIT = Font(bold=True, color="FFFFFF")
+FET = Font(bold=True)
+GRA = Font(color="5B6660", italic=True)
+LINJE = Border(bottom=Side(style="thin", color="D5DBD8"))
+JA, NEJ = "Ja", "Nej"
+FORDELNINGAR = ["jämn", "framtung", "baktung", "egen"]
+ALLA_KLASSER = ["A", "B", "C", "D", "E", "F", "G", "Uppvärmt", "Ouppvärmt"]
+FASER = ["Inför planuppdrag", "Planprogram", "Detaljplan, samråd", "Detaljplan, granskning", "Genomförande"]
+
+
+# ---------- alternativ i rullistorna ----------
+
+def _fjv_etiketter(fb: Faktabibliotek) -> dict:
+    return {**{k: r["namn"] for k, r in fb.fjarrvarmebanor["banor"].items()},
+            "egen": "Eget startvärde och egna periodtakter", "kurva": "Egen kurva: startvärde, minskning, form och årtal"}
+
+
+def _listor(fb: Faktabibliotek, scenarier: list[str]) -> dict[str, dict]:
+    """Rullistor: namn -> {intern nyckel: etikett i Excel}."""
+    return {
+        "scenario": {s: s for s in scenarier},
+        "janej": {True: JA, False: NEJ},
+        "kommun": {k: k for k in fb.kommuner["kommun"]},
+        "fas": {f: f for f in FASER},
+        "elval": dict(EL_ETIKETT),
+        "fjvbana": _fjv_etiketter(fb),
+        "fjvform": dict(FJV_FORMER),
+        "temperatur": {t: f"{t} °C" for t in fb.budget["temperatur"].unique()},
+        "sannolikhet": {int(p): f"{int(p)} %" for p in sorted(fb.budget["sannolikhet"].unique())},
+        "niva": dict(NIVA_NAMN),
+        "byggnadstyp": {k: v[0] for k, v in BYGGNADSTYPER.items()},
+        "stomme": dict(STOMMAR),
+        "fordelning": {f: f for f in FORDELNINGAR},
+        "energiklass": {k: k for k in ALLA_KLASSER},
+        "traprodukt": {p: p for p in [SCHABLON_PRODUKT, *VIRKESPRODUKTER]},
+        "anlaggningstyp": dict(ANLAGGNINGSTYPER),
+        "utforande": {"standard": "standard", "klimatförbättrad": "klimatförbättrad"},
+        "massa": {"Schakt": "Schakt", "Sanering": "Sanering"},
+        "fran_mark": {m: m for m in MARKTYPER},
+        "till_mark": {m: m for m in TILL_MARK},
+        "tradslag": {t: t for t in TRADSLAG},
+        "skotsel": {t: t for t in SKOTSEL},
+        "faktor": {r["faktor"]: r["namn"] for _, r in fb.utveckling.iterrows()},
+    }
+
+
+# ---------- bladen ----------
+# Blad med enskilda värden: (sökväg i indata, etikett, enhet, typ, rullista eller None, förklaring). Typ: tal, heltal, text,
+# procent (andel 0–1 i indata, procent i Excel), val (rullista). En rad med sökvägen None är en avsnittsrubrik.
+
+def _vardeblad(fb: Faktabibliotek) -> dict[str, list[tuple]]:
+    kp = fb.kostprofiler.set_index("profil")
+    ov = fb.ovrig.set_index("kategori")
+    hoppa = ("mob.", "off.", "flyg.per_inv", "allm.personer_per_hushall", "allm.bta_per_hushall", "fjv.startvarde",
+             "ovr.hushall_total", "el.startvarde_egen")
+    return {
+        "0 Projekt": [
+            (None, "Projekt"),
+            ("projekt/namn", "Namn på scenariot", "", "text", None, "Visas i verktyget och i resultaten."),
+            ("projekt/kommun", "Kommun", "", "val", "kommun", "Styr förvalt bilinnehav och körsträcka. Annan kommun: riksmedel."),
+            ("projekt/fas", "Planeringsfas", "", "val", "fas", ""),
+            ("projekt/startar", "Startår", "år", "heltal", None, "Första året i analysen."),
+            ("projekt/slutar", "Slutår", "år", "heltal", None, "Sista året i analysen (standard 50 år)."),
+            ("geografi/kommunkod", "Kommunkod (SCB)", "", "text", None, "Fyra siffror, till exempel 1280. Styr kartan."),
+            ("geografi/deso", "DeSO-områden", "", "lista", None, "SCB:s DeSO-koder åtskilda med kommatecken. Styr kartan."),
+            (None, "Hushåll"),
+            ("hushall/personer_per_hushall", "Personer per hushåll", "personer", "tal", None, ""),
+            ("hushall/bta_per_hushall", "BTA per hushåll", "m² BTA", "tal", None, "Ger antalet hushåll ur bostädernas BTA."),
+            (None, "Energi: el och fjärrvärme"),
+            ("utveckling/el_val", "Elens klimatfaktor", "", "val", "elval", "Gäller byggnader, elbilar och solel."),
+            ("parametrar/el.startvarde_egen", "Eget startvärde för el", "g CO2e/kWh", "tal", None,
+             "Används bara med valet Eget startvärde."),
+            ("fjarrvarme/bana", "Reduktionsbana för fjärrvärme", "", "val", "fjvbana", "Tomt: nätets förval."),
+            ("fjarrvarme/startvarde", "Fjärrvärmens startvärde (egen bana)", "g CO2e/kWh", "tal", None,
+             "Med Eget startvärde och egna periodtakter. Periodtakterna står på bladet Emissionsfaktorer (raden Fjärrvärme)."),
+            ("fjarrvarme/egen_kurva/startvarde", "Egen kurva: startvärde 2026", "g CO2e/kWh", "tal", None, "Bara med Egen kurva."),
+            ("fjarrvarme/egen_kurva/minskning", "Egen kurva: minskning till slutåret", "% av startvärdet", "tal", None, ""),
+            ("fjarrvarme/egen_kurva/form", "Egen kurva: form", "", "val", "fjvform", ""),
+            ("fjarrvarme/egen_kurva/start_ar", "Egen kurva: första år", "år", "heltal", None, ""),
+            ("fjarrvarme/egen_kurva/slut_ar", "Egen kurva: slutår", "år", "heltal", None, ""),
+            (None, "Emissionsfaktorer över tid"),
+            ("utveckling/anl_foljer_betong", "Anläggning följer Betong BAU:s kurva", "", "val", "janej", ""),
+            ("utveckling/ovrig_foljer_bilprod", "Övrig konsumtion följer bilproduktionens kurva", "", "val", "janej", ""),
+            (None, "Klimatbudget"),
+            ("budget/temperatur", "Temperaturgräns", "", "val", "temperatur", ""),
+            ("budget/sannolikhet", "Sannolikhet att hålla gränsen", "", "val", "sannolikhet", ""),
+            ("budget/niva", "Redovisningsnivå att jämföra med", "", "val", "niva", ""),
+        ],
+        "4 Mobilitet": [
+            (None, "De boendes bilar"),
+            ("mobilitet/bilar_per_hushall", "Bilar per hushåll", "bilar/hushåll", "tal", None, "Tomt: kommunens värde."),
+            ("mobilitet/km_per_bil", "Körsträcka per bil", "km/år", "tal", None, "Tomt: kommunens värde."),
+            ("mobilitet/phev_eldrift", "Laddhybridens eldriftsandel", "%", "procent", None, ""),
+            ("mobilitet/bensin_fossil", "Fossil andel i bensin", "%", "procent", None, ""),
+            ("mobilitet/diesel_fossil", "Fossil andel i diesel", "%", "procent", None, ""),
+            (None, "Drivlinemix i startåret (andel av körsträckan, summa 100 %)"),
+            *[(f"mobilitet/mix/{d}", n, "%", "procent", None, "") for d, n in DRIVLINOR.items()],
+        ],
+        "5 Mat": [
+            (None, "Kostprofiler: andel av invånarna (summa 100 %)"),
+            *[(f"mat/andelar/{p}", kp.loc[p, "namn"], "%", "procent", None, "") for p in kp.index],
+            (None, "Klimatavtryck per kostprofil"),
+            *[(f"mat/avtryck/{p}", kp.loc[p, "namn"], "kg CO2e/dag", "tal", None, "") for p in kp.index],
+            (None, "Kalibrering och omställning"),
+            ("mat/kalibrering", "Kalibrera till svensk nivå", "", "val", "janej", ""),
+            ("mat/omstallning", "Omställning av kosten", "", "val", "janej", "Ja: andelarna går mot målandelarna till målåret."),
+            ("mat/malar", "Målår för omställningen", "år", "heltal", None, ""),
+            *[(f"mat/mal_andelar/{p}", f"Målandel: {kp.loc[p, 'namn']}", "%", "procent", None, "") for p in kp.index],
+        ],
+        "6 Konsumtion och flyg": [
+            (None, "Övrig konsumtion per invånare"),
+            *[(f"ovrig/varden/{k}", ov.loc[k, "namn"], "t CO2e/inv. och år", "tal", None, "") for k in ov.index],
+            (None, "Flygresor"),
+            ("flyg/per_inv", "Flygresor per invånare", "t CO2e/inv. och år", "tal", None, ""),
+        ],
+        "7 Offentlig sektor": [
+            (None, "Offentlig sektor per invånare"),
+            ("offentlig/konsumtion", "Offentlig konsumtion", "t CO2e/inv. och år", "tal", None, ""),
+            ("offentlig/investeringar", "Investeringar", "t CO2e/inv. och år", "tal", None, ""),
+            ("offentlig/andel", "Offentlig andel av investeringarna", "%", "procent", None, ""),
+        ],
+        "Egna faktorer": [
+            (None, "Faktorer och parametrar (tomt = faktabibliotekets värde)"),
+            *[(f"parametrar/{r['id']}", f"{r['modul']}: {r['namn']}", str(r["enhet"]), "tal", None, str(r["kommentar"] or ""))
+              for _, r in fb.parametrar.iterrows() if not str(r["id"]).startswith(hoppa)],
+        ],
+    }
+
+
+# Listblad: (kolumnrubrik, nyckel, typ, rullista eller None, bredd). Typ som ovan; "takt" är BTA per år som text.
+LISTBLAD = {
+    "1 Byggnader": ("byggnader", [
+        ("Byggnadstyp", "typ", "val", "byggnadstyp", 22), ("Stomme", "stomme", "val", "stomme", 22),
+        ("BTA (m²)", "bta", "tal", None, 12), ("Första år klar", "forsta_ar", "heltal", None, 11),
+        ("Sista år klar", "sista_ar", "heltal", None, 11), ("Fördelning", "fordelning", "val", "fordelning", 11),
+        ("Energiklass", "energiklass", "val", "energiklass", 11), ("Fjärrvärme (%)", "fjv_andel", "tal", None, 11),
+        ("Köpt el (kWh/m² BTA)", "egen_el_kwh", "tal", None, 13), ("Köpt fjärrvärme (kWh/m² BTA)", "egen_fjv_kwh", "tal", None, 14),
+        ("Solceller (m²)", "sol_m2", "tal", None, 11), ("Pålning", "palning", "val", "janej", 9),
+        ("Pålad andel (%)", "paln_andel", "tal", None, 10), ("Spontyta (m²)", "spont_m2", "tal", None, 10),
+        ("Trä-produkt", "virkesprodukt", "val", "traprodukt", 16), ("Virke (m³/m² BTA)", "virke_m3_m2", "tal", None, 11),
+        ("Eget byggvärde (kg CO2e/m²)", "manuellt_kg_m2", "tal", None, 14),
+        ("BTA per år vid egen fördelning", "takt", "takt", None, 26), ("Namn (valfritt)", "namn", "text", None, 26),
+    ]),
+    "2a Anläggningsytor": ("anlaggning/ytor", [
+        ("Typ", "typ", "val", "anlaggningstyp", 18), ("Utförande", "utforande", "val", "utforande", 16),
+        ("Yta (m²)", "yta_m2", "tal", None, 12), ("Första år", "forsta_ar", "heltal", None, 10),
+        ("Sista år", "sista_ar", "heltal", None, 10), ("Namn (valfritt)", "namn", "text", None, 36),
+    ]),
+    "2b Masshantering": ("anlaggning/massor", [
+        ("Typ", "typ", "val", "massa", 12), ("Volym (m³)", "volym_m3", "tal", None, 12),
+        ("Transport (km)", "transport_km", "tal", None, 12), ("Första år", "forsta_ar", "heltal", None, 10),
+        ("Sista år", "sista_ar", "heltal", None, 10),
+    ]),
+    "2c Betong i anläggning": ("anlaggning/betong", [
+        ("Utförande", "utforande", "val", "utforande", 16), ("Volym (m³)", "volym_m3", "tal", None, 12),
+        ("Första år", "forsta_ar", "heltal", None, 10), ("Sista år", "sista_ar", "heltal", None, 10),
+    ]),
+    "2d Ledningar": ("anlaggning/ledningar", [
+        ("Meter", "meter", "tal", None, 12), ("Första år", "forsta_ar", "heltal", None, 10), ("Sista år", "sista_ar", "heltal", None, 10),
+    ]),
+    "2e Engångsvärden": ("anlaggning/engangsvarden", [
+        ("Namn", "namn", "text", None, 30), ("t CO2e", "t_co2e", "tal", None, 12), ("År", "ar", "heltal", None, 10),
+    ]),
+    "3 Markanvändning": ("mark/overgangar", [
+        ("Från", "fran", "val", "fran_mark", 20), ("Till", "till", "val", "till_mark", 22), ("Hektar", "ha", "tal", None, 10),
+        ("År", "ar", "heltal", None, 9), ("Trädslag (ny skog)", "tradslag", "val", "tradslag", 20),
+        ("Skötsel (skog)", "skotsel", "val", "skotsel", 20), ("Skogsålder (år)", "skogsalder", "heltal", None, 12),
+    ]),
+    "8a Biokol": ("negativa/biokol", [
+        ("Gropar", "gropar", "tal", None, 10), ("År", "ar", "heltal", None, 9),
+        ("EBC C-sink-certifierat", "certifierat", "val", "janej", 20),
+    ]),
+    "8b Stadsträd": ("negativa/trad", [
+        ("Antal träd", "antal", "tal", None, 12), ("Planteringsår", "planteringsar", "heltal", None, 13),
+    ]),
+}
+LISTBLAD_TEXT = {
+    "1 Byggnader": "En rad per andel av byggbeståndet: byggnadstyp, stomme, BTA och egna energival. Lägg till rader för fler typer, "
+                   "stommar och energiklasser. Fjärrvärme (%) är andelen av fastighetsvärmen; resten är värmepump. Köpt el och "
+                   "köpt fjärrvärme per m² BTA ersätter energiklassens värden (valfritt). Egen fördelning: skriv BTA per år som "
+                   "2030: 5000; 2031: 8000.",
+    "2a Anläggningsytor": "En rad per yta. Kaj och bro saknar ytschablon och anges som engångsvärden.",
+    "3 Markanvändning": "En rad per övergång. Trädslag, skötsel och skogsålder gäller skog (befintlig eller nyplanterad).",
+}
+UTV_BLAD = "9 Emissionsfaktorer"
+KOMMUNVARDEN = {"mobilitet/bilar_per_hushall": "bilmetod", "mobilitet/km_per_bil": "kmmetod"}
+ORDNING = ["0 Projekt", "1 Byggnader", "2a Anläggningsytor", "2b Masshantering", "2c Betong i anläggning", "2d Ledningar",
+           "2e Engångsvärden", "3 Markanvändning", "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
+           "8a Biokol", "8b Stadsträd", UTV_BLAD, "Egna faktorer"]
+
+
+# ---------- hjälpare ----------
+
+def _hamta(d: dict, sok: str):
+    for nyckel in sok.split("/"):
+        if not isinstance(d, dict) or nyckel not in d:
+            return None
+        d = d[nyckel]
+    return d
+
+
+def _satt(d: dict, sok: str, v):
+    delar = sok.split("/")
+    for nyckel in delar[:-1]:
+        d = d.setdefault(nyckel, {})
+    d[delar[-1]] = v
+
+
+def _ut(v, typ: str, lista: dict | None):
+    """Värde i indata -> cell."""
+    if v is None or v == "" or (isinstance(v, float) and v != v):
+        return None
+    if typ == "procent":
+        return round(float(v) * 100, 4)
+    if typ == "val" and lista is not None:
+        return lista.get(v, lista.get(str(v), v))
+    if typ == "lista":
+        return ", ".join(str(x) for x in v) if v else None
+    if typ == "takt":
+        return "; ".join(f"{a}: {round(float(x), 1)}" for a, x in sorted(v.items(), key=lambda t: int(t[0]))) if v else None
+    return v
+
+
+def _in(v, typ: str, lista: dict | None, var: str):
+    """Cell -> värde i indata. None när cellen är tom."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    try:
+        if typ == "val" and lista is not None:
+            s = str(v).strip()
+            omvand = {str(et).casefold(): k for k, et in lista.items()}
+            omvand.update({str(k).casefold(): k for k in lista})
+            if s.casefold() not in omvand:
+                raise ValueError(f"{s!r} finns inte i rullistan")
+            return omvand[s.casefold()]
+        if typ in ("tal", "procent"):
+            x = float(str(v).replace(" ", "").replace(",", ".")) if isinstance(v, str) else float(v)
+            return x / 100 if typ == "procent" else x
+        if typ == "heltal":
+            return int(round(float(str(v).replace(",", ".")) if isinstance(v, str) else float(v)))
+        if typ == "lista":
+            return [x.strip() for x in str(v).replace(";", ",").split(",") if x.strip()]
+        if typ == "takt":
+            ut = {}
+            for del_ in str(v).replace("\n", ";").split(";"):
+                if del_.strip():
+                    ar, x = del_.split(":")
+                    ut[str(int(ar.strip()))] = float(x.strip().replace(" ", "").replace(",", "."))
+            return ut
+        return str(v).strip()
+    except (ValueError, TypeError) as e:
+        raise ValueError(f"{var}: kan inte läsa {v!r} ({e}).") from e
+
+
+def _rubrikrad(ws, rad: int, rubriker: list[str], bredder: list[int]):
+    for i, (r, b) in enumerate(zip(rubriker, bredder), 1):
+        c = ws.cell(rad, i, r)
+        c.font, c.fill = VIT, MORK
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.column_dimensions[get_column_letter(i)].width = b
+    ws.row_dimensions[rad].height = 32
+
+
+def _rullista(ws, intervall: str, lista: str, ref: dict[str, str]):
+    dv = DataValidation(type="list", formula1=ref[lista], allow_blank=True, showErrorMessage=True,
+                        errorTitle="Välj i listan", error="Välj ett av alternativen i rullistan.")
+    dv.add(intervall)
+    ws.add_data_validation(dv)
+
+
+# ---------- skriv ----------
+
+def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | None = None) -> bytes:
+    """Mallen ifylld med scenarierna ({"A": indata, …}). Utan scenarier: en tom mall för A, B och C med standardvärden."""
+    fb = fb or ladda()
+    std = tomt(fb)
+    scenarier = scenarier or {sid: None for sid in "ABC"}
+    ids = list(scenarier)
+    listor = _listor(fb, ids)
+    wb = Workbook()
+
+    # dolt blad med rullistorna
+    lb = wb.active
+    lb.title = MARKOR
+    lb["A1"] = FORMAT
+    ref = {}
+    for i, (namn, alt) in enumerate(listor.items(), 2):
+        kol = get_column_letter(i)
+        lb.cell(1, i, namn)
+        for j, et in enumerate(alt.values(), 2):
+            lb.cell(j, i, et)
+        ref[namn] = f"'{MARKOR}'!${kol}$2:${kol}${len(alt) + 1}"
+    lb.sheet_state = "hidden"
+
+    las = wb.create_sheet("Läs mig", 0)
+    namn = {sid: (_hamta(s, "projekt/namn") if s else "") or "" for sid, s in scenarier.items()}
+    text = [
+        ("Road2Zero – Excel-mall för indata", Font(bold=True, size=14)),
+        ("", None),
+        ("Arbetsboken har samma flikar som Indata i verktyget. Fyll i, spara och läs in filen i Road2Zero-CityScenario "
+         "(Hela projektet → Läs in sparat projekt, eller ett scenarios filruta) eller i Road2Zero-Plan.", None),
+        ("Scenarier: " + "; ".join(f"{sid}" + (f" = {n}" if n else "") for sid, n in namn.items()) + ".", None),
+        ("", None),
+        ("Så fyller du i", FET),
+        ("• Gula celler fylls i. Grå kolumner (enhet, standard, förklaring) är bara information.", None),
+        ("• Tom cell = modellens standardvärde med källa (kolumnen Standard visar det).", None),
+        ("• Val görs med rullistor (byggnadstyp, stomme, energiklass, kommun, fjärrvärmebana …). Tal skrivs in.", None),
+        ("• Blad med en rad per post (1 Byggnader, 2a–2e Anläggning, 3 Markanvändning, 8a–8b): välj scenario i första kolumnen "
+         "och lägg till så många rader som behövs, till exempel en rad per byggnadstyp, stomme och energiklass.", None),
+        ("• Blad med enskilda värden (0 Projekt, 4 Mobilitet, 5 Mat, 6, 7, Egna faktorer): en kolumn per scenario.", None),
+        ("• 9 Emissionsfaktorer: årlig förändring i procent per period för varje faktor och scenario "
+         "(elbilar och laddhybrider i procentenheter). Ta bort en rad för att använda standardkurvan.", None),
+        ("• Procent skrivs som procent (35 = 35 %).", None),
+        ("", None),
+        ("Mallen innehåller inte kartans ytor, markkol per 10 m-ruta eller DeSO-val. Läs in en CRB-fil för det, eller spara "
+         "hela projektet med Spara allt.", GRA),
+    ]
+    for i, (t, f) in enumerate(text, 1):
+        c = las.cell(i, 1, t)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        if f:
+            c.font = f
+    las.column_dimensions["A"].width = 130
+
+    def skriv_vardeblad(titel: str, rader: list[tuple]):
+        ws = wb.create_sheet(titel)
+        rubriker = ["Nyckel", "Uppgift", "Enhet", "Standard", *[f"Scenario {sid}" for sid in ids], "Förklaring"]
+        _rubrikrad(ws, 1, rubriker, [4, 44, 18, 20, *[22] * len(ids), 60])
+        ws.column_dimensions["A"].hidden = True
+        ws.freeze_panes = "E2"
+        r = 2
+        for rad in rader:
+            if rad[0] is None:
+                for c in range(1, len(rubriker) + 1):
+                    ws.cell(r, c).fill = AVSNITT
+                ws.cell(r, 2, rad[1]).font = FET
+                r += 1
+                continue
+            sok, et, enhet, typ, lista, forkl = rad
+            alt = listor.get(lista) if lista else None
+            ws.cell(r, 1, sok)
+            ws.cell(r, 2, et).border = LINJE
+            for c, v in ((3, enhet), (4, _ut(_standard(std, sok, fb), typ, alt)), (5 + len(ids), forkl)):
+                cell = ws.cell(r, c, v)
+                cell.fill, cell.font, cell.border = STD, GRA, LINJE
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+            for j, sid in enumerate(ids):
+                s = scenarier[sid]
+                v = _hamta(s, sok) if s else None
+                if sok in KOMMUNVARDEN and s and (s["mobilitet"].get(KOMMUNVARDEN[sok]) == "kommun" or
+                                                   (KOMMUNVARDEN[sok] not in s["mobilitet"] and s["mobilitet"].get("kommunvarden"))):
+                    v = None                            # kommunens värde: lämnas tomt, så att det följer kommunen
+                cell = ws.cell(r, 5 + j, _ut(v, typ, alt))
+                cell.fill, cell.border = FYLL, LINJE
+            if lista:
+                _rullista(ws, f"E{r}:{get_column_letter(4 + len(ids))}{r}", lista, ref)
+            r += 1
+
+    def skriv_listblad(titel: str):
+        sok, kol = LISTBLAD[titel]
+        ws = wb.create_sheet(titel)
+        start = 1
+        if titel in LISTBLAD_TEXT:
+            ws.cell(1, 1, LISTBLAD_TEXT[titel]).font = GRA
+            ws.cell(1, 1).alignment = Alignment(wrap_text=True, vertical="top")
+            ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=min(len(kol) + 1, 12))
+            ws.row_dimensions[1].height = 48
+            start = 2
+        _rubrikrad(ws, start, ["Scenario", *[k[0] for k in kol]], [10, *[k[4] for k in kol]])
+        ws.freeze_panes = ws.cell(start + 1, 2)
+        r = start + 1
+        for sid in ids:
+            s = scenarier[sid]
+            for post in (_hamta(s, sok) or []) if s else []:
+                ws.cell(r, 1, sid)
+                for j, (_, nyckel, typ, lista, _b) in enumerate(kol, 2):
+                    ws.cell(r, j, _ut(post.get(nyckel), typ, listor.get(lista) if lista else None))
+                r += 1
+        sista = max(r, start + 1) + RADER
+        for c in range(1, len(kol) + 2):
+            for rr in range(start + 1, sista):
+                ws.cell(rr, c).fill = FYLL
+        _rullista(ws, f"A{start + 1}:A{sista}", "scenario", ref)
+        for j, (_, _n, _t, lista, _b) in enumerate(kol, 2):
+            if lista:
+                bokstav = get_column_letter(j)
+                _rullista(ws, f"{bokstav}{start + 1}:{bokstav}{sista}", lista, ref)
+
+    def skriv_utveckling():
+        ws = wb.create_sheet(UTV_BLAD)
+        ws.cell(1, 1, "Årlig förändring i procent per period (negativt = minskning). Elbilar och laddhybrider i procentenheter "
+                      "per år. Startvärdet gäller 2026. Ta bort en rad för att använda standardkurvan.").font = GRA
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=2 + len(PERIODNAMN))
+        _rubrikrad(ws, 2, ["Scenario", "Faktor", *PERIODNAMN], [10, 52, *[11] * len(PERIODNAMN)])
+        ws.freeze_panes = "C3"
+        r = 3
+        faktorer = listor["faktor"]
+        for sid in ids:
+            s = scenarier[sid] or std
+            takt = (_hamta(s, "utveckling/takt") or {})
+            for f, et in faktorer.items():
+                rad = takt.get(f, std["utveckling"]["takt"].get(f))
+                if rad is None:
+                    continue
+                ws.cell(r, 1, sid)
+                ws.cell(r, 2, et)
+                for j, x in enumerate(rad[:len(PERIODNAMN)], 3):
+                    ws.cell(r, j, float(x)).fill = FYLL
+                r += 1
+        _rullista(ws, f"A3:A{r + RADER}", "scenario", ref)
+        _rullista(ws, f"B3:B{r + RADER}", "faktor", ref)
+
+    vb = _vardeblad(fb)
+    for titel in ORDNING:
+        if titel in vb:
+            skriv_vardeblad(titel, vb[titel])
+        elif titel in LISTBLAD:
+            skriv_listblad(titel)
+        else:
+            skriv_utveckling()
+    wb.move_sheet(MARKOR, offset=len(wb.sheetnames))
+    wb.active = 0
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _standard(std: dict, sok: str, fb: Faktabibliotek):
+    """Standardvärdet som visas i kolumnen Standard."""
+    if sok.startswith("parametrar/"):
+        return fb.param(sok.split("/", 1)[1])
+    if sok == "fjarrvarme/bana":
+        return None                                     # nätets förval beror på kommunen
+    if sok.startswith("fjarrvarme/egen_kurva/"):
+        return fjv_kurva(fb, std)[sok.rsplit("/", 1)[1]]
+    if sok in ("mobilitet/bilar_per_hushall", "mobilitet/km_per_bil"):
+        return None                                     # kommunens värde
+    return _hamta(std, sok)
+
+
+# ---------- läs ----------
+
+def ar_mall(data: bytes) -> bool:
+    try:
+        wb = load_workbook(io.BytesIO(data), read_only=True)
+    except Exception:  # noqa: BLE001
+        return False
+    return MARKOR in wb.sheetnames
+
+
+def lasa_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
+    """Läser mallen till indata per scenario, utan standardvärden (de fylls på av fran_json)."""
+    fb = fb or ladda()
+    wb = load_workbook(io.BytesIO(data), data_only=True)
+    ut: dict[str, dict] = {}
+
+    def scen(sid) -> dict:
+        return ut.setdefault(str(sid).strip(), {})
+
+    # scenarierna: kolumnerna i 0 Projekt, och de som förekommer i listbladen
+    vb = _vardeblad(fb)
+    listor = _listor(fb, [])
+    for titel, rader in vb.items():
+        if titel not in wb.sheetnames:
+            continue
+        ws = wb[titel]
+        rubriker = [c.value for c in ws[1]]
+        kolumner = {i: str(h)[len("Scenario "):].strip() for i, h in enumerate(rubriker)
+                    if isinstance(h, str) and h.startswith("Scenario ")}
+        spec = {r[0]: r for r in rader if r[0]}
+        for rad in ws.iter_rows(min_row=2, values_only=True):
+            sok = rad[0] if rad else None
+            if sok not in spec:
+                continue
+            _, et, _e, typ, lista, _f = spec[sok]
+            for i, sid in kolumner.items():
+                v = _in(rad[i] if i < len(rad) else None, typ, listor.get(lista) if lista else None, f"{titel}, {et}, scenario {sid}")
+                s = scen(sid)
+                if v is not None:
+                    _satt(s, sok, v)
+
+    for titel, (sok, kol) in LISTBLAD.items():
+        if titel not in wb.sheetnames:
+            continue
+        rader = list(wb[titel].iter_rows(values_only=True))
+        start = next((i for i, r in enumerate(rader[:3]) if r and r[0] == "Scenario"), None)
+        if start is None:
+            continue
+        rubriker = [str(c).strip() if c is not None else "" for c in rader[start]]
+        spec = {k[0]: k for k in kol}
+        per: dict[str, list] = {}
+        for nr, r in enumerate(rader[start + 1:], start + 2):
+            if not r or r[0] in (None, ""):
+                continue
+            post = {}
+            for h, v in zip(rubriker[1:], r[1:]):
+                if h in spec:
+                    _, nyckel, typ, lista, _b = spec[h]
+                    x = _in(v, typ, listor.get(lista) if lista else None, f"{titel}, rad {nr}, {h}")
+                    if x is not None:
+                        post[nyckel] = x
+            if post:
+                per.setdefault(str(r[0]).strip(), []).append(post)
+                scen(r[0])
+        for sid, poster in per.items():
+            _satt(ut[sid], sok, [_komplettera(sok, p, ut[sid], fb) for p in poster])
+
+    if UTV_BLAD in wb.sheetnames:
+        faktorer = listor["faktor"]
+        omvand = {et.casefold(): f for f, et in faktorer.items()} | {f.casefold(): f for f in faktorer}
+        for nr, r in enumerate(wb[UTV_BLAD].iter_rows(min_row=3, values_only=True), 3):
+            if not r or r[0] in (None, "") or r[1] in (None, ""):
+                continue
+            f = omvand.get(str(r[1]).strip().casefold())
+            if f is None:
+                raise ValueError(f"{UTV_BLAD}, rad {nr}: okänd faktor {r[1]!r}.")
+            vals = [_in(x, "tal", None, f"{UTV_BLAD}, rad {nr}") for x in r[2:2 + len(PERIODNAMN)]]
+            _satt(scen(r[0]), f"utveckling/takt/{f}", [0.0 if x is None else x for x in vals] + [0.0] * (len(PERIODNAMN) - len(vals)))
+
+    for s in ut.values():
+        s.setdefault("projekt", {})
+        s.setdefault("byggnader", [])
+        mob = s.get("mobilitet", {})
+        if "bilar_per_hushall" in mob or "km_per_bil" in mob:       # egna värden ersätter kommunens
+            mob["kommunvarden"] = False
+            mob["bilmetod"] = "egen" if "bilar_per_hushall" in mob else "kommun"
+            mob["kmmetod"] = "egen" if "km_per_bil" in mob else "kommun"
+    return {sid: s for sid, s in ut.items() if s["projekt"] or s["byggnader"] or set(s) - {"projekt", "byggnader", "utveckling"}}
+
+
+def _komplettera(sok: str, post: dict, s: dict, fb: Faktabibliotek) -> dict:
+    """Fyller i det som saknas i en rad med samma standardvärden som tabellerna i verktyget."""
+    p0 = int(_hamta(s, "projekt/startar") or tomt(fb)["projekt"]["startar"])
+    if sok == "byggnader":
+        typ = post.pop("typ", "flerbostadshus")
+        st_ = post.pop("stomme", "generisk")
+        bta = post.pop("bta", 0.0)
+        ar = post.pop("forsta_ar", p0 + 2)
+        post.setdefault("sista_ar", ar)
+        post["sista_ar"] = max(int(post["sista_ar"]), int(ar))
+        if post.get("takt") and "fordelning" not in post:
+            post["fordelning"] = "egen"
+        return ny_andel(typ, st_, bta, ar, **post)
+    nycklar = {k[1] for sk, kol in LISTBLAD.values() if sk == sok for k in kol}
+    if "forsta_ar" in nycklar:
+        post.setdefault("forsta_ar", p0 + 1)
+        post["sista_ar"] = max(int(post.get("sista_ar", post["forsta_ar"])), int(post["forsta_ar"]))
+    if sok == "anlaggning/ytor":
+        post.setdefault("typ", "lokalgata"); post.setdefault("utforande", "standard"); post.setdefault("namn", "")
+    elif sok == "anlaggning/massor":
+        post.setdefault("typ", "Schakt"); post.setdefault("transport_km", 0.0)
+    elif sok == "anlaggning/betong":
+        post.setdefault("utforande", "standard")
+    elif sok == "anlaggning/engangsvarden":
+        post.setdefault("namn", "Engångsvärde"); post.setdefault("ar", p0 + 1)
+    elif sok == "mark/overgangar":
+        post.setdefault("ar", p0 + 1); post.setdefault("tradslag", "Blandskog (gran/bok)")
+        post.setdefault("skotsel", "Fri utveckling"); post.setdefault("skogsalder", 40)
+    elif sok == "negativa/biokol":
+        post.setdefault("ar", p0 + 2); post.setdefault("certifierat", True)
+    elif sok == "negativa/trad":
+        post.setdefault("planteringsar", p0 + 2)
+    return post
+
+
+def fran_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
+    """Indata per scenario ur mallen, med standardvärden och migrering som för JSON."""
+    fb = fb or ladda()
+    ra = lasa_mall(data, fb)
+    if not ra:
+        raise ValueError("Mallen innehåller inga ifyllda scenarier.")
+    ut = {}
+    for sid, s in ra.items():
+        try:
+            ut[sid] = fran_json(json.dumps(s, ensure_ascii=False), fb)
+        except ValueError as e:
+            raise ValueError(f"Scenario {sid}: {e}") from e
+        mob = ut[sid]["mobilitet"]
+        k = fb.kommuner[fb.kommuner["kommun"] == ut[sid]["projekt"]["kommun"]]
+        if not k.empty:                                 # tomma celler: kommunens bilinnehav och körsträcka
+            if "bilar_per_hushall" not in s.get("mobilitet", {}):
+                mob["bilar_per_hushall"] = float(k.iloc[0]["bilar_per_hushall"])
+            if "km_per_bil" not in s.get("mobilitet", {}):
+                mob["km_per_bil"] = float(k.iloc[0]["km_per_bil"])
+    return ut

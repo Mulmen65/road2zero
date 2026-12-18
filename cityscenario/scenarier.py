@@ -12,6 +12,7 @@ import streamlit as st
 
 from road2zero import __version__
 from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_excel
+from road2zero.excel_mall import till_mall
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 
 from gemensamt.common import fb, giltigt, ss
@@ -75,6 +76,12 @@ def _senare_excel(scenarier: dict, inst: dict | None = None):
     bara de värden som fångas här när sidan ritas."""
     scenarier, inst = dict(scenarier), (dict(inst) if inst is not None else None)
     return lambda: till_excel(scenarier, inst)
+
+
+def _senare_mall(scenarier: dict | None):
+    """Excel-mallen, byggd först när knappen trycks (som _senare_excel)."""
+    scenarier = dict(scenarier) if scenarier else None
+    return lambda: till_mall(scenarier)
 
 
 def _las_installningar(d: dict | None):
@@ -221,6 +228,15 @@ def sidopanel(resultat: dict):
             st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
+    sb.markdown("<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'><b>Excel-mall för indata</b></div>", unsafe_allow_html=True)
+    sb.caption("En ren arbetsbok med samma flikar som Indata, en kolumn per scenario, rullistor för val och en rad per byggnadstyp, "
+               "stomme och energiklass. Fyll i och läs in den i rutan ovan eller i ett scenarios ruta.")
+    c1, c2 = sb.columns(2)
+    c1.download_button("Tom mall", data=_senare_mall(None), file_name="road2zero_indatamall.xlsx", mime=XLSX, width="stretch",
+                       key="mall_tom", help="Mall för scenario A, B och C med standardvärden som stöd")
+    c2.download_button("Mall med A–C", data=_senare_mall({n: ss.scenarier[n] for n in NAMN}),
+                       file_name="road2zero_indatamall_ifylld.xlsx", mime=XLSX, width="stretch", key="mall_ifylld",
+                       help="Mallen ifylld med scenarierna som de ser ut nu (utan kartans ytor och markkol per ruta)")
     sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
                "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
@@ -239,7 +255,7 @@ def sidopanel(resultat: dict):
         c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
         fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx"], key=f"upp_{n}_{ss.versioner[n]}",
                                label_visibility="collapsed",
-                               help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall.")
+                               help=f"Läses till scenario {n}. Excel: Road2Zero-arbetsbok eller Excel-mallen för indata.")
         if fil is None:
             continue
         try:
