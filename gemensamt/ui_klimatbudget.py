@@ -11,7 +11,8 @@ from road2zero.konstanter import KATEGORI_NAMN
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
-from .common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, _berakna, fb, fmt, giltigt, i_enhet, k, kalla_text, senare, ss)
+from .common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, _berakna, fb, fmt, giltigt, i_enhet, index_for, k, kalla_text,
+                     minns, senare, ss, vald)
 from .varumarke import kpi, kpi_rad
 
 VYER = {"yta": "Exploaterad yta: valda kategorier", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
@@ -203,7 +204,8 @@ def _scenarier_som_visas(utfall: dict) -> list[str]:
     st.markdown("**Scenarier som visas**")
     kol = st.columns(len(utfall))
     valda = [n for c, (n, (scen, _)) in zip(kol, utfall.items())
-             if c.checkbox(f"Scenario {n} · {scen['projekt']['namn']}", value=True, key=f"kb_visa_{n}")]
+             if minns(f"kb_visa_{n}", c.checkbox(f"Scenario {n} · {scen['projekt']['namn']}", value=bool(vald(f"kb_visa_{n}", True)),
+                                                key=k(f"kb_visa_{n}")))]
     return valda
 
 
@@ -220,11 +222,13 @@ def ytbudget(_res=None):
         return
     c1, c2 = st.columns([1.4, 2])
     with c1:
-        enhet = giltigt(st.radio("Enhet för resultaten", list(TRE_ENHETER), format_func=TRE_ENHETER.get, key="kb_enhet",
+        enhet = giltigt(st.radio("Enhet för resultaten", list(TRE_ENHETER), format_func=TRE_ENHETER.get, key=k("kb_enhet"),
+                                 index=index_for("kb_enhet", list(TRE_ENHETER), "t"),
                                  help="Hela den exploaterade ytan, per invånare vid full utbyggnad (summa till budgetens slutår), "
                                       "per invånare och år (summan delad med personår; diagrammet år för år) eller per m² BTA. "
                                       "Samma val som i Jämförelse."),
                         list(TRE_ENHETER), "t")
+        minns("kb_enhet", enhet)
     with c2:
         valda = _scenarier_som_visas(utfall)
     if enhet != "t":
@@ -235,6 +239,13 @@ def ytbudget(_res=None):
         st.info("Välj minst ett scenario att visa.")
         return
     o0 = next(iter(utfall.values()))[1]
+    kvoter = [o["kvot"] for _, o in utfall.values()]
+    netto = [o["_res"].netto(3) for _, o in utfall.values()]
+    if (len(utfall) > 1 and max(kvoter) - min(kvoter) <= 0.005 * max(abs(x) for x in kvoter)
+            and max(netto) - min(netto) > 0.01 * max(abs(x) for x in netto)):
+        st.info("Scenarierna får samma antal gånger budgeten, fast deras totala utsläpp skiljer sig. Kvoten gäller bara de valda "
+                "klimatkategorierna (" + ", ".join(o0["kategorier"]) + "); skillnaden ligger i kategorier som inte är valda, till exempel "
+                "Energi. Lägg till dem under Klimatkategorier i budgeten för att se skillnaden här. Korten nedan visar alla kategorier.")
     dec = DEC[enhet]
     ek = ENHET_KORT[enhet]
     vald = {n: i_vald_enhet(o, enhet) for n, (_, o) in utfall.items()}
@@ -253,7 +264,7 @@ def ytbudget(_res=None):
         kort = [kpi(f"Valda kategorier mot budgeten t.o.m. {o['slutar']}", _ggr(o["kvot"]), "gånger",
                     jmf + ". " +
                     ("Ryms i budgeten." if o["kvot"] <= 1 else f"Utsläppen måste bli {fmt((1 - 1 / o['kvot']) * 100)} % lägre för att rymmas."),
-                    farg=_farg(namn) or ("#236532" if o["kvot"] <= 1 else "#9e3a2c")),
+                    farg=_farg(namn) or ("#365d3c" if o["kvot"] <= 1 else "#89493d")),
                 kpi("Budgeten förbrukad", str(o["forbrukad"] or "—"), "",
                     "Året då ackumulerade utsläpp passerar hela periodens budget." if o["forbrukad"] else
                     f"Inte till och med {o['slutar']}." + (f" {fmt(kvar / 1000, 1)} kt kvar." if kvar > 0 else ""))]
@@ -333,8 +344,9 @@ def ytbudget(_res=None):
 def visa(fore=None):
     if not st.session_state.get("_r2z_flikar"):     # med flikar överst står rubriken redan i bannern
         st.header("Klimatbudget")
-    vy = st.radio("Underlag", list(VYER), format_func=VYER.get, horizontal=True, key="budget_vy")
-    vy = giltigt(vy, list(VYER), "yta", VYER.get)
+    vy = st.radio("Underlag", list(VYER), format_func=VYER.get, horizontal=True, key=k("budget_vy"),
+                  index=index_for("budget_vy", list(VYER), "yta"))
+    vy = minns("budget_vy", giltigt(vy, list(VYER), "yta", VYER.get))
     if vy == "yta":
         if fore:
             fore()

@@ -67,6 +67,11 @@ det valda scenariot. **Jämförelse** och **Rättvis jämförelse** visar alla t
 JSON- eller Excel-fil: en fil med alla tre scenarier läses till A, B och C, en fil med ett scenario till det valda. Spara alla tre
 eller ett i taget som JSON eller Excel, eller kopiera ett scenario till ett annat. Filer läses in i rutan för scenario A, B eller C.
 
+**Spara allt (0.30.0):** överst under Öppna och spara sparas hela projektet som JSON eller Excel: alla tre scenarierna med alla värden
+(importerade CRB-värden och allt som ändrats under Indata och Antaganden), namnen, vilket scenario som ändras och visningsvalen
+(enhet, nivå, perspektiv, år, budgetunderlag och vilka scenarier som visas). Rutan Läs in sparat projekt läser tillbaka allt.
+Visningsvalen ligger kvar när man byter flik. I Excel står visningsvalen på bladet *Inställningar*.
+
 **Excel:** arbetsboken har bladet *Värden* (alla enskilda värden, Scenario · Sökväg · Värde), bladet *Utveckling* (årlig förändring
 per faktor och period), ett blad per lista (till exempel *byggnader* och *anlaggning.ytor*, en rad per post) och bladet *Läs mig*.
 Spara en arbetsbok från appen och använd den som mall. Värden som saknas får standardvärden när filen läses in.

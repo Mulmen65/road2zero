@@ -157,6 +157,16 @@ INGRESS = {
 }
 
 
+def _valda_text(o: dict) -> str:
+    """Vilka kategorier budgetkvoten gäller, så att det syns varför den kan vara lika för scenarier som skiljer sig i annat."""
+    kat = list(o.get("kategorier") or [])
+    if not kat:
+        return "Valda kategorier"
+    namn = [c.replace("Mobilitet och transport", "mobilitet").replace("Förändrad markanvändning", "markanvändning").lower() for c in kat]
+    namn[0] = namn[0][:1].upper() + namn[0][1:]
+    return (", ".join(namn[:-1]) + " och " + namn[-1]) if len(namn) > 1 else namn[0]
+
+
 def sammanfattning(res: dict):
     """Resultat i korthet överst på varje sida, ett kort per scenario, som kolkartans nyckeltal."""
     from road2zero import omradesbudget
@@ -176,8 +186,8 @@ def sammanfattning(res: dict):
             f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L]), f"t CO₂e, nivå {L}",
             f"<b>{fmt(pi, 1) if pi is not None else '–'} t per invånare utan byggnad och energi · "
             f"byggnad och energi {fmt(pm)} kg per m² BTA</b><br>"
-            f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. Valda kategorier {ggr} gånger "
-            f"ytans budget t.o.m. {o['slutar']}.", farg=scenarier.FARG[n]))
+            f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. {_valda_text(o)} {ggr} gånger "
+            f"ytans budget t.o.m. {o['slutar']} (Klimatbudget).", farg=scenarier.FARG[n]))
     if kort:
         varumarke.kpi_rad(kort)
     else:
