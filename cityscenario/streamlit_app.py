@@ -88,6 +88,65 @@ FORE = {
     "metod": lambda: forklaring.metod_kallor("Road2Zero-CityScenario"),
 }
 
+ARBETSGANG = [
+    ("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i "
+     "sidopanelen. Varje scenario kan vara en egen plan, i samma stadsdel eller i olika.", "indata", "Öppna Indata"),
+    ("2 · Kontrollera och ändra", "Titta igenom det som lästes in under Indata och ändra det som behövs: byggnader, energi, "
+     "mark, bilar och konsumtion. Det du ändrar går alltid före filens värden.", "indata", "Ändra indata"),
+    ("3 · Jämför", "Se scenarierna sida vid sida och varför de skiljer sig. Rättvis jämförelse visar samma sak på lika villkor, "
+     "så att olika storlek, blandning och byggtakt inte avgör.", "jamforelse", "Visa jämförelsen"),
+    ("4 · Mot budgeten och spara", "Klimatbudget visar hur stor del av de nya invånarnas budget området använder. "
+     "Spara allt i sidopanelen ger en fil med alla tre scenarierna och dina val.", "budget", "Öppna Klimatbudget"),
+]
+
+FLIKAR_RAKNA = [
+    ("Indata", "Allt som styr beräkningen för ett scenario i taget, i en flik per modul: projekt, byggnader, anläggning, mark, mobilitet, mat, "
+     "övrig konsumtion och flyg, offentlig sektor, negativa utsläpp och budget. Allt är förifyllt med källa och går att ändra.",
+     "indata", "Öppna"),
+    ("Jämförelse", "De tre scenarierna sida vid sida: nettoutsläpp per nivå och klimatkategori i vald enhet (hela området, per "
+     "invånare eller per m² BTA), staplar för ett valt år och en uppdelning i byggd yta och utsläpp per m².",
+     "jamforelse", "Öppna"),
+    ("Rättvis jämförelse", "Samma jämförelse på lika villkor: boende per invånare, verksamheter per arbetsplats, emissionsfaktorer "
+     "på 2026 års nivå och livscykel per år. Svarar på om skillnaden beror på planen eller på förutsättningarna.",
+     "rattvis", "Öppna"),
+    ("Resultat per scenario", "Ett scenario i detalj: utsläppen år för år, per klimatkategori och delpost, per person, mot "
+     "klimatbudgeten, tabeller att exportera och kontroller av indata.", "resultat", "Öppna"),
+    ("Klimatbudget", "Hur mycket av de nya invånarnas klimatbudget området använder, kategori för kategori. Staplarna Kvar av "
+     "budgeten går under noll när budgeten är slut. Välj källa, temperaturmål och kategorier.", "budget", "Öppna"),
+]
+
+FLIKAR_FORKLARA = [
+    ("Karta & områden", "Scenariernas exploaterade ytor på OpenStreetMap, DeSO-gränserna och kolet i marken per 10 m-ruta, med "
+     "hur mycket kol som går förlorat när marken bebyggs.", "karta", "Öppna"),
+    ("Så räknas resultatet", "Vägen från indata till resultat steg för steg, med det valda scenariots egna siffror och formlerna "
+     "för varje modul.", "rakna", "Öppna"),
+    ("Antaganden & scenario", "Hur emissionsfaktorerna för el, fjärrvärme, byggande, bilar och konsumtion förändras år för år, "
+     "och alla faktorer och parametrar med källa och status.", "antaganden", "Öppna"),
+    ("Trafik & geodata", "Bilinnehav och körsträcka per DeSO ur Vägvis, jämfört med det beräkningen använder. Värdena kan föras "
+     "över till Mobilitet.", "trafik", "Öppna"),
+    ("Metod & källor", "Hur modellen är uppbyggd, vad som ingår och inte, och hela källförteckningen.", "metod", "Öppna"),
+]
+
+BRA_ATT_VETA = [
+    ("Tre redovisningsnivåer", "Nivå 1 är det planen bygger: byggnader, energi, anläggning och markanvändning. Nivå 2 lägger "
+     "till de boendes bilar, flyg, mat och övrig konsumtion. Nivå 3 lägger till offentliga investeringar. Negativa utsläpp, "
+     "som stadsträd och biokol, dras av på alla nivåer."),
+    ("Fyra enheter", "Hela området (t CO₂e), per invånare, per invånare och år, eller per m² BTA (kg CO₂e). I Jämförelse och "
+     "Resultat per scenario redovisas byggnad och energi per invånare i stället per m² BTA, eftersom de hör till husen och inte till de boende. Resultaten är "
+     "summan över hela perioden, standard 2026–2076."),
+    ("Sidopanelen", "Överst: Spara allt och Läs in sparat projekt för alla tre scenarierna på en gång. Därunder en rad per "
+     "scenario med namn, spara som JSON eller Excel, töm och en filruta, och en tom Excel-mall för indata att fylla i. "
+     "Korten högst upp på varje flik visar resultatet i korthet."),
+]
+
+
+def _kortrad(rader: list[tuple], prefix: str):
+    """En rad lika höga kort (CSS-rutnät) och under varje kort en knapp som byter flik."""
+    st.markdown(f'<div style="display:grid;grid-template-columns:repeat({len(rader)},minmax(0,1fr));gap:1rem">'
+                + "".join(varumarke.kort(r, t) for r, t, _, _ in rader) + "</div>", unsafe_allow_html=True)
+    for col, (rubrik, _, sida, knapp) in zip(st.columns(len(rader)), rader):
+        col.button(knapp, key=f"{prefix}_{rubrik}", on_click=_ga, args=(sida,), width="stretch")
+
 
 # ---------- sidor som bara visar resultat (efter beräkningen) ----------
 def oversikt(res: dict):
@@ -109,16 +168,15 @@ def oversikt(res: dict):
                                                        f"<b>{s['projekt']['namn']}</b> · {s['projekt'].get('kommun', '')}<br>{text}"),
                         unsafe_allow_html=True)
     st.markdown("#### Kom igång")
-    k = st.columns(4)
-    steg = [("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i sidopanelen.", "indata", "Öppna Indata"),
-            ("2 · Jämför", "Nettoutsläpp per nivå och kategori, per person och per m² BTA, sida vid sida.", "jamforelse", "Visa jämförelsen"),
-            ("3 · Rättvist", "Boende per invånare, verksamheter per arbetsplats, lika förutsättningar och livscykel per år.", "rattvis",
-             "Rättvis jämförelse"),
-            ("4 · På kartan", "Scenariernas DeSO på samma karta, och bilinnehavet i varje område.", "karta", "Utforska kartan")]
-    for col, (rubrik, text, sida, knapp) in zip(k, steg):
-        with col:
-            st.markdown(varumarke.kort(rubrik, text), unsafe_allow_html=True)
-            st.button(knapp, key=f"ga_{sida}", on_click=_ga, args=(sida,), width="stretch")
+    st.caption("Arbetsgången i fyra steg. Knapparna tar dig till fliken.")
+    _kortrad(ARBETSGANG, "ga")
+    st.markdown("#### Vad visar flikarna?")
+    st.caption("Flikarna överst, i samma ordning. De fem första räknar och jämför, de fem sista förklarar och visar underlaget.")
+    _kortrad(FLIKAR_RAKNA, "flik")
+    _kortrad(FLIKAR_FORKLARA, "flik")
+    st.markdown("#### Bra att veta")
+    st.markdown('<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem">'
+                + "".join(varumarke.kort(r, t) for r, t in BRA_ATT_VETA) + "</div>", unsafe_allow_html=True)
     lager = [x for x in _lager() if x["koder"]]
     if lager:
         st.markdown("#### Scenarierna på kartan")
