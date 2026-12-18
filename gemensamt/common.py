@@ -186,15 +186,20 @@ def sidopanel(res: Resultat):
                        file_name=f"road2zero_{p['namn']}.xlsx".replace(" ", "_"),
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch",
                        help="Arbetsbok med alla indata. Fyll i och öppna den här igen, eller i Road2Zero-CityScenario.")
-    fil = sb.file_uploader("Öppna fil (CRB, JSON eller Excel)", type=["crb", "json", "xlsx"], key=k("uppladdning"))
+    fil = sb.file_uploader("Öppna fil (CRB, JSON, Excel eller ritning)", type=["crb", "json", "xlsx", "dwg", "dxf"],
+                           key=k("uppladdning"), help="Ritningar (DWG eller DXF): välj vilka lager som är planerade byggnader och ytor.")
     if fil is not None:
         try:
-            if fil.name.lower().endswith(".crb"):
-                from .ui_crb import forhandsgranska
+            if fil.name.lower().endswith((".crb", ".dwg", ".dxf")):
+                ritn = not fil.name.lower().endswith(".crb")
+                if ritn:
+                    from .ui_ritning import forhandsgranska
+                else:
+                    from .ui_crb import forhandsgranska
                 nytt = forhandsgranska(fil, "planen")
                 if nytt is not None:
                     ladda_indata(nytt)
-                    ss["_meddelande"] = "CRB-filen har lästs in. Importunderlaget finns under Indata."
+                    ss["_meddelande"] = ("Ritningen" if ritn else "CRB-filen") + " har lästs in. Importunderlaget finns under Indata."
                     st.rerun()
             else:
                 if fil.name.lower().endswith(".xlsx") and ar_mall(fil.getvalue()) and ss.scen.get("crb_import"):

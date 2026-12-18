@@ -353,10 +353,14 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
         ("• Procent skrivs som procent (35 = 35 %).", None),
         ("", None),
         ("", None),
-        ("Karta från CRB-fil, indata från Excel", FET),
-        ("Mallen innehåller inte kartans ytor eller markkolet per 10 m-ruta; de kommer från CRB-filen. Arbeta så här:", None),
+        ("Karta från CRB-fil eller ritning, indata från Excel", FET),
+        ("Mallen innehåller inte kartans ytor eller markkolet per 10 m-ruta; de kommer från CRB-filen eller ritningen. "
+         "Arbeta så här:", None),
         ("1. Läs in CRB-filen i scenariots filruta (A, B eller C). Den ger kartan, ytorna, markkolet och förslag på byggnader "
          "och anläggning.", None),
+        ("   En ritning (DWG eller DXF) läses in i samma steg och i samma ruta i stället för en CRB-fil. Välj ritningens "
+         "koordinatsystem, vilka lager som är planerade byggnader (med antal våningar; BTA = ytan × våningar) och vilka som är "
+         "anläggningsytor, sedan typ, stomme och byggår, och tryck Importera. Ritningens filnamn räknas då som CRB-filens namn.", None),
         ("2. Fyll i mallen. Skriv gärna CRB-filens namn på raden CRB-fil som hör till scenariot (0 Projekt). Med knappen "
          "Mall med A–C får du mallen förifylld med det som CRB-filen gav.", None),
         ("3. Läs in mallen, i scenariots filruta eller under Läs in sparat projekt. När scenariot redan har en CRB-fil läggs "

@@ -11,12 +11,14 @@ from . import kolkarta
 from .common import fb, fmt, k
 
 
-def forhandsgranska(fil, mal):
+def forhandsgranska(fil, mal, d=None):
+    """Förhandsgranska en CRB-fil, eller med d en ritning som redan gjorts om till samma format (`ritning.till_crb`)."""
     data = fil.getvalue()
-    prefix = k("crb_" + mal + "_" + hashlib.sha256(data).hexdigest()[:16])
-    d = crb.las(data)
+    prefix = k(("ritn_" if d is not None else "crb_") + mal + "_" + hashlib.sha256(data).hexdigest()[:16])
+    if d is None:
+        d = crb.las(data)
     sb = st.sidebar
-    sb.markdown("#### Import från Klimatanalys")
+    sb.markdown("#### Import från Klimatanalys" if d.get("app_version") != "ritning" else "#### Ytor att importera")
     sb.write(d["project"].get("name") or fil.name)
     sb.caption(f"Importen ersätter {mal} med ett nytt projekt. Övriga moduler får Road2Zeros standardvärden. "
                "Kontrollera sedan hushåll, energi, mobilitet och markövergångar under Indata.")

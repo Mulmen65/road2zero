@@ -86,6 +86,10 @@ bygger en ifylld mall med tre exempelscenarier för standardprojektet.
 *Karta från CRB, indata från Excel:* läs först in CRB-filen i scenariots ruta (karta, ytor, markkol), sedan mallen. Har scenariot en
 CRB-fil läggs mallen ovanpå (`excel_mall.ovanpa()`): ifyllda celler går före, tomma behåller CRB-filens värden, ett listblad med rader
 ersätter hela listan. Raden *CRB-fil som hör till scenariot* i 0 Projekt ger en varning om scenariot har en annan CRB-fil.
+*Ritningar (0.33.0):* en DWG- eller DXF-ritning läses in i samma steg och samma ruta som CRB-filen (steg 1). Välj koordinatsystem,
+lager med planerade byggnader (BTA = yta × våningar) och anläggningsytor, därefter samma granskning som för en CRB-fil
+(`road2zero/ritning.py`, `gemensamt/ui_ritning.py`). DWG översätts med LibreDWG:s `dwg2dxf` (medföljer för Linux/Streamlit Cloud,
+se `road2zero/bin/`) eller ODA File Converter; utan översättare går det att spara ritningen som DXF.
 
 ## CRB från Klimatanalys 3.0 och Klimatbudget
 
