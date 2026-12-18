@@ -319,6 +319,17 @@ def deso_varden(deso: list[dict]) -> dict | None:
             "km_kommun": sum((d["km_per_bil_kommun"] or 0) * a for d, a in rad) / s}
 
 
+def uppdatera_bilmodell(s: dict) -> None:
+    """Räknar om bilar per hushåll med metoden Täthet och läge efter att byggnaderna ändrats (till exempel när Excel-mallen läggs
+    ovanpå en CRB-fil), så att tätheten följer scenariots BTA och inte importens. Övriga metoder lämnas orörda."""
+    mob = s.get("mobilitet") or {}
+    if mob.get("bilmetod") != "modell":
+        return
+    ny = mobilitet_fran_lage(s)
+    if ny:
+        mob["bilar_per_hushall"] = ny["bilar_per_hushall"]
+
+
 def mobilitet_fran_lage(s: dict) -> dict | None:
     """Bilar per hushåll ur täthet och läge (bilmodell) och körsträcka per bil skattad per DeSO, för ett scenario med CRB-ytor
     i Malmö. Samma värden som metoderna Täthet och läge och Skattad per DeSO under Mobilitet. None utanför Malmö."""

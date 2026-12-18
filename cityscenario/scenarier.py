@@ -15,6 +15,7 @@ from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_ex
 from road2zero.excel_mall import ar_mall, lasa_mall, ovanpa, till_mall
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 
+from gemensamt import kolkarta
 from gemensamt.common import fb, giltigt, ss
 
 NAMN = ["A", "B", "C"]
@@ -167,6 +168,7 @@ def _oppna_mall(data: bytes, mal: str) -> str:
     for sid, n in mal_for.items():
         if ss.scenarier[n].get("crb_import"):
             s, v = ovanpa(ss.scenarier[n], ra[sid], fb())
+            kolkarta.uppdatera_bilmodell(s)
             delar.append(f"{n}: mallen ovanpå CRB-filen")
             varningar += [f"Scenario {n}: {x}" for x in v]
         else:

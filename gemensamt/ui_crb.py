@@ -27,6 +27,10 @@ def forhandsgranska(fil, mal, d=None):
                            default=[i for i, f in enumerate(filer) if f.get("is_active", True)],
                            format_func=lambda i: f"{i + 1}. {filer[i].get('name') or 'Datalager'}",
                            key=prefix + "lager", help="Välj en planvariant om flera lager beskriver samma yta.")
+    if len(lager) > 1:
+        sb.warning(f"{len(lager)} datalager är valda och deras byggnader och ytor läggs ihop. Beskriver lagren varianter av samma "
+                   "plan (till exempel olika stommar) blir BTA:n för stor: välj då ett lager per scenario. Kartan och markkolet "
+                   "räknar varje ruta en gång.")
     kommuner = fb().kommuner["kommun"].tolist()
     kommun = sb.selectbox("Kommun för scenariot", kommuner, index=kommuner.index("Annan kommun"), key=prefix + "kommun")
     sb.caption("Objekt utan byggår fördelas jämnt över följande period. Anger filen ett enda år används det året.")

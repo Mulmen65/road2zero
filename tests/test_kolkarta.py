@@ -126,3 +126,20 @@ def test_mobilitet_fran_lage_foljer_tathet_och_avstand():
     assert igen["bilar_per_hushall"] == pytest.approx(a["bilar_per_hushall"]) and igen["bilmetod"] == "modell"
     utanfor = scen(18.0, 59.3)
     assert kolkarta.mobilitet_fran_lage(utanfor) is None
+
+
+def test_bilmodellen_foljer_bta_efter_excelmallen():
+    """Importen räknade bilar per hushåll på för stor BTA (flera datalager); när Excel-mallen läggs ovanpå räknas tätheten om."""
+    from road2zero.scenario import ny_andel, tomt
+    fb = ladda()
+    s = tomt(fb)
+    s["byggnader"] = [ny_andel("flerbostadshus", "generisk", 150000, 2030)]
+    s["crb_import"] = {"geojson": {"type": "FeatureCollection", "features": [{"geometry": ruta(13.003, 55.612, 0.002)}]}}
+    s["mobilitet"].update({k: v for k, v in kolkarta.mobilitet_fran_lage(s).items() if k not in ("tathet", "dist_km")})
+    stor = s["mobilitet"]["bilar_per_hushall"]
+    s["byggnader"] = [ny_andel("flerbostadshus", "generisk", 50000, 2030)]
+    kolkarta.uppdatera_bilmodell(s)
+    assert s["mobilitet"]["bilar_per_hushall"] > stor
+    s["mobilitet"].update(bilmetod="egen", bilar_per_hushall=0.3)
+    kolkarta.uppdatera_bilmodell(s)
+    assert s["mobilitet"]["bilar_per_hushall"] == 0.3
