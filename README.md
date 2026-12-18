@@ -83,6 +83,9 @@ värden har en kolumn per scenario bredvid enhet, standardvärde och förklaring
 rad per byggnadstyp, stomme och energiklass) och scenariot i första kolumnen. Val görs med rullistor, tomma celler ger
 standardvärdet. Mallen läses i samma filrutor som övriga filer (`road2zero/excel_mall.py`). `verktyg/bygg_exempel_excelmall.py`
 bygger en ifylld mall med tre exempelscenarier för standardprojektet.
+*Karta från CRB, indata från Excel:* läs först in CRB-filen i scenariots ruta (karta, ytor, markkol), sedan mallen. Har scenariot en
+CRB-fil läggs mallen ovanpå (`excel_mall.ovanpa()`): ifyllda celler går före, tomma behåller CRB-filens värden, ett listblad med rader
+ersätter hela listan. Raden *CRB-fil som hör till scenariot* i 0 Projekt ger en varning om scenariot har en annan CRB-fil.
 
 ## CRB från Klimatanalys 3.0 och Klimatbudget
 

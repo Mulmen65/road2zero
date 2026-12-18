@@ -14,6 +14,7 @@ Modulen använder inte Streamlit och innehåller inga faktorer: standardvärdena
 """
 from __future__ import annotations
 
+import copy
 import io
 import json
 
@@ -96,6 +97,8 @@ def _vardeblad(fb: Faktabibliotek) -> dict[str, list[tuple]]:
             ("projekt/namn", "Namn på scenariot", "", "text", None, "Visas i verktyget och i resultaten."),
             ("projekt/kommun", "Kommun", "", "val", "kommun", "Styr förvalt bilinnehav och körsträcka. Annan kommun: riksmedel."),
             ("projekt/fas", "Planeringsfas", "", "val", "fas", ""),
+            ("projekt/crb_fil", "CRB-fil som hör till scenariot", "filnamn", "text", None,
+             "Valfritt. Läs in CRB-filen först (karta, ytor, markkol) och sedan mallen; appen varnar om scenariot har en annan CRB-fil."),
             ("projekt/startar", "Startår", "år", "heltal", None, "Första året i analysen."),
             ("projekt/slutar", "Slutår", "år", "heltal", None, "Sista året i analysen (standard 50 år)."),
             ("geografi/kommunkod", "Kommunkod (SCB)", "", "text", None, "Fyra siffror, till exempel 1280. Styr kartan."),
@@ -349,8 +352,20 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
          "(elbilar och laddhybrider i procentenheter). Ta bort en rad för att använda standardkurvan.", None),
         ("• Procent skrivs som procent (35 = 35 %).", None),
         ("", None),
-        ("Mallen innehåller inte kartans ytor, markkol per 10 m-ruta eller DeSO-val. Läs in en CRB-fil för det, eller spara "
-         "hela projektet med Spara allt.", GRA),
+        ("", None),
+        ("Karta från CRB-fil, indata från Excel", FET),
+        ("Mallen innehåller inte kartans ytor eller markkolet per 10 m-ruta; de kommer från CRB-filen. Arbeta så här:", None),
+        ("1. Läs in CRB-filen i scenariots filruta (A, B eller C). Den ger kartan, ytorna, markkolet och förslag på byggnader "
+         "och anläggning.", None),
+        ("2. Fyll i mallen. Skriv gärna CRB-filens namn på raden CRB-fil som hör till scenariot (0 Projekt). Med knappen "
+         "Mall med A–C får du mallen förifylld med det som CRB-filen gav.", None),
+        ("3. Läs in mallen, i scenariots filruta eller under Läs in sparat projekt. När scenariot redan har en CRB-fil läggs "
+         "mallen ovanpå: ifyllda celler går före CRB-filens värden, tomma celler behåller dem, och kartan och markkolet ligger kvar.", None),
+        ("   Har ett listblad (till exempel 1 Byggnader) rader för scenariot ersätter de hela den listan från CRB-filen; "
+         "utan rader behålls CRB-filens lista.", None),
+        ("4. Läser du in CRB-filen igen efteråt ersätter den allt i scenariot. Läs då in mallen en gång till.", None),
+        ("Appen varnar om mallen pekar ut en annan CRB-fil än den scenariot har, eller om scenariot saknar CRB-fil.", None),
+        ("Utan CRB-fil ersätter mallen hela scenariot. Spara allt sparar alltid allt, även kartan.", GRA),
     ]
     for i, (t, f) in enumerate(text, 1):
         c = las.cell(i, 1, t)
@@ -384,6 +399,8 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
             for j, sid in enumerate(ids):
                 s = scenarier[sid]
                 v = _hamta(s, sok) if s else None
+                if sok == "projekt/crb_fil" and s and not v:
+                    v = (s.get("crb_import") or {}).get("fil")
                 if sok in KOMMUNVARDEN and s and (s["mobilitet"].get(KOMMUNVARDEN[sok]) == "kommun" or
                                                    (KOMMUNVARDEN[sok] not in s["mobilitet"] and s["mobilitet"].get("kommunvarden"))):
                     v = None                            # kommunens värde: lämnas tomt, så att det följer kommunen
@@ -620,3 +637,30 @@ def fran_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
             if "km_per_bil" not in s.get("mobilitet", {}):
                 mob["km_per_bil"] = float(k.iloc[0]["km_per_bil"])
     return ut
+
+
+def _sla_ihop(bas: dict, ny: dict):
+    """Lägger ifyllda värden ovanpå bas: ordböcker slås ihop, allt annat (även listor) ersätts."""
+    for k, v in ny.items():
+        if isinstance(v, dict) and isinstance(bas.get(k), dict):
+            _sla_ihop(bas[k], v)
+        else:
+            bas[k] = copy.deepcopy(v)
+
+
+def ovanpa(bas: dict, ra: dict, fb: Faktabibliotek | None = None) -> tuple[dict, list[str]]:
+    """Mallens ifyllda värden för ett scenario (ra ur lasa_mall) ovanpå ett befintligt scenario, till exempel en inläst CRB-fil.
+    Ifyllda celler går före, tomma behåller basens värden; listblad med rader ersätter basens lista. Returnerar scenariot
+    och varningar om CRB-filen."""
+    fb = fb or ladda()
+    varningar = []
+    crb_fil = (ra.get("projekt") or {}).get("crb_fil")
+    har = (bas.get("crb_import") or {})
+    if crb_fil and not har:
+        varningar.append(f"Mallen anger CRB-filen {crb_fil}, men scenariot har ingen CRB-fil. Läs in CRB-filen först och "
+                         "mallen sedan, så får scenariot kartan och markkolet.")
+    elif crb_fil and har.get("fil") and har["fil"].casefold() != str(crb_fil).casefold():
+        varningar.append(f"Mallen anger CRB-filen {crb_fil}, men scenariot har {har['fil']}. Kontrollera att rätt fil är inläst.")
+    s = copy.deepcopy(bas)
+    _sla_ihop(s, {k: v for k, v in ra.items() if not (k == "byggnader" and not v)})
+    return fran_json(json.dumps(s, ensure_ascii=False), fb), varningar
