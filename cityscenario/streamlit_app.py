@@ -110,7 +110,7 @@ def oversikt(res: dict):
                         unsafe_allow_html=True)
     st.markdown("#### Kom igång")
     k = st.columns(4)
-    steg = [("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil i rutan för scenario A, B eller C i sidopanelen.", "indata", "Öppna Indata"),
+    steg = [("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i sidopanelen.", "indata", "Öppna Indata"),
             ("2 · Jämför", "Nettoutsläpp per nivå och kategori, per person och per m² BTA, sida vid sida.", "jamforelse", "Visa jämförelsen"),
             ("3 · Rättvist", "Boende per invånare, verksamheter per arbetsplats, lika förutsättningar och livscykel per år.", "rattvis",
              "Rättvis jämförelse"),
@@ -191,7 +191,7 @@ def sammanfattning(res: dict):
     if kort:
         varumarke.kpi_rad(kort)
     else:
-        st.caption("Inga scenarier har byggnader ännu. Lägg en CRB-, JSON- eller Excelfil i rutan för scenario A, B eller C i sidopanelen.")
+        st.caption("Inga scenarier har byggnader ännu. Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i sidopanelen.")
 
 
 varumarke.stil()

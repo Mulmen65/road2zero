@@ -214,7 +214,7 @@ def sidopanel(resultat: dict):
             st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
-    sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
+    sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) läses till just det scenariot. "
                "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
         sb.markdown(f"<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'>{markering(n)}</div>", unsafe_allow_html=True)
@@ -230,19 +230,25 @@ def sidopanel(resultat: dict):
         c2.download_button("Excel", data=lambda n=n: till_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
                            width="stretch", key=f"spara_xlsx_{n}", help=f"Spara scenario {n} som Excel")
         c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
-        fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx"], key=f"upp_{n}_{ss.versioner[n]}",
-                               label_visibility="collapsed",
-                               help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall.")
+        fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx", "dwg", "dxf"],
+                               key=f"upp_{n}_{ss.versioner[n]}", label_visibility="collapsed",
+                               help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall. "
+                                    "Ritningar (DWG eller DXF): välj vilka lager som är planerade byggnader och ytor.")
         if fil is None:
             continue
         try:
-            if fil.name.lower().endswith(".crb"):
-                from gemensamt.ui_crb import forhandsgranska
+            if fil.name.lower().endswith((".crb", ".dwg", ".dxf")):
+                ritn = not fil.name.lower().endswith(".crb")
+                if ritn:
+                    from gemensamt.ui_ritning import forhandsgranska
+                else:
+                    from gemensamt.ui_crb import forhandsgranska
                 nytt = forhandsgranska(fil, f"scenario {n}")
                 if nytt is not None:
                     satt(n, nytt)
                     aktivera(n)
-                    ss["_meddelande"] = f"CRB-filen har lästs in till scenario {n}. Importunderlaget finns under Indata."
+                    ss["_meddelande"] = (("Ritningen" if ritn else "CRB-filen") + f" har lästs in till scenario {n}. "
+                                         "Importunderlaget finns under Indata.")
                     st.rerun()
             else:
                 if fil.name.lower().endswith(".xlsx"):

@@ -38,6 +38,10 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
 - `road2zero/` – beräkningsmotorn för Plan och CityScenario. Beroende av Streamlit får inte införas här.
   - `engine.py` – `berakna(indata) -> Resultat`.
   - `scenario.py` – indatamodell, standardvärden (`tomt()`), validering, JSON och migrering av äldre sparade filer.
+  - `ritning.py` – import av ritningar (0.31.0): DWG översätts till DXF (inbyggd statisk LibreDWG `dwg2dxf` i `bin/` för Linux,
+    annars `dwg2dxf`/ODA File Converter på datorn eller `R2Z_DWG2DXF`), ezdxf läser slutna ytor per lager, koordinatsystemet läses ur
+    ritningens text (SWEREF 99 TM/lokala zoner, RT 90). Användaren väljer lager för planerade byggnader (BTA = yta × våningar,
+    förval `ritning.vaningar`) och anläggningsytor; `till_crb()` ger CRB-formatet och resten går genom CRB-importen (`gemensamt/ui_ritning.py`).
   - `excel_indata.py` – indata som Excel (`till_excel`, `fran_excel`) för ett eller flera scenarier.
   - `jamforelse.py` – rättvis jämförelse (CityScenario och `verktyg/jamfor_stadsdelar.py`).
   - `utveckling.py` – index per emissionsfaktor och år. `algoritmer.py` – formler och text på sidan Så räknas resultatet.

@@ -81,3 +81,4 @@ budget.weber_bas20;Klimatbudget;Weber m.fl.: budget för 2,0 °C utan metanminsk
 budget.weber_bas17;Klimatbudget;Weber m.fl.: budget för 1,7 °C utan metanminskning, från 2025;0;Gt CO2;Litteraturvärde;WEBER2026;Förbrukad före 2025 utan metanminskning
 budget.weber_lutning;Klimatbudget;Weber m.fl.: ökad budget per procentenhet lägre metanutsläpp 2050 mot 2020;16.5;Gt CO2 per procentenhet;Härlett;WEBER2026;Cirka 165 Gt per 10 % (128–225), samma lutning antas för 1,7 °C (kolkartans tolkning, linjärt i temperaturen)
 budget.weber_metan;Klimatbudget;Metanminskning till 2050 jämfört med 2020, förval;30;%;Antagande;WEBER2026;IPCC AR6 och Lamboll m.fl. 2023 antar −27 till −35 %
+ritning.vaningar;Byggnader;Våningar per ritad byggnadsyta vid import från ritning (förval);1;våningar;Modellval;MODELLVAL;"BTA = ritad yta × våningar; ange planens antal våningar per lager vid importen"
