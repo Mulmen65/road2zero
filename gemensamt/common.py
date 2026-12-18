@@ -127,6 +127,27 @@ def eget_param(pid: str) -> float:
     return float(egna[pid]) if pid in egna and egna[pid] not in (None, "") else fb().param(pid)
 
 
+# ---------- visningsval som sparas med projektet ----------
+def vald(namn: str, std):
+    """Sparat visningsval (enhet, nivå, perspektiv, kryssrutor m.m.) eller standardvärdet.
+
+    Valen ligger i ss.installningar, inte i widgetarnas egna nycklar, så att de finns kvar när man byter flik och kan sparas
+    och läsas in med alla tre scenarierna. Widgetarna får nycklar med k(), så att de läser om valet efter en inläsning."""
+    return ss.setdefault("installningar", {}).get(namn, std)
+
+
+def minns(namn: str, v):
+    """Sparar ett visningsval och returnerar det."""
+    ss.setdefault("installningar", {})[namn] = v
+    return v
+
+
+def index_for(namn: str, alternativ: list, std) -> int:
+    """Index för ett sparat val i en lista, annars för standardvärdet."""
+    v = vald(namn, std)
+    return alternativ.index(v) if v in alternativ else (alternativ.index(std) if std in alternativ else 0)
+
+
 # ---------- sidopanel ----------
 def sidopanel(res: Resultat):
     """Sidopanelen under menyn: resultat i korthet och filhantering."""

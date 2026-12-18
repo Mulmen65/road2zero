@@ -14,7 +14,7 @@ from road2zero.konstanter import KATEGORI_NAMN, NIVA, NIVA_INNEHALL, NIVA_NAMN
 from road2zero.scenario import till_json
 
 from gemensamt.common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, UTAN_BTA_TEXT, delare, delare_ar, fb, fmt, giltigt, i_enhet,
-                              kategorier_i_enhet, netto_i_enhet, niva_forklaring, per_m2_bta, ss, utan_bta)
+                              index_for, k, kategorier_i_enhet, minns, vald, netto_i_enhet, niva_forklaring, per_m2_bta, ss, utan_bta)
 from cityscenario.scenarier import FARG, etikett, kort, markering, medtagna
 from gemensamt.diagram import CONF, INK, INK2, SKIFFER, SURF
 from gemensamt.diagram import layout as _layout
@@ -27,6 +27,7 @@ def _analys(scen_json: str, lika: bool, livslangd: float, m2: float) -> dict:
 
 def _fmt_delta(v: float, d: int = 0, enhet: str = "") -> str:
     """Skillnad med tecken. Ett vanligt minustecken först, så att st.metric visar nedåtpil."""
+    v = round(v, d)
     s = fmt(abs(v), d)
     return ("+" if v > 0 else "-" if v < 0 else "") + s + enhet
 
@@ -54,11 +55,14 @@ def jamforelse(res: dict):
     if _saknas(med):
         return
     c1, c2, c3 = st.columns([2, 1.4, 1])
-    niva = c1.radio("Redovisningsnivå", [1, 2, 3], index=2, horizontal=True, format_func=NIVA_NAMN.get, key="jmf_niva")
-    enhet = giltigt(c2.radio("Enhet i diagram och tabell", list(TRE_ENHETER), format_func=TRE_ENHETER.get, key="jmf_enhet",
+    niva = minns("jmf_niva", c1.radio("Redovisningsnivå", [1, 2, 3], index=index_for("jmf_niva", [1, 2, 3], 3), horizontal=True,
+                                      format_func=NIVA_NAMN.get, key=k("jmf_niva")))
+    enhet = minns("jmf_enhet", giltigt(c2.radio("Enhet i diagram och tabell", list(TRE_ENHETER), format_func=TRE_ENHETER.get,
+                                                index=index_for("jmf_enhet", list(TRE_ENHETER), "t"), key=k("jmf_enhet"),
                              help="Hela den exploaterade ytan, per invånare vid full utbyggnad (summa över perioden), per invånare och år (summan delad med personår) eller per m² BTA."),
-                    list(TRE_ENHETER), "t")
-    bas = giltigt(c3.selectbox("Jämför mot", med, format_func=kort, key="jmf_bas"), med, med[0], kort)
+                    list(TRE_ENHETER), "t"))
+    bas = minns("jmf_bas", giltigt(c3.selectbox("Jämför mot", med, index=index_for("jmf_bas", med, med[0]), format_func=kort,
+                                                key=k("jmf_bas")), med, med[0], kort))
     st.caption(niva_forklaring() + " Skillnaderna anges mot det valda scenariot; lägre är bättre. " + UTAN_BTA_TEXT)
 
     nk = {n: res[n].nyckeltal() for n in med}
@@ -92,8 +96,9 @@ def jamforelse(res: dict):
     st.plotly_chart(_per_kategori(res, med, niva, enhet), width="stretch", config=CONF)
     st.plotly_chart(_per_ar(res, med, niva, enhet), width="stretch", config=CONF)
     alla_ar = sorted({a for n in med for a in res[n].ar()})
-    ar = st.slider("Visa ett år", alla_ar[0], alla_ar[-1], min(max(2040, alla_ar[0]), alla_ar[-1]), key="jmf_ar",
-                   help="Staplarna nedan visar utsläppen det valda året i den valda enheten. Per invånare räknas med årets invånare.")
+    ar = minns("jmf_ar", st.slider("Visa ett år", alla_ar[0], alla_ar[-1], min(max(int(vald("jmf_ar", 2040)), alla_ar[0]), alla_ar[-1]),
+                                   key=k("jmf_ar"),
+                   help="Staplarna nedan visar utsläppen det valda året i den valda enheten. Per invånare räknas med årets invånare."))
     st.plotly_chart(_ett_ar(res, med, niva, enhet, ar), width="stretch", config=CONF)
     c1, c2 = st.columns(2)
     with c1:
@@ -252,6 +257,31 @@ KOMPFARG = {"byggskede": KATFARG["Byggnad"], "parkering": SKIFFER, "anlaggning_m
             "drift": KATFARG["Energi"]}
 
 
+def _lika(a: float, b: float, tol: float) -> bool:
+    return abs(a - b) <= tol * max(abs(a), abs(b), 1e-9)
+
+
+def _lika_varning(an: dict, med: list[str], livslangd: float, m2: float):
+    """Lika förutsättningar håller alla emissionsfaktorer på 2026 års nivå. Scenarier som bara skiljer sig i faktorernas
+    utveckling över tid (till exempel fjärrvärme med och utan koldioxidavskiljning från 2030) blir då lika här, men inte i
+    Jämförelse, Resultat och Klimatbudget. Säg det, så att det inte ser ut som ett fel."""
+    faktisk = {n: _analys(till_json(ss.scenarier[n]), False, livslangd, m2) for n in med}
+    par = []
+    for i, x in enumerate(med):
+        for y in med[i + 1:]:
+            if (_lika(an[x]["lc_kg_m2_ar_boende"], an[y]["lc_kg_m2_ar_boende"], 0.005)
+                    and not _lika(faktisk[x]["lc_kg_m2_ar_boende"], faktisk[y]["lc_kg_m2_ar_boende"], 0.01)):
+                par.append(f"{x} och {y}")
+    text = ("Perspektivet Lika förutsättningar håller alla emissionsfaktorer på 2026 års nivå. Det som ändras över tid, till exempel "
+            "fjärrvärmens bana och koldioxidavskiljning, elens kurva och elbilarnas andel, påverkar därför inte den här sidan. "
+            "Jämförelse, Resultat per scenario och Klimatbudget räknar med utvecklingen över tid och scenariernas utbyggnadsår.")
+    if par:
+        st.warning(f"Scenario {' samt '.join(par)} blir lika här men skiljer sig i de andra flikarna, eftersom de bara skiljer sig i hur "
+                   "emissionsfaktorerna utvecklas efter 2026. " + text + " Välj Faktisk tidpunkt för att se skillnaden.")
+    else:
+        st.caption(text)
+
+
 def rattvis():
     med = medtagna(krav_byggnader=True)
     st.markdown("Jämförelsen tar hänsyn till olika andelar bostäder och verksamheter och till att scenarierna byggs olika år. "
@@ -263,19 +293,30 @@ def rattvis():
     if _saknas(med, "byggnader"):
         return
     c1, c2, c3, c4 = st.columns([1.6, 1, 1, 1.3])
-    perspektiv = c1.radio("Perspektiv", ["Lika förutsättningar", "Faktisk tidpunkt"], horizontal=True, key="rv_persp",
+    persp = ["Lika förutsättningar", "Faktisk tidpunkt"]
+    perspektiv = c1.radio("Perspektiv", persp, index=index_for("rv_persp", persp, persp[0]), horizontal=True, key=k("rv_persp"),
                           help="Lika förutsättningar: alla emissionsfaktorer på 2026 års nivå, så att bara utformningen skiljer. "
                                "Faktisk tidpunkt: emissionsfaktorerna över tid och scenariernas utbyggnadsår.")
-    livslangd = c2.number_input("Referensstudieperiod (år)", 10.0, 120.0, fb().param("jmf.livslangd"), 5.0, format="%.0f", key="rv_livslangd",
+    perspektiv = minns("rv_persp", giltigt(perspektiv, persp, persp[0]))
+    livslangd = c2.number_input("Referensstudieperiod (år)", 10.0, 120.0, float(vald("rv_livslangd", fb().param("jmf.livslangd"))), 5.0,
+                                format="%.0f", key=k("rv_livslangd"),
                                 help=fb().param_rad("jmf.livslangd")["kommentar"])
-    m2 = c3.number_input("BTA per arbetsplats (m²)", 5.0, 100.0, fb().param("jmf.m2_per_arbetsplats"), 1.0, format="%.0f", key="rv_m2",
+    minns("rv_livslangd", float(livslangd))
+    m2 = c3.number_input("BTA per arbetsplats (m²)", 5.0, 100.0, float(vald("rv_m2", fb().param("jmf.m2_per_arbetsplats"))), 1.0,
+                         format="%.0f", key=k("rv_m2"),
                          help=fb().param_rad("jmf.m2_per_arbetsplats")["kommentar"])
-    bas = giltigt(c4.selectbox("Jämför mot", med, format_func=kort, key="rv_bas"), med, med[0], kort)
+    minns("rv_m2", float(m2))
+    bas = minns("rv_bas", giltigt(c4.selectbox("Jämför mot", med, index=index_for("rv_bas", med, med[0]), format_func=kort,
+                                               key=k("rv_bas")), med, med[0], kort))
     lika = perspektiv == "Lika förutsättningar"
     with st.spinner("Räknar …"):
         an = {n: _analys(till_json(ss.scenarier[n]), lika, float(livslangd), float(m2)) for n in med}
-    mixval = giltigt(st.radio("Standardiserad blandning enligt", med + ["Medel"], horizontal=True, key="rv_mix", format_func=_mixtext,
-                              help="Fördelningen mellan boende och verksamheter som alla scenarier vägs med."), med + ["Medel"], med[0], _mixtext)
+    mixval = minns("rv_mix", giltigt(st.radio("Standardiserad blandning enligt", med + ["Medel"], horizontal=True, key=k("rv_mix"),
+                                              index=index_for("rv_mix", med + ["Medel"], med[0]), format_func=_mixtext,
+                                              help="Fördelningen mellan boende och verksamheter som alla scenarier vägs med."),
+                                     med + ["Medel"], med[0], _mixtext))
+    if lika:
+        _lika_varning(an, med, float(livslangd), float(m2))
     w = (sum(a["andel_boende"] for a in an.values()) / len(an)) if mixval == "Medel" else an[mixval]["andel_boende"]
     an = {n: dict(a) for n, a in an.items()}
     jm.standardisera(list(an.values()), w)

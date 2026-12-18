@@ -21,7 +21,7 @@ from road2zero.modules.budget import andel_per_person, global_gt
 from road2zero.modules.mobilitet import mix_for_ar
 from road2zero.scenario import till_json
 
-from .common import BTA_KATEGORIER, UTAN_BTA_TEXT, fb, fmt, k, niva_forklaring, ss
+from .common import BTA_KATEGORIER, UTAN_BTA_TEXT, fb, fmt, index_for, k, minns, niva_forklaring, ss, vald
 from .diagram import BUDGET, CONF, GRID, INK, INK2, MELLANBLA, PETROL, SURF, VARNING, layout, rgba
 from .ui_berakningar import visa_modul
 
@@ -53,23 +53,28 @@ def nivans_kategorier(niva: int) -> list[str]:
 
 def valj(res) -> Urval:
     c1, c2 = st.columns([1, 3], vertical_alignment="top")
-    niva = c1.radio("Utgå från redovisningsnivå", [1, 2, 3], index=int(ss.scen["budget"]["niva"]) - 1, format_func=NIVA_NAMN.get,
-                    key=k("res_niva"), help="Nivån förväljer kategorierna. Lägg till eller ta bort kategorier till höger.")
+    niva = minns("res_niva", c1.radio("Utgå från redovisningsnivå", [1, 2, 3],
+                                      index=index_for("res_niva", [1, 2, 3], int(ss.scen["budget"]["niva"])), format_func=NIVA_NAMN.get,
+                                      key=k("res_niva"), help="Nivån förväljer kategorierna. Lägg till eller ta bort kategorier till höger."))
     std = nivans_kategorier(niva)
-    kat = c2.pills("Klimatkategorier i diagram och tabeller", KATEGORI_NAMN, selection_mode="multi", default=std,
+    sparad = [c for c in (vald(f"res_kat_{niva}", None) or std) if c in KATEGORI_NAMN]
+    kat = c2.pills("Klimatkategorier i diagram och tabeller", KATEGORI_NAMN, selection_mode="multi", default=sparad,
                    key=k(f"res_kat_{niva}")) or []
-    kat = [c for c in KATEGORI_NAMN if c in kat]
+    kat = minns(f"res_kat_{niva}", [c for c in KATEGORI_NAMN if c in kat])
     hoghojd = True
     if "Flygresor" in kat:
-        hoghojd = c2.toggle("Räkna med flygets höghöjdseffekt", value=True, key=k("res_hoghojd"),
+        hoghojd = c2.toggle("Räkna med flygets höghöjdseffekt", value=bool(vald("res_hoghojd", True)), key=k("res_hoghojd"),
                             help="Flygets värde per invånare räknar med höghöjdseffekt (faktor 1,89 enligt Kamb och Larsson 2018), "
                                  "som är vetenskapligt osäker. Utan den räknas bara koldioxiden från bränslet.")
+        minns("res_hoghojd", bool(hoghojd))
     c2.caption((NIVA_INNEHALL[niva] if kat == std else f"Eget urval: {len(kat)} av {len(KATEGORI_NAMN)} kategorier.") +
                ". " + niva_forklaring())
     a0, a1 = res.ar()[0], res.ar()[-1]
-    std_p = (min(max(SNITT[0], a0), a1), max(min(SNITT[1], a1), a0))
+    sp = vald("res_period", SNITT)
+    std_p = (min(max(int(sp[0]), a0), a1), max(min(int(sp[1]), a1), a0))
     period = c1.slider("Analysperiod för snitt per person", a0, a1, std_p, 1, key=k(f"res_period_{a0}_{a1}"),
                        help="Snittet per person och år och jämförelsen med budgetutrymmet räknas över de här åren (år med invånare).")         if a1 > a0 else (a0, a1)
+    minns("res_period", [int(period[0]), int(period[1])])
     d = res.lang[res.lang["kategori"].isin(kat)]
     if not hoghojd:
         d = d[~((d["kategori"] == "Flygresor") & (d["delpost"] == HOGHOJD))]
@@ -430,9 +435,13 @@ def visa_person_mot_budget(res, u: Urval):
     b = ss.scen["budget"]
     temps = list(dict.fromkeys(fb().budget["temperatur"]))
     c1, c2, c3 = st.columns([1.3, 1.6, 1.4], vertical_alignment="bottom")
-    temp = c1.select_slider("Temperaturgräns", temps, value=str(b["temperatur"]), format_func=lambda t: f"{t} °C", key=k("pb_temp"))
-    sann = c2.select_slider("Sannolikhet att hålla gränsen", SANNOLIKHETER, value=int(b["sannolikhet"]), format_func=lambda p: f"{p} %",
-                            key=k("pb_sann"))
+    t0 = str(vald("pb_temp", b["temperatur"]))
+    s0 = int(vald("pb_sann", b["sannolikhet"]))
+    temp = minns("pb_temp", c1.select_slider("Temperaturgräns", temps, value=t0 if t0 in temps else str(b["temperatur"]),
+                                             format_func=lambda t: f"{t} °C", key=k("pb_temp")))
+    sann = minns("pb_sann", c2.select_slider("Sannolikhet att hålla gränsen", SANNOLIKHETER,
+                                             value=s0 if s0 in SANNOLIKHETER else int(b["sannolikhet"]), format_func=lambda p: f"{p} %",
+                                             key=k("pb_sann")))
     bud, kf = budget_snitt(res, u, temp, sann)
     snitt = float(snitt_per_kategori(res, u).sum())
     if bud:
@@ -661,7 +670,9 @@ def visa(res):
         st.caption("Budgeten gäller redovisningsnivåerna; välj nivå överst. Budgeten är förbrukad det första år då de ackumulerade "
                    "nettoutsläppen överstiger stadsdelens hela budget för perioden. Utsläpp före 2026 får ingen budget.")
     with flikar[4]:
-        enhet = st.segmented_control("Enhet i tabellen per år", list(ENHETER), format_func=ENHETER.get, default="t", key=k("res_enhet")) or "t"
+        enhet = minns("res_enhet", st.segmented_control("Enhet i tabellen per år", list(ENHETER), format_func=ENHETER.get,
+                                                        default=vald("res_enhet", "t") if vald("res_enhet", "t") in ENHETER else "t",
+                                                        key=k("res_enhet")) or "t")
         st.markdown("##### Per klimatkategori")
         tk = tabell_kategori(res, u, m)
         tk = tk.round({"kg CO2e per m² BTA": 0, "t CO2e per invånare": 2} | {c: 2 for c in tk.columns if c.startswith("t per person")})

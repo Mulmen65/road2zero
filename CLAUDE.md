@@ -76,8 +76,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    Appen ritar en sida per körning: sidans indata, sedan `resultat()`, `kor_senare(res)` och sidopanelen.
 7. **Diagram**: den dova färgskalan i `road2zero/konstanter.py` (kategorier) och `gemensamt/diagram.py` (layout och övriga linjer);
    aldrig två y-axlar. Scenariofärgerna A, B och C står i `cityscenario/scenarier.py`.
-   0.29.0 (användarens val): dov jordfärgsskala utan pasteller (OKLCH L 0,45–0,69, C ≥ 0,10), kontrollerad för färgblindhet
-   (intilliggande ΔE ≥ 8, normalt seende ≥ 15); scenarierna A skifferblå, B bränd orange, C havsgrön.
+   0.30.0 (användarens val, ännu dovare än 0.29.0): dämpad jordfärgsskala, OKLCH L 0,42–0,74 och C 0,065–0,085 (inte pasteller),
+   ljusheten växlar mellan grannar; kontrollerad för färgblindhet (intilliggande ΔE ≥ 8, normalt seende ≥ 15);
+   scenarierna A skifferblå `#335578`, B sandockra `#c89b69`, C gråturkos `#518a7b`.
 8. **Sparade indata** ska fortsätta gå att öppna, som JSON och som Excel. Ändras datamodellen: lägg migrering i
    `scenario.fran_json()` (Excel går via den) och ett test.
 9. **Val i st.radio och st.selectbox:** Streamlit sparar valet som etikettens text. Etiketter som kan ändras (namn, parametervärden)
@@ -87,6 +88,12 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     `op/app/shell.html` och `op/app/malmoop.css` samtidigt. Undantag (0.22.0, användarens val): CityScenario har rubriken och flikarna överst
     (`varumarke.flikar()`, rubrik med logotyp och modellversion) och resultat i korthet (`sammanfattning()`) som Malmö kolkarta;
     Plan har kvar menyn i sidopanelen (`varumarke.meny()`). Sidopanelen i CityScenario har en rad per scenario (A, B, C): namn (0.29.0, `scenarier.byt_namn()`, går att ändra även för importerade filer), spara som JSON eller Excel, töm och en filruta.
+    0.30.0 (användarens val): sidopanelen börjar med Hela projektet: Spara allt (JSON/Excel, `scenarier.paket()`) och Läs in sparat
+    projekt; filen har alla tre scenarierna, `installningar` (visningsval) och `aktiv`. Visningsval (enhet, nivå, perspektiv, år,
+    budgetunderlag, kryssrutor, resultatets urval) sparas med `common.vald()`/`minns()` i `ss.installningar`, med nycklar via `k()`,
+    så att de ligger kvar mellan flikarna och läses om efter en inläsning. Nya visningsval ska gå samma väg. Excel: bladet Inställningar.
+    Rättvis jämförelse varnar när två scenarier bara skiljer sig i emissionsfaktorernas utveckling (blir lika med Lika förutsättningar);
+    Klimatbudget säger till när kvoten är lika fast nettot skiljer (skillnaden ligger i kategorier som inte är valda).
     Resultat i tre enheter (0.22.5, `common.TRE_ENHETER`, `delare()`, `i_enhet()`): t CO₂e för hela ytan, t per invånare vid full
     utbyggnad och kg per m² BTA, alla som summa över perioden; i resultatkorten, Jämförelse (val av enhet), Klimatbudget och Resultat.
     0.22.6: fjärde enheten t per invånare och år (summan / personår; per år: årets invånare från 10 % av full utbyggnad) och
@@ -135,6 +142,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
 - **Mobilitet:** de boendes bilar: hushåll × bilar per hushåll × körsträcka; livscykelfaktor per drivlina (ICCT 2025, direktiv 2015/652).
   Drivlinemix 2025 (Trafikanalys). Bilproduktionen följer den globala elens klimatfaktor (IEA). Bilar per hushåll och körsträcka
   är kommunens värden som standard; användaren kan föra över värdena för planens DeSO från Vägvis 2.3.1 (sidan Trafik & geodata).
+  Under Mobilitet (0.30.0) finns bilinnehavets och körsträckans förändring i % per år för alla perioder (som kolkartans Bilinnehavet
+  minskar; standard 0 %, kolkartan 1 % minskning) och året då bilarnas ackumulerade utsläpp når markens kolförlust (kolkartans jämvikt).
 - **Geografi:** planen beskrivs med SCB:s DeSO 2025 (`geografi.kommunkod`, `geografi.deso`). Valet styr kartorna och påverkar
   beräkningen först när bilinnehavet förs över till mobiliteten. DeSO-underlaget finns för Malmö, Helsingborg och Gävle.
 - **Mat:** kostprofiler med andelar och avtryck ur EPIC-Oxford-kohorten (Scarborough m.fl. 2023), redovisade som en delpost per

@@ -25,7 +25,7 @@ from .scenario import fran_json, ny_andel
 from .utveckling import PERIODNAMN
 
 SEP = "/"
-VARDEN, UTVECKLING, LISTOR, LAS_MIG = "Värden", "Utveckling", "Listor", "Läs mig"
+VARDEN, UTVECKLING, LISTOR, LAS_MIG, INSTALLNINGAR = "Värden", "Utveckling", "Listor", "Läs mig", "Inställningar"
 UTV_SOK = f"utveckling{SEP}takt"
 RUBRIK = Font(bold=True, color="FFFFFF")
 RUBRIKFARG = PatternFill("solid", fgColor="103C38")
@@ -74,8 +74,9 @@ def _rubrik(ws, bredder: list[int]):
     ws.freeze_panes = "B2"
 
 
-def till_excel(scenarier: dict[str, dict]) -> bytes:
-    """Arbetsbok med ett eller flera scenarier: {"A": indata, "B": indata, …} eller {"Plan": indata}."""
+def till_excel(scenarier: dict[str, dict], installningar: dict | None = None) -> bytes:
+    """Arbetsbok med ett eller flera scenarier: {"A": indata, "B": indata, …} eller {"Plan": indata}.
+    installningar: visningsval i gränssnittet (enhet, nivå, perspektiv …) som sparas på bladet Inställningar."""
     varden: list = []
     listor: dict[str, list] = {s: [] for s in LISTKOLUMNER}
     utv: list = []
@@ -94,6 +95,8 @@ def till_excel(scenarier: dict[str, dict]) -> bytes:
         "Kolumnen Scenario anger vilket scenario raden hör till. Celler inom [ ] eller { } är inbäddade tabeller i JSON.",
         "Värden som saknas får modellens standardvärden när filen läses in. Budgetens temperatur (1,5 eller 2) ska stå som text.",
         "Läs in filen med Öppna fil i Road2Zero-Plan eller Road2Zero-CityScenario.",
+        *(["Inställningar: visningsvalen i gränssnittet (enhet, nivå, perspektiv m.m.). De läses in med alla tre scenarierna."]
+          if installningar else []),
     ]:
         las.append([r])
     las["A1"].font = Font(bold=True, size=14)
@@ -110,6 +113,13 @@ def till_excel(scenarier: dict[str, dict]) -> bytes:
     for sid, f, rad in utv:
         ws.append([sid, f, *[_cell(x) for x in (rad if isinstance(rad, list) else [rad])]])
     _rubrik(ws, [10, 22] + [11] * len(PERIODNAMN))
+
+    if installningar:
+        ws = wb.create_sheet(INSTALLNINGAR)
+        ws.append(["Namn", "Värde"])
+        for namn, v in installningar.items():
+            ws.append([namn, json.dumps(v, ensure_ascii=False)])
+        _rubrik(ws, [24, 40])
 
     karta = wb.create_sheet(LISTOR)
     karta.append(["Blad", "Sökväg i indata"])
@@ -182,7 +192,7 @@ def lasa_excel(data: bytes) -> dict[str, dict]:
             if rad and rad[0] and len(rad) > 1 and rad[1]:
                 blad_sok[str(rad[0])] = str(rad[1])
     for blad in wb.sheetnames:
-        if blad in (VARDEN, UTVECKLING, LISTOR, LAS_MIG):
+        if blad in (VARDEN, UTVECKLING, LISTOR, LAS_MIG, INSTALLNINGAR):
             continue
         rader = list(wb[blad].iter_rows(values_only=True))
         if not rader or not rader[0] or rader[0][0] != "Scenario":
@@ -213,4 +223,22 @@ def fran_excel(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]
             ut[sid] = fran_json(json.dumps(s, ensure_ascii=False), fb)
         except ValueError as e:
             raise ValueError(f"Scenario {sid}: {e}") from e
+    return ut
+
+
+def installningar_fran_excel(data: bytes) -> dict:
+    """Visningsvalen på bladet Inställningar, eller en tom ordbok om bladet saknas."""
+    try:
+        wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    except Exception:  # noqa: BLE001
+        return {}
+    if INSTALLNINGAR not in wb.sheetnames:
+        return {}
+    ut = {}
+    for rad in wb[INSTALLNINGAR].iter_rows(min_row=2, values_only=True):
+        if rad and rad[0] not in (None, "") and len(rad) > 1 and rad[1] is not None:
+            try:
+                ut[str(rad[0])] = json.loads(rad[1]) if isinstance(rad[1], str) else rad[1]
+            except json.JSONDecodeError:
+                ut[str(rad[0])] = rad[1]
     return ut

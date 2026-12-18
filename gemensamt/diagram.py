@@ -12,10 +12,10 @@ FONT = dict(family="Inter, system-ui, sans-serif", size=13, color=INK)
 CONF = {"displaylogo": False, "locale": "sv", "toImageButtonOptions": {"format": "png", "scale": 2}}
 
 # Färger för linjer som inte är klimatkategorier
-PETROL, TURKOS, BLA, MELLANBLA, MOSSA, SKIFFER = "#255e93", "#309ab7", "#225b90", "#4f78a3", "#899845", "#69757a"
-OCKRA, TERRAKOTTA, UMBRA, PLOMMON = "#c49139", "#b45244", "#934d2c", "#6e4079"
-BUDGET = "#236532"          # budget och negativa utsläpp: skogsgrön
-VARNING = "#9e3a2c"         # budgeten förbrukad
+PETROL, TURKOS, BLA, MELLANBLA, MOSSA, SKIFFER = "#365b80", "#6ba1b7", "#335578", "#5f7d9d", "#9da872", "#66747b"
+OCKRA, TERRAKOTTA, UMBRA, PLOMMON = "#c7a56c", "#aa6a5f", "#855641", "#5d4163"
+BUDGET = "#365d3c"          # budget och negativa utsläpp: skogsgrön
+VARNING = "#89493d"         # budgeten förbrukad
 
 
 def rgba(h: str, a: float) -> str:

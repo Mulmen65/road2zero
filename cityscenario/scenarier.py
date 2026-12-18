@@ -11,13 +11,13 @@ import zlib
 import streamlit as st
 
 from road2zero import __version__
-from road2zero.excel_indata import fran_excel, till_excel
+from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_excel
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 
 from gemensamt.common import fb, giltigt, ss
 
 NAMN = ["A", "B", "C"]
-FARG = {"A": "#225b90", "B": "#cb7d34", "C": "#22876b"}   # dova: skifferblått, bränd orange, havsgrönt; validerade för alla par
+FARG = {"A": "#335578", "B": "#c89b69", "C": "#518a7b"}   # dämpade: skifferblått, sandockra, gråturkos; validerade för alla par
 STEG = 1_000_000                                          # nummerområde per scenario för widgetnycklarna
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -55,8 +55,30 @@ def _ny_version(n: str):
         del ss[nyckel]
 
 
+def installningar() -> dict:
+    """Visningsvalen (enhet, nivå, perspektiv, kryssrutor …) och vilket scenario som ändras, för att sparas med scenarierna."""
+    return {**dict(ss.get("installningar") or {}), "aktiv": ss.get("aktiv", "A")}
+
+
+def paket() -> dict:
+    """Hela projektet: alla tre scenarierna med alla indata (även importerade CRB-värden och egna ändringar) och visningsvalen."""
+    return {"typ": SCENARIOSET, "modellversion": __version__, "aktiv": ss.get("aktiv", "A"), "scenarier": ss.scenarier,
+            "installningar": installningar()}
+
+
 def _excel_alla() -> bytes:
-    return till_excel({n: ss.scenarier[n] for n in NAMN})
+    return till_excel({n: ss.scenarier[n] for n in NAMN}, installningar())
+
+
+def _las_installningar(d: dict | None):
+    """Återställer sparade visningsval. Widgetarna läser om dem eftersom scenarierna får nya nyckelversioner."""
+    if not d:
+        return
+    d = dict(d)
+    aktiv = d.pop("aktiv", None)
+    ss.installningar = d
+    if aktiv in NAMN:
+        aktivera(aktiv)
 
 
 def kort(n: str) -> str:
@@ -114,6 +136,7 @@ def oppna_excel(data: bytes, mal: str) -> str:
     mal_for = {sid: sid for sid in delar if sid in NAMN} if all(sid in NAMN for sid in delar) else dict(zip(delar, NAMN))
     for sid, n in mal_for.items():
         satt(n, delar[sid])
+    _las_installningar(installningar_fran_excel(data))
     return "Läste in " + "; ".join(f"{n}: {ss.scenarier[n]['projekt']['namn']}" for n in mal_for.values()) + "."
 
 
@@ -127,6 +150,7 @@ def oppna(text: str, mal: str) -> str:
             raise ValueError("filen innehåller inga scenarier")
         for n in lasta:
             satt(n, fran_json(json.dumps(delar[n]), fb()))
+        _las_installningar(d.get("installningar") or ({"aktiv": d["aktiv"]} if d.get("aktiv") else None))
         return "Läste in " + "; ".join(f"{n}: {ss.scenarier[n]['projekt']['namn']}" for n in lasta) + "."
     s = fran_json(text, fb())
     satt(mal, s)
@@ -171,6 +195,25 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
+    sb.markdown("<div style='font-size:13.5px;margin:4px 0 2px;color:#ffffff'><b>Hela projektet</b></div>", unsafe_allow_html=True)
+    sb.caption("Sparar alla tre scenarierna med alla värden: importerade CRB-värden, allt du ändrat under Indata och Antaganden, "
+               "namnen och visningsvalen (enhet, nivå, perspektiv och vilka scenarier som visas). Läs in filen här för att fortsätta där du slutade.")
+    c1, c2 = sb.columns(2)
+    c1.download_button("Spara JSON", data=lambda: json.dumps(paket(), ensure_ascii=False, indent=2).encode("utf-8"),
+                       file_name="road2zero_projekt.json", mime="application/json", width="stretch", key="spara_allt_json",
+                       help="Alla tre scenarierna och visningsvalen i en fil")
+    c2.download_button("Spara Excel", data=_excel_alla, file_name="road2zero_projekt.xlsx", mime=XLSX, width="stretch",
+                       key="spara_allt_xlsx", help="Alla tre scenarierna och visningsvalen i en arbetsbok")
+    alla = sb.file_uploader("Läs in sparat projekt", type=["json", "xlsx"], key=f"upp_alla_{sum(ss.versioner.values())}",
+                            label_visibility="collapsed",
+                            help="En fil sparad med Spara allt. Ersätter alla tre scenarierna och visningsvalen.")
+    if alla is not None:
+        try:
+            ss["_meddelande"] = (oppna_excel(alla.getvalue(), ss.aktiv) if alla.name.lower().endswith(".xlsx")
+                                 else oppna(alla.getvalue().decode("utf-8"), ss.aktiv))
+            st.rerun()
+        except Exception as e:  # noqa: BLE001
+            sb.error(f"Filen kunde inte läsas: {e}")
     sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil läses till just det scenariot. "
                "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
@@ -210,11 +253,6 @@ def sidopanel(resultat: dict):
                 st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas till scenario {n}: {e}")
-    paket = {"typ": SCENARIOSET, "modellversion": __version__, "aktiv": a, "scenarier": ss.scenarier}
-    c1, c2 = sb.columns(2)
-    c1.download_button("Alla tre (JSON)", data=json.dumps(paket, ensure_ascii=False, indent=2).encode("utf-8"),
-                       file_name="road2zero_scenarier.json", mime="application/json", width="stretch")
-    c2.download_button("Alla tre (Excel)", data=_excel_alla, file_name="road2zero_scenarier.xlsx", mime=XLSX, width="stretch")
 
     sb.divider()
     sb.markdown(f"##### Kopiera till scenario {a}")

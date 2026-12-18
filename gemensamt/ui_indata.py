@@ -766,7 +766,7 @@ def mark():
             d = fb().skogskurva(namn)
             st.markdown(f"##### Kurva för ny skog: {o['tradslag']}, {o['skotsel'].lower()}")
             st.line_chart(d.rename(columns={"ar": "År efter plantering", "netto_kumulativt_tCO2_ha": "Kumulativt upptag (t CO2/ha)"}),
-                          x="År efter plantering", y="Kumulativt upptag (t CO2/ha)", height=200, color="#236532")
+                          x="År efter plantering", y="Kumulativt upptag (t CO2/ha)", height=200, color="#365d3c")
             kalla("Förberäknad med " + kalla_text("SKOGSKOL104") + ".")
     st.markdown("##### Modulens bidrag")
     bidrag("3 ")
@@ -866,6 +866,8 @@ def mobilitet():
     mob = ss.scen["mobilitet"]
     st.markdown("De boendes bilar: antal hushåll × bilar per hushåll × körsträcka, med livscykelfaktor per drivlina och modellens elkurva.")
     _bilar_och_km(mob)
+    _bilar_over_tid()
+    senare(_jamvikt)
     kd = mob.get("kalla_deso")
     if kd and mob.get("bilmetod") == "egen":
         kalla(f"Förifyllt från {len(kd.get('deso', []))} valda DeSO ({kd.get('modell', 'Vägvis')}, SCB {kd.get('dataar', '')}). "
@@ -899,6 +901,44 @@ def mobilitet():
           ". Laddhybridens eldrift: " + kalla_text("PHEV_ICCT2022") + ". Förbrukningen är kalibrerad mot " + kalla_text("TV_UTSLAPP_2025") + ".")
     st.markdown("##### Modulens bidrag")
     bidrag("4 ")
+
+
+def _bilar_over_tid():
+    """Bilinnehavets och körsträckans förändring per år, som reglagen Bilinnehavet minskar i Malmö kolkarta. Samma värde i alla
+    perioder; skiljer perioderna sig åt (ändrat under Antaganden & scenario) visas bara en hänvisning."""
+    takt = ss.scen["utveckling"]["takt"]
+    c1, c2 = st.columns(2)
+    for col, faktor, rubrik, hjalp in (
+            (c1, "bilar_hh", "Bilinnehavet förändras (% per år)",
+             "Bilar per hushåll × (1 + takt)^(år − 2026). Malmö kolkarta har 1 % minskning per år som förval (−1 här); Road2Zero har 0 %."),
+            (c2, "km_bil", "Körsträckan per bil förändras (% per år)",
+             "Körsträcka per bil × (1 + takt)^(år − 2026). 0 % som standard, som i Malmö kolkarta.")):
+        rad = takt.get(faktor) or [0.0] * 8
+        if len({round(float(x), 6) for x in rad}) > 1:
+            col.caption(f"{rubrik.split(' (')[0]}: olika takt per period, ändras under Antaganden & scenario → Emissionsfaktorer över tid.")
+            continue
+        v = col.number_input(rubrik, -10.0, 10.0, float(rad[0]), 0.25, format="%.2f", key=k(f"mob/takt_{faktor}"), help=hjalp)
+        takt[faktor] = [float(v)] * len(rad)
+
+
+def _jamvikt(res):
+    """Som Malmö kolkartas jämvikt: året då bilarnas ackumulerade utsläpp har blivit lika stora som markens kolförlust."""
+    d = res.lang
+    if d.empty:
+        return
+    per = d.pivot_table(index="ar", columns="kategori", values="t", aggfunc="sum").fillna(0.0).cumsum()
+    if "Förändrad markanvändning" not in per or "Mobilitet och transport" not in per:
+        return
+    mark, bil = per["Förändrad markanvändning"], per["Mobilitet och transport"]
+    if mark.iloc[-1] <= 0:
+        return
+    ar = next((int(y) for y in per.index if bil[y] >= mark[y] and mark[y] > 0), None)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Markens kolförlust, hela perioden", f"{fmt(mark.iloc[-1])} t CO2e")
+    c2.metric("Bilarna, hela perioden", f"{fmt(bil.iloc[-1])} t CO2e")
+    c3.metric("Bilarna har släppt ut lika mycket som marken", str(ar) if ar else "Inte under perioden",
+              help="Som jämvikten i Malmö kolkarta: första året då de ackumulerade utsläppen från de boendes bilar är minst lika stora "
+                   "som den ackumulerade kolförlusten från marken (Förändrad markanvändning).")
 
 
 def _mob_tabell(res):
@@ -1067,7 +1107,7 @@ def budget():
     with c3:
         sel("Redovisningsnivå att jämföra med", ("budget", "niva"), [1, 2, 3], lambda x: {1: "Nivå 1 · exploateringen", 2: "Nivå 2 · med invånarna", 3: "Nivå 3 · med offentlig sektor"}[x])
     st.markdown("##### Kvarvarande global budget från 1 januari 2026 (Gt CO2)")
-    st.dataframe(tab.style.apply(lambda col: ["background-color:#0D5C4D;color:white" if (r == b["temperatur"] and col.name == f"{b['sannolikhet']} %") else "" for r in col.index]),
+    st.dataframe(tab.style.apply(lambda col: ["background-color:#d5e0da;color:#17211d;font-weight:600" if (r == b["temperatur"] and col.name == f"{b['sannolikhet']} %") else "" for r in col.index]),
                  width="stretch")
     kalla("Källa: " + kalla_text("FORSTER2026") + ". Sannolikheten avser bara osäkerheten i TCRE. Budgeten räknas upp med 56,8/43,2 för andra växthusgaser och fördelas lika per person, på faktiska invånare år för år.")
 

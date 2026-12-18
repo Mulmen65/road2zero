@@ -2,20 +2,20 @@
 
 # Klimatkategorier i redovisningsordning: (namn, redovisningsnivå, färg)
 KATEGORIER = [
-    # Dov jordfärgsskala (0.29.0): skifferblått, ockra, umbra, oliv, terrakotta, plommon, salvia, bärrött, havsblått och
-    # skogsgrönt. Ljushet 0,45–0,69 och kroma 0,10–0,13 i OKLCH (inga pasteller). Intilliggande kategorier skiljs åt vid
-    # färgblindhet (ΔE ≥ 8 i OKLab för protanopi och deuteranopi) och med normalt seende (ΔE ≥ 15), så att staplade
-    # staplar går att läsa.
-    ("Byggnad", 1, "#255e93"),
-    ("Energi", 1, "#c49139"),
-    ("Anläggning", 1, "#934d2c"),
-    ("Förändrad markanvändning", 1, "#899845"),
-    ("Mobilitet och transport", 2, "#b45244"),
-    ("Flygresor", 2, "#6e4079"),
-    ("Matkonsumtion", 2, "#5da572"),
-    ("Övrig konsumtion", 2, "#9b506b"),
-    ("Offentliga investeringar", 3, "#309ab7"),
-    ("Negativa utsläpp", 1, "#236532"),
+    # Dämpad jordfärgsskala (0.30.0, användarens val; ersätter 0.29.0): skifferblått, sandockra, umbra, oliv, terrakotta,
+    # plommon, salvia, bärrött, havsblått och skogsgrönt. Ljushet 0,42–0,74 och kroma 0,065–0,085 i OKLCH (dovare än 0.29.0:s
+    # 0,10–0,13, utan att bli pasteller). Intilliggande kategorier skiljs åt vid färgblindhet (ΔE ≥ 8 i OKLab för protanopi
+    # och deuteranopi) och med normalt seende (ΔE ≥ 15), så att staplade staplar går att läsa; ljusheten växlar mellan grannar.
+    ("Byggnad", 1, "#365b80"),
+    ("Energi", 1, "#c7a56c"),
+    ("Anläggning", 1, "#855641"),
+    ("Förändrad markanvändning", 1, "#9da872"),
+    ("Mobilitet och transport", 2, "#aa6a5f"),
+    ("Flygresor", 2, "#5d4163"),
+    ("Matkonsumtion", 2, "#7eab89"),
+    ("Övrig konsumtion", 2, "#835265"),
+    ("Offentliga investeringar", 3, "#6ba1b7"),
+    ("Negativa utsläpp", 1, "#365d3c"),
 ]
 KATEGORI_NAMN = [k[0] for k in KATEGORIER]
 NIVA = {k[0]: k[1] for k in KATEGORIER}
