@@ -12,6 +12,7 @@ import streamlit as st
 
 from road2zero import __version__
 from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_excel
+from road2zero.excel_mall import ar_mall, lasa_mall, ovanpa, till_mall
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 
 from gemensamt.common import fb, giltigt, ss
@@ -68,6 +69,19 @@ def paket() -> dict:
 
 def _excel_alla() -> bytes:
     return till_excel({n: ss.scenarier[n] for n in NAMN}, installningar())
+
+
+def _senare_excel(scenarier: dict, inst: dict | None = None):
+    """Excel som byggs först när knappen trycks. Streamlit kör funktionen utan sessionen (ingen st.session_state), så den får
+    bara de värden som fångas här när sidan ritas."""
+    scenarier, inst = dict(scenarier), (dict(inst) if inst is not None else None)
+    return lambda: till_excel(scenarier, inst)
+
+
+def _senare_mall(scenarier: dict | None):
+    """Excel-mallen, byggd först när knappen trycks (som _senare_excel)."""
+    scenarier = dict(scenarier) if scenarier else None
+    return lambda: till_mall(scenarier)
 
 
 def _las_installningar(d: dict | None):
@@ -128,6 +142,8 @@ def aktivera(n: str):
 def oppna_excel(data: bytes, mal: str) -> str:
     """Läser en Excel-arbetsbok från Road2Zero. Scenarier som heter A, B eller C läses dit; annars läses de i tur och ordning
     till A, B och C, och en arbetsbok med ett scenario läses till mal."""
+    if ar_mall(data):
+        return _oppna_mall(data, mal)
     delar = fran_excel(data, fb())
     if len(delar) == 1:
         s = next(iter(delar.values()))
@@ -138,6 +154,33 @@ def oppna_excel(data: bytes, mal: str) -> str:
         satt(n, delar[sid])
     _las_installningar(installningar_fran_excel(data))
     return "Läste in " + "; ".join(f"{n}: {ss.scenarier[n]['projekt']['namn']}" for n in mal_for.values()) + "."
+
+
+def _oppna_mall(data: bytes, mal: str) -> str:
+    """Excel-mallen. Scenarier som redan har en CRB-fil får mallen ovanpå (ifyllda celler går före, kartan och markkolet ligger
+    kvar); övriga ersätts av mallen."""
+    fran = fran_excel(data, fb())
+    ra = lasa_mall(data, fb())
+    mal_for = ({sid: mal for sid in fran} if len(fran) == 1 else
+               {sid: sid for sid in fran} if all(sid in NAMN for sid in fran) else dict(zip(fran, NAMN)))
+    delar, varningar = [], []
+    for sid, n in mal_for.items():
+        if ss.scenarier[n].get("crb_import"):
+            s, v = ovanpa(ss.scenarier[n], ra[sid], fb())
+            delar.append(f"{n}: mallen ovanpå CRB-filen")
+            varningar += [f"Scenario {n}: {x}" for x in v]
+        else:
+            s = fran[sid]
+            delar.append(f"{n}: {s['projekt']['namn']}")
+            if s["projekt"].get("crb_fil"):
+                varningar.append(f"Scenario {n}: mallen anger CRB-filen {s['projekt']['crb_fil']}, men scenariot hade ingen CRB-fil. "
+                                 "Läs in CRB-filen och sedan mallen igen för att få kartan och markkolet.")
+        satt(n, s)
+    if len(mal_for) == 1:
+        aktivera(next(iter(mal_for.values())))
+    if varningar:
+        ss["_varning"] = varningar
+    return "Läste in Excel-mallen (" + "; ".join(delar) + ")."
 
 
 def oppna(text: str, mal: str) -> str:
@@ -195,14 +238,16 @@ def sidopanel(resultat: dict):
     sb.markdown("##### Öppna och spara")
     if ss.get("_meddelande"):
         sb.success(ss.pop("_meddelande"))
+    for v in ss.pop("_varning", []):
+        sb.warning(v)
     sb.markdown("<div style='font-size:13.5px;margin:4px 0 2px;color:#ffffff'><b>Hela projektet</b></div>", unsafe_allow_html=True)
     sb.caption("Sparar alla tre scenarierna med alla värden: importerade CRB-värden, allt du ändrat under Indata och Antaganden, "
                "namnen och visningsvalen (enhet, nivå, perspektiv och vilka scenarier som visas). Läs in filen här för att fortsätta där du slutade.")
     c1, c2 = sb.columns(2)
-    c1.download_button("Spara JSON", data=lambda: json.dumps(paket(), ensure_ascii=False, indent=2).encode("utf-8"),
+    c1.download_button("Spara JSON", data=json.dumps(paket(), ensure_ascii=False, indent=2).encode("utf-8"),
                        file_name="road2zero_projekt.json", mime="application/json", width="stretch", key="spara_allt_json",
                        help="Alla tre scenarierna och visningsvalen i en fil")
-    c2.download_button("Spara Excel", data=_excel_alla, file_name="road2zero_projekt.xlsx", mime=XLSX, width="stretch",
+    c2.download_button("Spara Excel", data=_senare_excel({n: ss.scenarier[n] for n in NAMN}, installningar()), file_name="road2zero_projekt.xlsx", mime=XLSX, width="stretch",
                        key="spara_allt_xlsx", help="Alla tre scenarierna och visningsvalen i en arbetsbok")
     alla = sb.file_uploader("Läs in sparat projekt", type=["json", "xlsx"], key=f"upp_alla_{sum(ss.versioner.values())}",
                             label_visibility="collapsed",
@@ -214,6 +259,29 @@ def sidopanel(resultat: dict):
             st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
+    sb.markdown("<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'><b>Excel-mall för indata</b></div>", unsafe_allow_html=True)
+    sb.caption("En ren arbetsbok med samma flikar som Indata, en kolumn per scenario, rullistor för val och en rad per byggnadstyp, "
+               "stomme och energiklass. Fyll i och läs in den i rutan ovan eller i ett scenarios ruta.")
+    with sb.expander("Karta från CRB eller ritning, indata från Excel"):
+        st.markdown(
+            "1. **Läs in CRB-filen eller ritningen** i scenariots ruta. Den ger kartan, ytorna och markkolet. "
+            "En ritning (DWG eller DXF) läses in här, i samma steg som en CRB-fil: välj koordinatsystem och vilka lager som är "
+            "planerade byggnader (med våningar) och anläggningsytor, sedan typ, stomme och byggår, och tryck Importera.\n"
+            "2. **Hämta Mall med A–C**: mallen förifylls med det CRB-filen gav, och CRB-filens namn står på raden "
+            "*CRB-fil som hör till scenariot* under 0 Projekt.\n"
+            "3. **Fyll i mallen** med de indata som ska styra: stommar, energiklasser, mobilitet, kost och så vidare.\n"
+            "4. **Läs in mallen** i scenariots ruta eller under Hela projektet. Har scenariot en CRB-fil läggs mallen ovanpå: "
+            "ifyllda celler går före, tomma celler behåller CRB-filens värden, och kartan och markkolet ligger kvar. "
+            "Ett listblad med rader (till exempel 1 Byggnader) ersätter hela listan.\n"
+            "5. **Ändra i mallen och läs in den igen** så ofta du vill. Läser du in CRB-filen eller ritningen på nytt ersätter den allt; "
+            "läs då in mallen efteråt.\n\n"
+            "Appen varnar om mallen pekar ut en annan CRB-fil än den scenariot har. Spara allt sparar resultatet av båda.")
+    c1, c2 = sb.columns(2)
+    c1.download_button("Tom mall", data=_senare_mall(None), file_name="road2zero_indatamall.xlsx", mime=XLSX, width="stretch",
+                       key="mall_tom", help="Mall för scenario A, B och C med standardvärden som stöd")
+    c2.download_button("Mall med A–C", data=_senare_mall({n: ss.scenarier[n] for n in NAMN}),
+                       file_name="road2zero_indatamall_ifylld.xlsx", mime=XLSX, width="stretch", key="mall_ifylld",
+                       help="Mallen ifylld med scenarierna som de ser ut nu (utan kartans ytor och markkol per ruta)")
     sb.caption("Varje scenario har en egen rad: namn, spara som JSON eller Excel, töm, och en ruta där en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) läses till just det scenariot. "
                "En fil med alla tre scenarier läses till A, B och C oavsett ruta.")
     for n in NAMN:
@@ -227,12 +295,12 @@ def sidopanel(resultat: dict):
         c1, c2, c3 = sb.columns(3)
         c1.download_button("JSON", data=till_json(ss.scenarier[n]).encode("utf-8"), file_name=fnamn + ".json",
                            mime="application/json", width="stretch", key=f"spara_json_{n}", help=f"Spara scenario {n} som JSON")
-        c2.download_button("Excel", data=lambda n=n: till_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
+        c2.download_button("Excel", data=_senare_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
                            width="stretch", key=f"spara_xlsx_{n}", help=f"Spara scenario {n} som Excel")
         c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
         fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx", "dwg", "dxf"],
                                key=f"upp_{n}_{ss.versioner[n]}", label_visibility="collapsed",
-                               help=f"Läses till scenario {n}. Excel: spara en arbetsbok härifrån och använd den som mall. "
+                               help=f"Läses till scenario {n}. Excel: Road2Zero-arbetsbok eller Excel-mallen för indata. "
                                     "Ritningar (DWG eller DXF): välj vilka lager som är planerade byggnader och ytor.")
         if fil is None:
             continue

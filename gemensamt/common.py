@@ -12,6 +12,7 @@ from road2zero.engine import Resultat, berakna
 from road2zero.factlib import Faktabibliotek, ladda
 from road2zero.konstanter import KATEGORI_NAMN, NIVA_NAMN
 from road2zero.excel_indata import fran_excel, till_excel
+from road2zero.excel_mall import ar_mall, lasa_mall, ovanpa
 from road2zero.scenario import fran_json, standardprojekt, till_json, tomt
 
 LOGO = (Path(__file__).parent / "logo.svg").read_text(encoding="utf-8")
@@ -201,7 +202,12 @@ def sidopanel(res: Resultat):
                     ss["_meddelande"] = ("Ritningen" if ritn else "CRB-filen") + " har lästs in. Importunderlaget finns under Indata."
                     st.rerun()
             else:
-                if fil.name.lower().endswith(".xlsx"):
+                if fil.name.lower().endswith(".xlsx") and ar_mall(fil.getvalue()) and ss.scen.get("crb_import"):
+                    ra = lasa_mall(fil.getvalue(), fb())
+                    s, varningar = ovanpa(ss.scen, next(iter(ra.values())), fb())
+                    ladda_indata(s)
+                    ss["_meddelande"] = "Excel-mallen har lagts ovanpå CRB-filen. " + " ".join(varningar)
+                elif fil.name.lower().endswith(".xlsx"):
                     delar = fran_excel(fil.getvalue(), fb())
                     ladda_indata(next(iter(delar.values())))
                     if len(delar) > 1:

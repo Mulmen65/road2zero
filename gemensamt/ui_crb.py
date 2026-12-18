@@ -97,6 +97,7 @@ def forhandsgranska(fil, mal, d=None):
              "läge och Skattad per DeSO under Mobilitet). Utan bock används kommunens värden.")
     if sb.button(f"Importera till {mal}", key=prefix + "import"):
         s = crb.skapa(d, rader, bort, kommun, lager, fb(), geometrier, nyckeltal=bool(nt))
+        s["crb_import"]["fil"] = fil.name
         mob = kolkarta.mobilitet_fran_lage(s) if lage else None
         if mob:
             s["mobilitet"].update({x: v for x, v in mob.items() if x not in ("tathet", "dist_km")})

@@ -38,11 +38,15 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
 - `road2zero/` – beräkningsmotorn för Plan och CityScenario. Beroende av Streamlit får inte införas här.
   - `engine.py` – `berakna(indata) -> Resultat`.
   - `scenario.py` – indatamodell, standardvärden (`tomt()`), validering, JSON och migrering av äldre sparade filer.
-  - `ritning.py` – import av ritningar (0.31.0): DWG översätts till DXF (inbyggd statisk LibreDWG `dwg2dxf` i `bin/` för Linux,
+  - `ritning.py` – import av ritningar (0.31.0, ihopslagen som 0.33.0): DWG översätts till DXF (inbyggd statisk LibreDWG `dwg2dxf` i `bin/` för Linux,
     annars `dwg2dxf`/ODA File Converter på datorn eller `R2Z_DWG2DXF`), ezdxf läser slutna ytor per lager, koordinatsystemet läses ur
     ritningens text (SWEREF 99 TM/lokala zoner, RT 90). Användaren väljer lager för planerade byggnader (BTA = yta × våningar,
     förval `ritning.vaningar`) och anläggningsytor; `till_crb()` ger CRB-formatet och resten går genom CRB-importen (`gemensamt/ui_ritning.py`).
   - `excel_indata.py` – indata som Excel (`till_excel`, `fran_excel`) för ett eller flera scenarier.
+  - `excel_mall.py` – Excel-mallen för indata (0.32.0, användarens önskan): ett blad per indataflik, en kolumn per scenario,
+    rullistor (dolt blad `_listor`), en rad per andel i listbladen. `fran_excel()` känner igen mallen. Nya indatafält ska
+    läggas in i `_vardeblad()` eller `LISTBLAD`. Har scenariot en CRB-fil (`crb_import`, filnamnet i `crb_import.fil`) läggs mallen
+    ovanpå med `ovanpa()` (användarens val: CRB ger kartan, Excel styr indata; ifyllda celler går före, tomma behåller CRB-värdet).
   - `jamforelse.py` – rättvis jämförelse (CityScenario och `verktyg/jamfor_stadsdelar.py`).
   - `utveckling.py` – index per emissionsfaktor och år. `algoritmer.py` – formler och text på sidan Så räknas resultatet.
   - `modules/` – en modul per indatamodul och klimatbudget. `data/` – faktabiblioteket (CSV med `;`, JSON), kolumnen `kalla`
