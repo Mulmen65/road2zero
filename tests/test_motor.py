@@ -640,3 +640,90 @@ def test_elval_migrering_av_aldre_filer():
     assert ny["utveckling"]["el_val"] == "egen" and ny["parametrar"] == {"el.startvarde_egen": 50.0}
     assert ny["utveckling"]["takt"]["el_wem"] == [-5.0] * len(PERIODER)
     assert abs(berakna(ny, fb).netto(2) - fore) < 1e-6
+
+
+def test_excelmall_ger_samma_resultat():
+    """Excel-mallen (ett blad per indataflik, en kolumn per scenario, rullistor) läses tillbaka till samma resultat."""
+    import io
+    import openpyxl
+    from road2zero.excel_indata import fran_excel
+    from road2zero.excel_mall import MARKOR, till_mall
+    fb = ladda()
+    std, ex = standardprojekt(fb), exempel(fb)
+    data = till_mall({"A": std, "B": ex}, fb)
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert {"0 Projekt", "1 Byggnader", "4 Mobilitet", "9 Emissionsfaktorer", MARKOR} <= set(wb.sheetnames)
+    assert wb["1 Byggnader"].data_validations.dataValidation, "rullistor saknas"
+    alla = fran_excel(data, fb)
+    assert list(alla) == ["A", "B"]
+    for s, t in ((std, alla["A"]), (ex, alla["B"])):
+        assert len(t["byggnader"]) == len(s["byggnader"])
+        for niva in (1, 2, 3):
+            assert round(berakna(t, fb).netto(niva)) == round(berakna(s, fb).netto(niva))
+    assert alla["A"]["geografi"]["deso"] == std["geografi"]["deso"]
+
+
+def test_excelmall_ifylld_for_hand():
+    """En mall som fylls i för hand: etiketter ur rullistorna, procent, tomma celler och egen utbyggnadstakt."""
+    import io
+    import openpyxl
+    from road2zero.excel_indata import fran_excel
+    from road2zero.excel_mall import till_mall
+    fb = ladda()
+    wb = openpyxl.load_workbook(io.BytesIO(till_mall(None, fb)))
+    p = wb["0 Projekt"]
+    rad = {p.cell(r, 1).value: r for r in range(2, p.max_row + 1)}
+    p.cell(rad["projekt/namn"], 5, "Testområde")
+    p.cell(rad["projekt/kommun"], 5, "Helsingborg")
+    b = wb["1 Byggnader"]
+    b.append(["A", "Flerbostadshus", "Trä BÄST", 20000, 2028, 2030, "jämn", "A", 50])
+    b.append(["A", "Skola", "Betong BAU", "5000", 2029, None, "egen", "B", None, None, None, None, None, None, None, None, None, None,
+              "2029: 2000; 2030: 3000"])
+    m = wb["4 Mobilitet"]
+    rad = {m.cell(r, 1).value: r for r in range(2, m.max_row + 1)}
+    m.cell(rad["mobilitet/bilar_per_hushall"], 5, "0,4")
+    buf = io.BytesIO(); wb.save(buf)
+    s = fran_excel(buf.getvalue(), fb)
+    assert list(s) == ["A"]
+    s = s["A"]
+    assert s["projekt"]["namn"] == "Testområde"
+    f, sk = s["byggnader"]
+    assert (f["typ"], f["stomme"], f["energiklass"], f["fjv_andel"]) == ("flerbostadshus", "tra_bast", "A", 50.0)
+    assert sk["takt"] == {"2029": 2000.0, "2030": 3000.0} and sk["fordelning"] == "egen"
+    assert s["mobilitet"]["bilar_per_hushall"] == 0.4 and s["mobilitet"]["bilmetod"] == "egen"
+    km = fb.kommuner.set_index("kommun").loc["Helsingborg", "km_per_bil"]
+    assert s["mobilitet"]["km_per_bil"] == float(km)                    # tom cell: kommunens körsträcka
+    assert not [x for x in validera(s, fb) if x[0] == "fel"]
+    b.append(["A", "Flerbostadshus", "Okänd stomme", 100])
+    buf = io.BytesIO(); wb.save(buf)
+    with pytest.raises(ValueError, match="rullistan"):
+        fran_excel(buf.getvalue(), fb)
+
+
+def test_excelmall_ovanpa_crb():
+    """Karta från CRB, indata från Excel: mallen läggs ovanpå ett scenario med CRB-fil. Ifyllda celler går före, tomma behåller
+    basens värden, kartans ytor ligger kvar och appen varnar när mallen anger en annan CRB-fil."""
+    import io
+    import openpyxl
+    from road2zero.excel_mall import lasa_mall, ovanpa, till_mall
+    fb = ladda()
+    bas = standardprojekt(fb)
+    bas["crb_import"] = {"fil": "omrade.crb", "geojson": {"type": "FeatureCollection", "features": []}}
+    bas["mark"]["karta"]["ytor"] = [{"id": "1", "grupp": "Park och grönytor", "klass": "Park", "start": 2030, "slut": 2031}]
+    wb = openpyxl.load_workbook(io.BytesIO(till_mall(None, fb)))
+    p = wb["0 Projekt"]
+    rad = {p.cell(r, 1).value: r for r in range(2, p.max_row + 1)}
+    p.cell(rad["projekt/crb_fil"], 5, "annan.crb")
+    m = wb["4 Mobilitet"]
+    rad = {m.cell(r, 1).value: r for r in range(2, m.max_row + 1)}
+    m.cell(rad["mobilitet/bilar_per_hushall"], 5, 0.3)
+    wb["1 Byggnader"].append(["A", "Flerbostadshus", "Trä BÄST", 50000, 2030, 2040, "jämn", "A", 100])
+    buf = io.BytesIO(); wb.save(buf)
+    s, varningar = ovanpa(bas, lasa_mall(buf.getvalue(), fb)["A"], fb)
+    assert s["crb_import"]["fil"] == "omrade.crb" and s["mark"]["karta"]["ytor"] == bas["mark"]["karta"]["ytor"]
+    assert len(s["byggnader"]) == 1 and s["byggnader"][0]["stomme"] == "tra_bast"
+    assert s["anlaggning"]["ytor"] == bas["anlaggning"]["ytor"]           # inga rader i mallen: CRB-filens lista behålls
+    assert s["projekt"]["namn"] == bas["projekt"]["namn"]                 # tom cell behåller basens värde
+    assert s["mobilitet"]["bilar_per_hushall"] == 0.3
+    assert set(bas["utveckling"]["takt"]) <= set(s["utveckling"]["takt"])
+    assert varningar and "annan.crb" in varningar[0]

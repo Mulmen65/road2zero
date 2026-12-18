@@ -213,7 +213,11 @@ def lasa_excel(data: bytes) -> dict[str, dict]:
 
 
 def fran_excel(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
-    """Indata per scenario ur en arbetsbok från till_excel(), med standardvärden och migrering som för JSON."""
+    """Indata per scenario ur en arbetsbok från till_excel() eller Excel-mallen (excel_mall), med standardvärden och migrering
+    som för JSON."""
+    from .excel_mall import ar_mall, fran_mall
+    if ar_mall(data):
+        return fran_mall(data, fb)
     ra = lasa_excel(data)
     if not ra:
         raise ValueError("Arbetsboken innehåller inga scenarier.")

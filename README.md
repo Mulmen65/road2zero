@@ -76,6 +76,17 @@ Visningsvalen ligger kvar när man byter flik. I Excel står visningsvalen på b
 per faktor och period), ett blad per lista (till exempel *byggnader* och *anlaggning.ytor*, en rad per post) och bladet *Läs mig*.
 Spara en arbetsbok från appen och använd den som mall. Värden som saknas får standardvärden när filen läses in.
 
+**Excel-mall för indata (0.32.0):** en ren arbetsbok att fylla i för hand (sidopanelen → Excel-mall för indata: *Tom mall* eller
+*Mall med A–C*). Samma flikar som Indata: *0 Projekt*, *1 Byggnader*, *2a–2e Anläggning*, *3 Markanvändning*, *4 Mobilitet*, *5 Mat*,
+*6 Konsumtion och flyg*, *7 Offentlig sektor*, *8a–8b Negativa utsläpp*, *9 Emissionsfaktorer* och *Egna faktorer*. Blad med enskilda
+värden har en kolumn per scenario bredvid enhet, standardvärde och förklaring; blad med listor har en rad per post (till exempel en
+rad per byggnadstyp, stomme och energiklass) och scenariot i första kolumnen. Val görs med rullistor, tomma celler ger
+standardvärdet. Mallen läses i samma filrutor som övriga filer (`road2zero/excel_mall.py`). `verktyg/bygg_exempel_excelmall.py`
+bygger en ifylld mall med tre exempelscenarier för standardprojektet.
+*Karta från CRB, indata från Excel:* läs först in CRB-filen i scenariots ruta (karta, ytor, markkol), sedan mallen. Har scenariot en
+CRB-fil läggs mallen ovanpå (`excel_mall.ovanpa()`): ifyllda celler går före, tomma behåller CRB-filens värden, ett listblad med rader
+ersätter hela listan. Raden *CRB-fil som hör till scenariot* i 0 Projekt ger en varning om scenariot har en annan CRB-fil.
+
 ## CRB från Klimatanalys 3.0 och Klimatbudget
 
 I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp en CRB-projektfil
