@@ -70,6 +70,13 @@ def _excel_alla() -> bytes:
     return till_excel({n: ss.scenarier[n] for n in NAMN}, installningar())
 
 
+def _senare_excel(scenarier: dict, inst: dict | None = None):
+    """Excel som byggs först när knappen trycks. Streamlit kör funktionen utan sessionen (ingen st.session_state), så den får
+    bara de värden som fångas här när sidan ritas."""
+    scenarier, inst = dict(scenarier), (dict(inst) if inst is not None else None)
+    return lambda: till_excel(scenarier, inst)
+
+
 def _las_installningar(d: dict | None):
     """Återställer sparade visningsval. Widgetarna läser om dem eftersom scenarierna får nya nyckelversioner."""
     if not d:
@@ -199,10 +206,10 @@ def sidopanel(resultat: dict):
     sb.caption("Sparar alla tre scenarierna med alla värden: importerade CRB-värden, allt du ändrat under Indata och Antaganden, "
                "namnen och visningsvalen (enhet, nivå, perspektiv och vilka scenarier som visas). Läs in filen här för att fortsätta där du slutade.")
     c1, c2 = sb.columns(2)
-    c1.download_button("Spara JSON", data=lambda: json.dumps(paket(), ensure_ascii=False, indent=2).encode("utf-8"),
+    c1.download_button("Spara JSON", data=json.dumps(paket(), ensure_ascii=False, indent=2).encode("utf-8"),
                        file_name="road2zero_projekt.json", mime="application/json", width="stretch", key="spara_allt_json",
                        help="Alla tre scenarierna och visningsvalen i en fil")
-    c2.download_button("Spara Excel", data=_excel_alla, file_name="road2zero_projekt.xlsx", mime=XLSX, width="stretch",
+    c2.download_button("Spara Excel", data=_senare_excel({n: ss.scenarier[n] for n in NAMN}, installningar()), file_name="road2zero_projekt.xlsx", mime=XLSX, width="stretch",
                        key="spara_allt_xlsx", help="Alla tre scenarierna och visningsvalen i en arbetsbok")
     alla = sb.file_uploader("Läs in sparat projekt", type=["json", "xlsx"], key=f"upp_alla_{sum(ss.versioner.values())}",
                             label_visibility="collapsed",
@@ -227,7 +234,7 @@ def sidopanel(resultat: dict):
         c1, c2, c3 = sb.columns(3)
         c1.download_button("JSON", data=till_json(ss.scenarier[n]).encode("utf-8"), file_name=fnamn + ".json",
                            mime="application/json", width="stretch", key=f"spara_json_{n}", help=f"Spara scenario {n} som JSON")
-        c2.download_button("Excel", data=lambda n=n: till_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
+        c2.download_button("Excel", data=_senare_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
                            width="stretch", key=f"spara_xlsx_{n}", help=f"Spara scenario {n} som Excel")
         c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
         fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx"], key=f"upp_{n}_{ss.versioner[n]}",

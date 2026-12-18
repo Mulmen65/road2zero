@@ -98,3 +98,12 @@ def test_rattvis_varnar_nar_bara_utvecklingen_skiljer():
     at.radio(key="r2z_meny").set_value("rattvis").run()
     assert not at.exception, at.exception
     assert any("A och B blir lika här" in w.value for w in at.warning)
+
+
+def test_excel_byggs_utan_session():
+    """Streamlit kör nedladdningens funktion i en tråd utan session; den får inte läsa st.session_state."""
+    from cityscenario import scenarier
+    from road2zero.excel_indata import fran_excel, installningar_fran_excel
+    from road2zero.scenario import exempel
+    data = scenarier._senare_excel({"A": exempel()}, {"jmf_enhet": "m2"})()
+    assert "A" in fran_excel(data) and installningar_fran_excel(data)["jmf_enhet"] == "m2"
