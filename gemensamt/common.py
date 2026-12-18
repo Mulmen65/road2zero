@@ -205,6 +205,8 @@ def sidopanel(res: Resultat):
                 if fil.name.lower().endswith(".xlsx") and ar_mall(fil.getvalue()) and ss.scen.get("crb_import"):
                     ra = lasa_mall(fil.getvalue(), fb())
                     s, varningar = ovanpa(ss.scen, next(iter(ra.values())), fb())
+                    from . import kolkarta
+                    kolkarta.uppdatera_bilmodell(s)
                     ladda_indata(s)
                     ss["_meddelande"] = "Excel-mallen har lagts ovanpå CRB-filen. " + " ".join(varningar)
                 elif fil.name.lower().endswith(".xlsx"):
