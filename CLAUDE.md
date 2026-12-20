@@ -195,9 +195,14 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   kalibrerad) summeras per CRB-grupp i `scen.mark.karta.ytor` och förloras i jämn takt under gruppens byggår med andelarna
   `mark.karta_forlust_*` (standard 100 %); biomassan bara när `scen.mark.karta.bio` = `utslapp` (standard `nej`), som kolkartan 4.20.
   Geometrierna sparas i `crb_import.geojson` för kartan.
+  Flera utdrag (0.39.0, användarens önskan: Gävle får inte ändra Malmö): `kolkarta.utdrag()` = Malmö (`data/kolkarta/`, orört,
+  sha256 i `tests/test_kolkarta_omraden.py`) + undermappar med `kolkarta.json` (`omrade`, `plattor`, `klassgranser`, `kalibrering` null).
+  Nya utdrag byggs av `verktyg/kolkarta_omrade.py` ur öppna källor i plattor om 1 000 × 1 000 rutor; `berika` och `rasterbild`
+  läser bara plattor som ytorna berör. Gävle kommun (2180): hela kommunen, okalibrerad biomassa, ännu utan takandel.
+  Bilmodellen, `lage` och `mobilitet_fran_lage` gäller bara Malmö.
 - **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
   de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
-  per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland Malmös landrutor; lika steg
+  per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland utdragets landrutor; lika steg
   mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler). Malmös DeSO är klippta mot land (0.22.2,
   `gemensamt/data/kolkarta/deso_land.json` ur kolkartans deso.geojson; `geodata.data()` byter ringarna), så att gränserna inte går ut i havet.
   0.38.1 (användarens önskan): lagren Markkol och DOM (`kol`), Biogent kol (biomassa) (`bio`) och Totalt (`tot` = kol + bio) först i
