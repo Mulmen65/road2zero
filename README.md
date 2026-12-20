@@ -123,9 +123,8 @@ Malmös DeSO-gränser är klippta mot land och går inte ut i havet (0.22.2).
 Resultaten redovisas i tre enheter (0.22.5): t CO₂e för hela den exploaterade ytan, t CO₂e per invånare vid full utbyggnad och
 kg CO₂e per m² BTA, alla som summa över perioden, och t CO₂e per invånare och år (0.22.6). Jämförelsen har ett val av enhet
 för diagram och tabell och ett reglage för ett enskilt år med staplar per klimatkategori det året.
-Sedan 0.25.0 ingår Byggnad och Energi inte i värdena per invånare eller per person i någon flik; de hör till bebyggelsen
-(bostäder, kontor, skolor) och redovisas i kg CO₂e per m² BTA, så att områden med olika andel verksamheter kan jämföras.
-Jämförelsen med budgetandelen per person och sidan Rättvis jämförelse räknar som förut med alla kategorier.
+Sedan 0.34.0 ingår Byggnad och Energi i alla enheter, även per invånare och per person, i tabeller och diagram i alla flikar
+(0.25.0–0.33.2 tog bort dem där). De hör till bebyggelsen (bostäder, kontor, skolor) och visas därför också i kg CO₂e per m² BTA.
 Klimatbudget för den exploaterade ytan (0.26.0) har samma val av enhet som Jämförelsen och kryssrutor för vilka scenarier som
 visas. Per invånare och år visas diagrammet år för år; i de andra enheterna ackumulerat. Antalet gånger budgeten beror inte på enheten.
 Sedan 0.27.0 visas alla klimatkategorier som kort i vald enhet, och diagrammet visar kvar av budgeten år för år som staplar

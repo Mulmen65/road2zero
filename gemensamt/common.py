@@ -263,11 +263,10 @@ def i_enhet(res: Resultat, t: float, enhet: str) -> float | None:
     return None if d is None else t / d
 
 
-# Byggnad och Energi hör till bebyggelsen (bostäder, kontor, skolor) och redovisas per m² BTA, inte per invånare (0.25.0,
-# användarens val): i enheterna per invånare och per person ingår de inte, så att områden med olika andel verksamheter kan jämföras.
+# Byggnad och Energi hör till bebyggelsen (bostäder, kontor, skolor) och redovisas också per m² BTA (per_m2_bta()).
+# 0.34.0 (användarens val): de ingår i alla enheter, även per invånare och per person, i tabeller och diagram (0.25.0 tog bort dem).
 BTA_KATEGORIER = ("Byggnad", "Energi")
-PER_PERSON = {"inv", "inv_ar", "person"}
-UTAN_BTA_TEXT = "Per invånare utan Byggnad och Energi; de redovisas per m² BTA."
+UTAN_BTA_TEXT = "Per invånare ingår alla kategorier, även Byggnad och Energi; de visas också per m² BTA."
 NIVA_KORT = {1: "Nivå 1: det som byggs – byggnader, energi i drift, anläggning och mark (minus negativa utsläpp).",
              2: "Nivå 2: nivå 1 plus invånarnas mobilitet, flygresor, mat och övrig konsumtion.",
              3: "Nivå 3: nivå 2 plus offentlig sektor (offentliga investeringar)."}
@@ -278,25 +277,9 @@ def niva_forklaring() -> str:
     return " ".join(NIVA_KORT.values())
 
 
-def utan_bta(enhet: str) -> bool:
-    return enhet in PER_PERSON
-
-
-def kategorier_i_enhet(kat, enhet: str) -> list[str]:
-    """Kategorierna som visas i enheten: utan Byggnad och Energi per invånare och per person."""
-    return [c for c in kat if not (utan_bta(enhet) and c in BTA_KATEGORIER)]
-
-
-def bta_del(res: Resultat) -> float:
-    """t CO₂e i Byggnad och Energi under perioden."""
-    tot = res.totalt_per_kategori()
-    return float(sum(tot.get(c, 0.0) for c in BTA_KATEGORIER))
-
-
 def netto_i_enhet(res: Resultat, niva: int, enhet: str) -> float | None:
-    """Netto för nivån i vald enhet; per invånare utan Byggnad och Energi."""
-    t = res.netto(niva) - (bta_del(res) if utan_bta(enhet) else 0.0)
-    return i_enhet(res, t, enhet)
+    """Netto för nivån i vald enhet, alla kategorier."""
+    return i_enhet(res, res.netto(niva), enhet)
 
 
 def per_m2_bta(res: Resultat) -> dict[str, float | None]:

@@ -156,14 +156,14 @@ def _delare(o: dict, enhet: str) -> float | None:
 
 
 def _med(o: dict, enhet: str) -> list[str]:
-    """Kategorierna som räknas i summan i enheten: per invånare utan Byggnad och Energi."""
+    """Kategorierna som räknas i summan i enheten: alla valda, i alla enheter (0.27.1)."""
     return list(o["kategorier"])
 
 
 def i_vald_enhet(o: dict, enhet: str) -> dict:
     """Ytans utsläpp och budget i vald enhet: summor över budgetperioden, per kategori och serier för diagrammet.
     t, per invånare och per m² BTA ackumulerat; per invånare och år år för år (årets utsläpp och budget delat med årets invånare).
-    Per invånare ingår inte Byggnad och Energi; de räknas om till kg per m² BTA."""
+    Alla valda kategorier ingår i alla enheter, även Byggnad och Energi per invånare."""
     tab = o["tabell"]
     med = _med(o, enhet)
     d = _delare(o, enhet)

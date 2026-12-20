@@ -1,3 +1,3 @@
 """Road2Zero: klimatberäkning för stadsdelar utan karta, med klimatbudget enligt Forster m.fl. (2026)."""
 
-__version__ = "0.33.2"
+__version__ = "0.34.0"

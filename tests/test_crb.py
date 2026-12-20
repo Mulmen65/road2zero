@@ -126,18 +126,16 @@ def test_nyckeltal_kravs_for_hela_gruppen():
     assert "bygg_kg_m2" not in rader[0]
 
 
-def test_per_invanare_utan_byggnad_och_energi():
-    """Per invånare ingår inte Byggnad och Energi; de redovisas per m² BTA."""
-    from gemensamt.common import kategorier_i_enhet, netto_i_enhet, per_m2_bta
+def test_per_invanare_med_byggnad_och_energi():
+    """Per invånare ingår alla kategorier, även Byggnad och Energi (0.34.0); de visas också per m² BTA."""
+    from gemensamt.common import netto_i_enhet, per_m2_bta
     s = crb.skapa(projekt(), *crb.grupper(projekt(), [0], 2030, 2034), "Malmö", [0], ladda())
     r = berakna(s)
     tot = r.totalt_per_kategori()
     inv = max(r.invanare.values())
-    assert netto_i_enhet(r, 3, "inv") == pytest.approx((r.netto(3) - tot["Byggnad"] - tot["Energi"]) / inv)
+    assert netto_i_enhet(r, 3, "inv") == pytest.approx(r.netto(3) / inv)
     assert netto_i_enhet(r, 3, "m2") == pytest.approx(r.netto(3) * 1000 / r.bta_totalt())
     assert per_m2_bta(r)["Byggnad"] == pytest.approx(tot["Byggnad"] * 1000 / r.bta_totalt())
-    assert kategorier_i_enhet(["Byggnad", "Energi", "Flygresor"], "inv_ar") == ["Flygresor"]
-    assert kategorier_i_enhet(["Byggnad", "Flygresor"], "m2") == ["Byggnad", "Flygresor"]
 
 
 def test_klimatbudget_i_vald_enhet():

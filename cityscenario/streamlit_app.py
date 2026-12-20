@@ -242,7 +242,7 @@ def sammanfattning(res: dict):
         pi, pm = netto_i_enhet(r, L, "inv"), sum(v or 0 for v in per_m2_bta(r).values())
         kort.append(varumarke.kpi(
             f"Scenario {n} · {s['projekt']['namn']}", fmt(nk["netto"][L]), f"t CO₂e, nivå {L}",
-            f"<b>{fmt(pi, 1) if pi is not None else '–'} t per invånare utan byggnad och energi · "
+            f"<b>{fmt(pi, 1) if pi is not None else '–'} t per invånare · "
             f"byggnad och energi {fmt(pm)} kg per m² BTA</b><br>"
             f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare. {_valda_text(o)} {ggr} gånger "
             f"ytans budget t.o.m. {o['slutar']} (Klimatbudget).", farg=scenarier.FARG[n]))
