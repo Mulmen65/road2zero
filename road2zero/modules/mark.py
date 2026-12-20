@@ -16,7 +16,11 @@ from ..konstanter import (FORGRONING_FRAN, FORGRONING_TILL, KARTA_SKOG, SKOGSTYP
                           TRADSLAG)
 
 MODUL = "3 Förändrad markanvändning"
-TILLVAXT = "Förlorad skogstillväxt"
+# Två grupper som går att skilja åt i alla tabeller, diagram och exporter (användarens önskan): kol som försvinner direkt när
+# ytan tas i anspråk och upptag som uteblir under de följande 50 åren. Gruppen står först i delpostens namn.
+MOMENTAN = "Momentan kolförlust"
+FRAMTIDA = "Framtida förlorat upptag"
+TILLVAXT = f"{FRAMTIDA}: förlorad skogstillväxt 50 år"
 
 
 def _p(fb: Faktabibliotek, scen: dict, pid: str) -> float:
@@ -83,7 +87,39 @@ def bevarat(k: Kontext, o: dict) -> dict:
     return {p: float(r[p]) / 100 for p in ("soc", "dom", "bio")}
 
 
-POOLER_KARTA = {"soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa"}
+POOLER_KARTA = {"soc": f"{MOMENTAN}: markkol (SOC)", "dom": f"{MOMENTAN}: förna och död ved (DOM)",
+                "bio": f"{MOMENTAN}: biomassa"}
+
+
+def grupp(kategori: str, delpost: str) -> str:
+    """Markpostens grupp (momentan kolförlust eller framtida förlorat upptag) för en delpost; tom text för andra poster."""
+    if kategori != "Förändrad markanvändning":
+        return ""
+    for g in (MOMENTAN, FRAMTIDA):
+        if str(delpost).startswith(g):
+            return g
+    return ""
+
+
+def uppdelning(lang) -> "object":
+    """Förändrad markanvändning per grupp och delpost med delsummor (t CO2e över perioden), för tabeller och Excel."""
+    import pandas as pd
+    d = lang[lang["kategori"] == "Förändrad markanvändning"].groupby("delpost", as_index=False)["t"].sum()
+    if d.empty:
+        return pd.DataFrame([{"Grupp": "Summa", "Delpost": "Förändrad markanvändning", "t CO2e": 0.0}])
+    d["grupp"] = [grupp("Förändrad markanvändning", x) for x in d["delpost"]]
+    rader = []
+    for g in (MOMENTAN, FRAMTIDA):
+        dd = d.loc[d["grupp"] == g]
+        for r in dd.itertuples():
+            namn = r.delpost.split(": ", 1)[-1]
+            rader.append({"Grupp": g, "Delpost": namn[:1].upper() + namn[1:], "t CO2e": r.t})
+        rader.append({"Grupp": g, "Delpost": f"Delsumma {g.lower()}", "t CO2e": float(dd["t"].sum())})
+    ovr = d.loc[d["grupp"] == ""]
+    for r in ovr.itertuples():
+        rader.append({"Grupp": "Övrigt", "Delpost": r.delpost, "t CO2e": r.t})
+    rader.append({"Grupp": "Summa", "Delpost": "Förändrad markanvändning", "t CO2e": float(d["t"].sum())})
+    return pd.DataFrame(rader)
 
 
 def karta_forlust(k: Kontext) -> dict[str, float]:

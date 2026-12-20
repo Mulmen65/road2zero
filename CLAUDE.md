@@ -185,6 +185,10 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Kartans exploaterade yta får förlorad tillväxt per ton biomassakol (`mark.tillvaxt_per_t_bio`, skogstyp `mark.karta.skog`, förval
   Blandskog, ålder `mark.karta.skogsalder`/`mark.karta_skogsalder` 40) när biomassan räknas; den följer biomassans val (utsläpp eller
   avdrag från budgeten) och bokförs under byggåren. Tallskog finns som marktyp (Skogskolmodellens tallkurva); Barrskog är granskog.
+  Användarens önskan: kol som försvinner momentant och framtida förlorat upptag ska gå att skilja åt. Delposterna börjar med gruppen
+  (`mark.MOMENTAN` "Momentan kolförlust: …", `mark.FRAMTIDA` "Framtida förlorat upptag: …"); `mark.grupp()` och `mark.uppdelning()`
+  (delsummor) används i Resultat (tabell under Delposter, kolumnen Grupp, en extra nivå i trädkartan), Indata (modulens bidrag) och
+  Excel (bladet Markanvändning, kolumnen grupp i Lång tabell). Nya markposter ska få en av grupperna.
 - **Exploaterad yta per 10 m-ruta (0.18.0):** CRB-ytor i Malmö läggs på kolkartans rutnät (`gemensamt/kolkarta.py`,
   underlag `gemensamt/data/kolkarta/` byggt av `verktyg/hamta_kolkarta.py` ur Malmo_kolkarta; bara öppna källor, aldrig trädatlasen).
   En ruta räknas när mittpunkten ligger i ytan, en gång vid överlapp, byggnader först. SOC, DOM och biomassa (urvalet Vegetation,

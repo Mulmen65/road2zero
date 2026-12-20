@@ -69,7 +69,7 @@ def test_crb_ger_markkol_i_markkategorin():
     tillvaxt = tot["bio_t"] * mark_modul.tillvaxt_per_t_bio(fb, s)
     assert tillvaxt > 0
     assert mark["t"].sum() == pytest.approx((tot["soc_t"] * 0.5 + tot["dom_t"] + tot["bio_t"]) * c2 + tillvaxt)
-    assert mark.query("delpost == 'Förlorad skogstillväxt'")["t"].sum() == pytest.approx(tillvaxt)
+    assert mark[mark["delpost"] == mark_modul.TILLVAXT]["t"].sum() == pytest.approx(tillvaxt)
     # sparas och öppnas som JSON och Excel
     assert berakna(fran_json(till_json(s), fb)).lang["t"].sum() == pytest.approx(berakna(s).lang["t"].sum())
     assert fran_excel(till_excel({"A": s}), fb)["A"]["mark"]["karta"] == s["mark"]["karta"]

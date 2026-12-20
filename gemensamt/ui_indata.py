@@ -93,6 +93,13 @@ def _bidrag(res, modulprefix: str):
     st.dataframe(t[["kategori", "delpost", "t CO2e"]].rename(columns={"kategori": "Klimatkategori", "delpost": "Delpost"}),
                  hide_index=True, width="stretch")
     st.caption(f"Summa för modulen {res.ar()[0]}–{res.ar()[-1]}: **{fmt(d['t'].sum())} t CO2e**")
+    if modulprefix.startswith("3"):
+        lang = res.lang
+        g = lang[lang["kategori"] == "Förändrad markanvändning"]
+        grp = g["delpost"].map(lambda x: mark_modul.grupp("Förändrad markanvändning", x))
+        st.caption(f"Varav **{mark_modul.MOMENTAN.lower()} {fmt(g.loc[grp == mark_modul.MOMENTAN, 't'].sum())} t CO2** "
+                   f"(kol som försvinner när ytan tas i anspråk) och **{mark_modul.FRAMTIDA.lower()} "
+                   f"{fmt(g.loc[grp == mark_modul.FRAMTIDA, 't'].sum())} t CO2** (upptag som skogen hade gjort under 50 år).")
 
 
 # ---------- 0 Projekt ----------
