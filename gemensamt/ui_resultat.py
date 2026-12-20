@@ -492,9 +492,10 @@ def forutsattningar(res):
     return fig
 
 
-def _visa(fig):
+def _visa(fig, key: str | None = None):
+    """key behövs när samma diagram visas i två flikar; Streamlit kräver annars att diagrammen är olika."""
     if fig is not None:
-        st.plotly_chart(fig, width="stretch", config=CONF)
+        st.plotly_chart(fig, width="stretch", config=CONF, key=key)
 
 
 # ---------- tabeller ----------
@@ -627,6 +628,9 @@ def visa(res):
 
     flikar = st.tabs(["Översikt", "Över tid", "Per person", "Klimatbudget", "Tabeller och export", "Källor och beräkning"])
     with flikar[0]:
+        if len(m["per_ar"]):                  # utan invånare finns inget per person att visa
+            _visa(per_person_ar(res, u, m), key="res_per_person_oversikt")
+            st.caption("Den prickade linjen är snittet för analysperioden, som väljs ovan. Ackumulerat per person finns under Per person.")
         c1, c2 = st.columns([5, 4])
         with c1:
             _visa(stapel_per_kategori(res, u))

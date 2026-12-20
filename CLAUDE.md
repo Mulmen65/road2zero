@@ -108,6 +108,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     Klimatbudget säger till när kvoten är lika fast nettot skiljer (skillnaden ligger i kategorier som inte är valda).
     Resultat i tre enheter (0.22.5, `common.TRE_ENHETER`, `delare()`, `i_enhet()`): t CO₂e för hela ytan, t per invånare vid full
     utbyggnad och kg per m² BTA, alla som summa över perioden; i resultatkorten, Jämförelse (val av enhet), Klimatbudget och Resultat.
+    0.37.0 (användarens val): diagrammet Per person och år med snittet (`ui_resultat.per_person_ar()`) visas först i Resultat → Översikt,
+    i CityScenario (Resultat per scenario) och Plan, och ligger kvar under Per person.
     0.22.6: fjärde enheten t per invånare och år (summan / personår; per år: årets invånare från 10 % av full utbyggnad) och
     reglaget Visa ett år i Jämförelse med staplar per kategori det året i vald enhet (`delare_ar()`: årets invånare, all BTA).
     0.34.0 (användarens val, ersätter 0.25.0): Byggnad och Energi ingår i alla enheter, även per invånare och per person, i tabeller

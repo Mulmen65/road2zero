@@ -81,3 +81,28 @@ def test_texten_om_enheter_foljer_0_34_0():
     """Byggnad och energi ingår i alla enheter sedan 0.34.0; CityScenarios översikt ska inte säga något annat."""
     text = (ROT / "cityscenario/streamlit_app.py").read_text(encoding="utf-8")
     assert "i stället per m² BTA" not in text and "ingår i alla enheter" in text
+
+
+def test_per_person_och_ar_visas_forst_i_resultat():
+    """0.37.0 (användarens val): utsläppen per person över tid med snittet syns direkt under Resultat per scenario, även i Plan."""
+    for app in ("cityscenario", "plan"):
+        at = AppTest.from_file(str(ROT / app / "streamlit_app.py"), default_timeout=300)
+        at.run()
+        if app == "cityscenario":
+            at.session_state["scenarier"]["A"] = _fall("varvsstaden")
+        at.radio(key="r2z_meny").set_value("resultat").run()
+        assert not at.exception, (app, at.exception)
+        titlar = [json.loads(d.proto.spec)["layout"]["title"]["text"] for d in at.get("plotly_chart")]
+        assert titlar[0].startswith("<b>Per person och år</b>"), (app, titlar)
+        assert sum(t.startswith("<b>Per person och år</b>") for t in titlar) == 2, (app, titlar)
+        texter = [a["text"] for a in json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]["annotations"]]
+        assert any(t.startswith("Snitt ") for t in texter), (app, texter)
+
+
+def test_resultat_utan_invanare():
+    """Ett område med bara kontor har inget per person att visa; sidan öppnas ändå utan fel."""
+    s = exempel()
+    s["byggnader"] = [b for b in s["byggnader"] if b["typ"] == "kontor"]
+    at = _city(A=s)
+    at.radio(key="r2z_meny").set_value("resultat").run()
+    assert not at.exception, at.exception
