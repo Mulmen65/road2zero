@@ -140,7 +140,7 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
     visa_deso = v1.toggle("Visa DeSO-gränser", value=False, key=k("geo_visadeso"),
                           help="Tänd gränserna för att välja DeSO genom att klicka i kartan.")
     lagerval = v2.selectbox("Kolet i marken (10 m-rutor)", list(KARTLAGER), format_func=KARTLAGER.get, key=k("geo_kartlager"),
-                            disabled=not (ytor and kolkarta.finns()),
+                            disabled=not (ytor and kolkarta.nagot_utdrag()),
                             help="Kolförrådet runt de exploaterade ytorna i percentilklasser, som Malmö kolkarta.")
     lagerval = giltigt(lagerval, list(KARTLAGER), "", KARTLAGER.get)
     visade = [aktiv] if aktiv else []
@@ -162,7 +162,7 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
         text += "Exploaterade ytor ur CRB-filen; byggnader fylls tätare än anläggningsytor. "
     if bild:
         text += ("Kolet i marken: " + kalla_text("SLU_MARKKOL2023") + " och " + kalla_text("SLU_SGD2") +
-                 ", klasser efter percentiler bland Malmös landrutor. ")
+                 f", klasser efter percentiler bland landrutorna i utdraget för {bild.get('omrade', 'Malmö')}. ")
     if visa_deso:
         text += ("DeSO-gränser: " + kalla_text("SCB_DESO2025") + ", förenklade till cirka 5 m. "
                  "Håll muspekaren över ett område för invånare, hushåll och bilinnehav 2024.")

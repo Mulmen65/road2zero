@@ -1,7 +1,10 @@
-"""Kolförrådet i marken per 10 m-ruta (Malmö) och DeSO-uppgifter för hushållens bilar, utan Streamlit.
+"""Kolförrådet i marken per 10 m-ruta och DeSO-uppgifter för hushållens bilar (Malmö), utan Streamlit.
 
-Underlaget i data/kolkarta/ byggs av verktyg/hamta_kolkarta.py. En ruta räknas till en yta när rutans mittpunkt
-ligger i ytan, och varje ruta räknas en gång även när ytor överlappar.
+Underlaget är ett eller flera utdrag. Malmös ligger i data/kolkarta/ (byggt av verktyg/hamta_kolkarta.py) och fler
+områden i undermappar, data/kolkarta/<område>/ (byggda av verktyg/kolkarta_omrade.py ur öppna källor). Ett utdrag är
+antingen ett enda rutnät eller delat i plattor (undermappar med samma filer), så att bara de plattor som en yta
+berör läses. En ruta räknas till en yta när rutans mittpunkt ligger i ytan, och varje ruta räknas en gång även när
+ytor överlappar. Varje yta räknas i de utdrag den ligger i; utdragen överlappar inte.
 """
 from __future__ import annotations
 
@@ -63,10 +66,56 @@ def bak(N, E):
 
 # ---------- underlaget ----------
 def finns(mapp: Path = MAPP) -> bool:
+    """Malmöutdraget (eller ett angivet utdrag) finns."""
     return (mapp / "kolkarta.json").exists()
 
 
-@lru_cache(maxsize=2)
+def utdrag() -> list[Path]:
+    """Alla utdrag: Malmö först, sedan undermapparna i bokstavsordning."""
+    ut = [MAPP] if finns(MAPP) else []
+    if MAPP.is_dir():
+        ut += sorted(p for p in MAPP.iterdir() if p.is_dir() and finns(p))
+    return ut
+
+
+def nagot_utdrag() -> bool:
+    return bool(utdrag())
+
+
+@lru_cache(maxsize=None)
+def meta(mapp: Path) -> dict:
+    """Utdragets kolkarta.json utan pixlar."""
+    return json.loads((mapp / "kolkarta.json").read_text(encoding="utf-8"))
+
+
+def omrade(mapp: Path) -> str:
+    return meta(mapp).get("omrade", "Malmö")
+
+
+def plattor(mapp: Path) -> list[tuple[Path, tuple[float, float, float, float]]]:
+    """Utdragets rutnät som (mapp, (E0, N0, E1, N1)) i SWEREF 99 TM; ett odelat utdrag är en enda platta."""
+    m = meta(mapp)
+    c = m["cell"]
+    lista = m.get("plattor") or [{"mapp": "", "x0": m["x0"], "y0": m["y0"], "bredd": m["bredd"], "hojd": m["hojd"]}]
+    return [(mapp / p["mapp"] if p["mapp"] else mapp, (p["x0"], p["y0"] - p["hojd"] * c, p["x0"] + p["bredd"] * c, p["y0"]))
+            for p in lista]
+
+
+def _omfang(geom: dict) -> tuple[float, float, float, float] | None:
+    """Geometrins utbredning (E0, N0, E1, N1) i SWEREF 99 TM."""
+    pts = [p for r in _ringar(geom) for p in r]
+    if not pts:
+        return None
+    a = np.asarray(pts, dtype=float)
+    N, E = fram(a[:, 1], a[:, 0])
+    return float(E.min()), float(N.min()), float(E.max()), float(N.max())
+
+
+def _overlappar(a, b, marginal: float = 10.0) -> bool:
+    return a is not None and not (a[2] < b[0] - marginal or a[0] > b[2] + marginal or a[3] < b[1] - marginal or a[1] > b[3] + marginal)
+
+
+@lru_cache(maxsize=12)
 def ladda(mapp: Path = MAPP) -> dict:
     m = json.loads((mapp / "kolkarta.json").read_text(encoding="utf-8"))
     H, W = m["hojd"], m["bredd"]
@@ -154,13 +203,39 @@ def deso_tabell(m: dict | None = None) -> list[dict]:
 def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict | None = None) -> dict | None:
     """Lägger kolförrådet ur kartan (soc_t, dom_t, bio_t, ha) på CRB-raderna. Returnerar summan, eller None när
     underlaget saknas. Ytor utanför kartans utsnitt får 0 ha och räknas med de vanliga markövergångarna."""
-    if not finns() and m is None:
+    noll = {"soc_t": 0.0, "dom_t": 0.0, "bio_t": 0.0, "ha": 0.0}
+    if m is not None:
+        per, alla = ytor([(i, g) for i, _, g in geometrier], m)
+        for r in rader:
+            r.update(per.get(r["id"], noll))
+        return pooler(alla, m)
+    if not utdrag():
         return None
-    m = m or ladda()
-    per, alla = ytor([(i, g) for i, _, g in geometrier], m)
+    objekt = [(i, g) for i, _, g in geometrier]
+    omf = [_omfang(g) for _, g in objekt]
+    per_tot: dict = {}
+    tot = None
+    for mapp in utdrag():
+        for pm, ram in plattor(mapp):
+            del_ = [o for o, b in zip(objekt, omf) if _overlappar(b, ram)]
+            if not del_:
+                continue
+            mm = ladda(pm)
+            per, alla = ytor(del_, mm)
+            if not len(alla):
+                continue
+            for k_, v in per.items():
+                if v["ha"]:
+                    per_tot[k_] = _summa(per_tot.get(k_), v)
+            tot = _summa(tot, pooler(alla, mm))
     for r in rader:
-        r.update(per.get(r["id"], {"soc_t": 0.0, "dom_t": 0.0, "bio_t": 0.0, "ha": 0.0}))
-    return pooler(alla, m)
+        r.update(per_tot.get(r["id"], noll))
+    return tot or dict(noll)
+
+
+def _summa(a: dict | None, b: dict) -> dict:
+    """Summan av två kolförråd; med bara ett blir det oförändrat (samma tal som med ett enda utdrag)."""
+    return dict(b) if a is None else {k_: a[k_] + b[k_] for k_ in b}
 
 
 # ---------- kartlager ----------
@@ -178,10 +253,13 @@ def _varden(pool: str, m: dict) -> np.ndarray:
     return m[pool].astype(np.float32) / 10
 
 
-@lru_cache(maxsize=8)
-def klassgranser(pool: str) -> tuple[float, ...]:
-    """Percentilgränser (5, 25, 50, 75 och 95 %) bland Malmös landrutor med värde > 0, som kolkartans percentilkarta."""
-    m = ladda()
+@lru_cache(maxsize=32)
+def klassgranser(pool: str, mapp: Path = MAPP) -> tuple[float, ...]:
+    """Percentilgränser (5, 25, 50, 75 och 95 %) bland utdragets landrutor med värde > 0, som kolkartans percentilkarta.
+    Ett utdrag i plattor har gränserna räknade när det byggdes (klassgranser i kolkarta.json)."""
+    if "klassgranser" in meta(mapp):
+        return tuple(meta(mapp)["klassgranser"][pool])
+    m = ladda(mapp)
     v = _varden(pool, m)[m["land"]]
     v = v[v > 0]
     q = np.quantile(v, PCT, method="closest_observation")
@@ -190,13 +268,28 @@ def klassgranser(pool: str) -> tuple[float, ...]:
     return tuple(round(float(x), 1) for x in q)
 
 
+def _valj_utdrag(ram: tuple[float, float, float, float]) -> Path | None:
+    """Utdraget som täcker mest av ramen (E0, N0, E1, N1); None om inget överlappar."""
+    bast, yta_ = None, 0.0
+    for mapp in utdrag():
+        s = 0.0
+        for _, b in plattor(mapp):
+            dx = min(ram[2], b[2]) - max(ram[0], b[0])
+            dy = min(ram[3], b[3]) - max(ram[1], b[1])
+            if dx > 0 and dy > 0:
+                s += dx * dy
+        if s > yta_:
+            bast, yta_ = mapp, s
+    return bast
+
+
 def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: dict | None = None) -> dict | None:
-    """PNG (data-URI) i WGS 84 över ytornas utbredning plus marginal, färgad i percentilklasser. None utanför kartan."""
+    """PNG (data-URI) i WGS 84 över ytornas utbredning plus marginal, färgad i percentilklasser för det utdrag som
+    ytorna ligger i. None utanför alla utdrag."""
     import base64
     import io
 
     from PIL import Image
-    m = m or ladda()
     lon, lat = [], []
     for g in ytor_geojson:
         for r in _ringar(g):
@@ -204,7 +297,6 @@ def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: 
                 lon.append(p[0]); lat.append(p[1])
     if not lon:
         return None
-    N0, E0 = fram(min(lat), min(lon)); N1, E1 = fram(max(lat), max(lon))
     dlat = marginal_m / 111320
     dlon = marginal_m / (111320 * math.cos(math.radians((min(lat) + max(lat)) / 2)))
     la0, la1, lo0, lo1 = min(lat) - dlat, max(lat) + dlat, min(lon) - dlon, max(lon) + dlon
@@ -213,15 +305,38 @@ def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: 
     w = int(min(1400, max(50, (lo1 - lo0) * 111320 * math.cos(math.radians(la0)) / 4)))
     LA, LO = np.meshgrid(np.linspace(la1, la0, h), np.linspace(lo0, lo1, w), indexing="ij")
     N, E = fram(LA, LO)
-    c = ((E - m["x0"]) // m["cell"]).astype(np.int64)
-    r = ((m["y0"] - N) // m["cell"]).astype(np.int64)
-    inne = (c >= 0) & (c < m["bredd"]) & (r >= 0) & (r < m["hojd"])
-    if not inne.any():
-        return None
-    rc, cc = np.clip(r, 0, m["hojd"] - 1), np.clip(c, 0, m["bredd"] - 1)
-    v = _varden(pool, m)[rc, cc]
-    land = m["land"][rc, cc] & inne
-    gr = klassgranser(pool)
+    mapp, namn = MAPP, "Malmö"
+    if m is None:
+        mapp = _valj_utdrag((float(E.min()), float(N.min()), float(E.max()), float(N.max())))
+        if mapp is None:
+            return None
+        namn = omrade(mapp)
+        delar = [pm for pm, b in plattor(mapp) if _overlappar((float(E.min()), float(N.min()), float(E.max()), float(N.max())), b, 0)]
+        if len(plattor(mapp)) == 1:
+            m = ladda(plattor(mapp)[0][0])
+    if m is not None:
+        c = ((E - m["x0"]) // m["cell"]).astype(np.int64)
+        r = ((m["y0"] - N) // m["cell"]).astype(np.int64)
+        inne = (c >= 0) & (c < m["bredd"]) & (r >= 0) & (r < m["hojd"])
+        if not inne.any():
+            return None
+        rc, cc = np.clip(r, 0, m["hojd"] - 1), np.clip(c, 0, m["bredd"] - 1)
+        v = _varden(pool, m)[rc, cc]
+        land = m["land"][rc, cc] & inne
+    else:                                    # utdrag i plattor: varje bildpunkt hämtas ur plattan den ligger i
+        v = np.zeros((h, w), dtype=np.float32)
+        land = np.zeros((h, w), dtype=bool)
+        for pm in delar:
+            mm = ladda(pm)
+            c = ((E - mm["x0"]) // mm["cell"]).astype(np.int64)
+            r = ((mm["y0"] - N) // mm["cell"]).astype(np.int64)
+            inne = (c >= 0) & (c < mm["bredd"]) & (r >= 0) & (r < mm["hojd"])
+            if inne.any():
+                v[inne] = _varden(pool, mm)[r[inne], c[inne]]
+                land[inne] = mm["land"][r[inne], c[inne]]
+        if not land.any():
+            return None
+    gr = klassgranser(pool, mapp)
     klass = np.searchsorted(np.asarray(gr), v, side="left")
     farg = np.array([[int(f[i:i + 2], 16) for i in (1, 3, 5)] for f in KLASSFARG], dtype=np.uint8)
     rgba = np.zeros((h, w, 4), dtype=np.uint8)
@@ -230,7 +345,7 @@ def rasterbild(pool: str, ytor_geojson: list[dict], marginal_m: float = 250, m: 
     buf = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(buf, "PNG")
     return {"url": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii"),
-            "granser": [[la0, lo0], [la1, lo1]], "klasser": gr, "farger": KLASSFARG, "namn": POOLER[pool]}
+            "granser": [[la0, lo0], [la1, lo1]], "klasser": gr, "farger": KLASSFARG, "namn": POOLER[pool], "omrade": namn}
 
 
 # ---------- läge och hushållens bilar (Malmö), som kolkartans flik Kol och vägtrafik ----------
