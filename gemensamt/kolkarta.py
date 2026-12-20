@@ -164,13 +164,16 @@ def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict |
 
 
 # ---------- kartlager ----------
-POOLER = {"soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa (Vegetation)", "kol": "Markkol och DOM"}
+POOLER = {"soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biogent kol (biomassa)", "kol": "Markkol och DOM",
+          "tot": "Totalt (markkol, DOM och biomassa)"}
 PCT = (0.05, 0.25, 0.5, 0.75, 0.95)
 KLASSFARG = ("#f1eedc", "#cfdca5", "#a3c98a", "#7fb77e", "#2f8a6a", "#1b4f5c")   # kolkartans gröna skala, låg → hög
 
 
 def _varden(pool: str, m: dict) -> np.ndarray:
-    """t C/ha per 10 m-ruta för poolen (biomassan efter takandel)."""
+    """t C/ha per 10 m-ruta för poolen (biomassan efter takandel). kol = markkol och DOM, tot = kol och biomassan."""
+    if pool == "tot":
+        return _varden("kol", m) + _varden("bio", m)
     if pool == "kol":
         return (m["soc"].astype(np.float32) + m["dom"]) / 10
     if pool == "bio":
