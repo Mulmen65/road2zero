@@ -257,11 +257,20 @@ def _varden(pool: str, m: dict) -> np.ndarray:
 def klassgranser(pool: str, mapp: Path = MAPP) -> tuple[float, ...]:
     """Percentilgränser (5, 25, 50, 75 och 95 %) bland utdragets landrutor med värde > 0, som kolkartans percentilkarta.
     Ett utdrag i plattor har gränserna räknade när det byggdes (klassgranser i kolkarta.json)."""
-    if "klassgranser" in meta(mapp):
-        return tuple(meta(mapp)["klassgranser"][pool])
-    m = ladda(mapp)
-    v = _varden(pool, m)[m["land"]]
-    v = v[v > 0]
+    sparade = meta(mapp).get("klassgranser") or {}
+    if pool in sparade:
+        return tuple(sparade[pool])
+    if "plattor" in meta(mapp):            # pool som saknas i de sparade gränserna: räknas ur alla plattor
+        delar = []
+        for pm, _ in plattor(mapp):
+            mm = ladda(pm)
+            x = _varden(pool, mm)[mm["land"]]
+            delar.append(x[x > 0])
+        v = np.concatenate(delar)
+    else:
+        m = ladda(mapp)
+        v = _varden(pool, m)[m["land"]]
+        v = v[v > 0]
     q = np.quantile(v, PCT, method="closest_observation")
     if len(np.unique(q)) < len(q):        # SLU:s markkol är klassad, så percentilerna sammanfaller: lika steg mellan 5 och 95 %
         q = np.linspace(q[0], q[-1], len(PCT))

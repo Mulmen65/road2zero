@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gemensamt.kolkarta import PCT, POOLER, fram  # noqa: E402
+from gemensamt.kolkarta import PCT, POOLER, _varden, fram  # noqa: E402
 
 DATA = Path(__file__).resolve().parents[1] / "gemensamt" / "data"
 PLATTA = 1000                     # rutor per platta och led
@@ -272,11 +272,10 @@ def bygg(id_: str, namn: str, kommun: str, bbox, kalla: Path, ut_rot: Path = DAT
                 {"crs": "EPSG:3006", "x0": x0, "y0": y0, "cell": 10, "bredd": w, "hojd": h, "omrade": namn, "deso": []},
                 ensure_ascii=False), encoding="utf-8")
             plattor.append({"mapp": pm, "x0": x0, "y0": y0, "bredd": w, "hojd": h})
-            # värden per landruta till percentilerna, samma regler som kolkarta._varden
-            v = {"soc": soc / 10, "dom": dom / 10, "bio": bio.astype(np.float32) * (100 - tak.astype(np.float32)) / 1000,
-                 "kol": (soc.astype(np.float32) + dom) / 10}
+            # värden per landruta till percentilerna, med kolkarta._varden så att alla kartlager får gränser
+            platta = {"soc": soc, "dom": dom, "bio": bio, "tak": tak}
             for p in POOLER:
-                x = v[p][land].astype(np.float32)
+                x = _varden(p, platta)[land].astype(np.float32)
                 samp[p].append(x[x > 0])
             summa["soc"] += int(soc.astype(np.int64).sum()); summa["dom"] += int(dom.astype(np.int64).sum())
             summa["bio"] += int((bio.astype(np.int64) * (100 - tak.astype(np.int64))).sum())

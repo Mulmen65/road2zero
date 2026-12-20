@@ -151,3 +151,14 @@ def test_gavle_bomhus_far_markkol_ur_gavle():
     m = kolkarta.meta(GAVLE)
     assert m["kalibrering"] is None and m["kommunkod"] == "2180"
     assert all((GAVLE / p["mapp"] / "soc.bin.gz").exists() for p in m["plattor"])
+
+
+def test_klassgranser_for_pool_som_saknas_i_sparade(tva_utdrag, monkeypatch):
+    """Ett nytt kartlager (pool) som saknas i ett plattat utdrags sparade gränser räknas ur plattorna i stället för att fela."""
+    prov = tva_utdrag / "prov"
+    monkeypatch.setitem(kolkarta.POOLER, "provpool", "Prov")
+    monkeypatch.setattr(kolkarta, "_varden", lambda pool, m, _v=kolkarta._varden: _v("soc" if pool == "provpool" else pool, m))
+    kolkarta.klassgranser.cache_clear()
+    gr = kolkarta.klassgranser("provpool", prov)
+    assert len(gr) == 5 and gr[0] == 50.0 and gr[-1] == 60.0
+    kolkarta.klassgranser.cache_clear()
