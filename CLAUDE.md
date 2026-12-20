@@ -178,6 +178,13 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
   Våtmark och befintlig bebyggelse ingår inte.
+  0.38.0 (användarens val): förlorad skogstillväxt räknas alltid över 50 år (`mark.horisont` låst; egna värden tas bort i
+  `fran_json()` och används inte). Posten Förändrad markanvändning är korrekt för både marken och skogen: kolförlusten (förrådet år 0)
+  redovisas per pool (Markkol (SOC), Förna och död ved (DOM), Biomassa), också för markövergångar, och delposten Förlorad skogstillväxt
+  (ekosystemets ökning år 0–50 enligt Skogskolmodellen, för den andel av träden som tas bort) bredvid; de två överlappar inte.
+  Kartans exploaterade yta får förlorad tillväxt per ton biomassakol (`mark.tillvaxt_per_t_bio`, skogstyp `mark.karta.skog`, förval
+  Blandskog, ålder `mark.karta.skogsalder`/`mark.karta_skogsalder` 40) när biomassan räknas; den följer biomassans val (utsläpp eller
+  avdrag från budgeten) och bokförs under byggåren. Tallskog finns som marktyp (Skogskolmodellens tallkurva); Barrskog är granskog.
 - **Exploaterad yta per 10 m-ruta (0.18.0):** CRB-ytor i Malmö läggs på kolkartans rutnät (`gemensamt/kolkarta.py`,
   underlag `gemensamt/data/kolkarta/` byggt av `verktyg/hamta_kolkarta.py` ur Malmo_kolkarta; bara öppna källor, aldrig trädatlasen).
   En ruta räknas när mittpunkten ligger i ytan, en gång vid överlapp, byggnader först. SOC, DOM och biomassa (urvalet Vegetation,

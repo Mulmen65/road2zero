@@ -319,6 +319,7 @@ def fran_json(text: str, fb: Faktabibliotek | None = None) -> dict:
     for nyckel in ("elbilsandel", "effektivisering"):
         data["mobilitet"].pop(nyckel, None)
     data["fjarrvarme"].pop("kurva", None)
+    (data.get("parametrar") or {}).pop("mark.horisont", None)    # låst till 50 år (användarens val)
     varme = data["fjarrvarme"]
     varme["bana"] = fjv_val(fb, data)
     if utan_elval:

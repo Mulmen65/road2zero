@@ -42,7 +42,10 @@ def test_biomassa_dras_fran_budgeten():
     s["mark"]["karta"] = {"bio": "budget", "ytor": [{"id": "0", "grupp": "g", "klass": "byggnad", "start": 2028, "slut": 2029,
                                                     "soc_t": 10.0, "dom_t": 1.0, "bio_t": 4.0, "ha": 1.0}]}
     o = ob.berakna(berakna(s), fb)
-    assert o["avdrag_t"] == pytest.approx(4.0 * fb.param("allm.c_till_co2"))
+    # biomassan och trädens förlorade tillväxt under 50 år dras från budgeten; utsläppen räknar ingen av dem
+    from road2zero.modules.mark import tillvaxt_per_t_bio
+    assert o["avdrag_t"] == pytest.approx(4.0 * (fb.param("allm.c_till_co2") + tillvaxt_per_t_bio(fb, s)))
+    assert berakna(s).lang.query("delpost == 'Förlorad skogstillväxt'").empty
 
 
 def test_alla_kategorier_med_egna_andelar():
