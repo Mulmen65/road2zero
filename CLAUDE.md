@@ -200,6 +200,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland Malmös landrutor; lika steg
   mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler). Malmös DeSO är klippta mot land (0.22.2,
   `gemensamt/data/kolkarta/deso_land.json` ur kolkartans deso.geojson; `geodata.data()` byter ringarna), så att gränserna inte går ut i havet.
+  0.38.1 (användarens önskan): lagren Markkol och DOM (`kol`), Biogent kol (biomassa) (`bio`) och Totalt (`tot` = kol + bio) först i
+  rullistan, sedan SOC och DOM var för sig; varje lager har egna percentilgränser. Rutan på kartan visar också totalen. Visar bara förrådet;
+  beräkningen och biomassans val (`mark.karta.bio`) påverkas inte.
 - **Hushållens bilar (0.20.0):** `mobilitet.bilmetod` kommun | modell | deso | ptal | egen och `mobilitet.kmmetod` kommun | deso | egen.
   Gränssnittet räknar fram `bilar_per_hushall` och `km_per_bil` (motorn oförändrad). Modell = kolkartans WLS över Malmös 209 DeSO
   (ln hushåll/ha + km från hushållsviktad mittpunkt till Malmö C, vikt hushåll, klämd till min–max; `kolkarta.bilmodell`), täthet =
