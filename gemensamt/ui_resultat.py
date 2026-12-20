@@ -17,6 +17,7 @@ from plotly.subplots import make_subplots
 from road2zero.algoritmer import ALGORITMER
 from road2zero.kontext import Kontext
 from road2zero.konstanter import FARG, KATEGORI_NAMN, NIVA, NIVA_INNEHALL, NIVA_NAMN
+from road2zero.modules import mark as mark_modul
 from road2zero.modules.budget import andel_per_person, global_gt
 from road2zero.modules.mobilitet import mix_for_ar
 from road2zero.scenario import till_json
@@ -151,11 +152,18 @@ def tradkarta(res, u: Urval):
     if d.empty:
         return None
     kat = d.groupby("kategori")["t"].sum()
-    ids = list(kat.index) + [f"{r.kategori}/{r.delpost}" for r in d.itertuples()]
+    # markposten får en nivå till: momentan kolförlust och framtida förlorat upptag
+    d["grupp"] = [mark_modul.grupp(r.kategori, r.delpost) for r in d.itertuples()]
+    g = d[d["grupp"] != ""].groupby(["kategori", "grupp"], as_index=False)["t"].sum()
+    ids = list(kat.index) + [f"{r.kategori}/{r.grupp}" for r in g.itertuples()] + \
+        [f"{r.kategori}/{r.grupp + '/' if r.grupp else ''}{r.delpost}" for r in d.itertuples()]
+    labels = list(kat.index) + list(g["grupp"]) + [r.delpost.split(": ", 1)[-1] if r.grupp else r.delpost for r in d.itertuples()]
+    parents = [""] * len(kat) + list(g["kategori"]) + [f"{r.kategori}/{r.grupp}" if r.grupp else r.kategori for r in d.itertuples()]
     fig = go.Figure(go.Treemap(
-        ids=ids, labels=list(kat.index) + list(d["delpost"]), parents=[""] * len(kat) + list(d["kategori"]),
-        values=list(kat.values) + list(d["t"]), branchvalues="total",
-        marker=dict(colors=[FARG[c] for c in kat.index] + [rgba(FARG[c], 0.72) for c in d["kategori"]], line=dict(color=SURF, width=2)),
+        ids=ids, labels=labels, parents=parents,
+        values=list(kat.values) + list(g["t"]) + list(d["t"]), branchvalues="total",
+        marker=dict(colors=[FARG[c] for c in kat.index] + [rgba(FARG[c], 0.86) for c in g["kategori"]]
+                    + [rgba(FARG[c], 0.72) for c in d["kategori"]], line=dict(color=SURF, width=2)),
         texttemplate="<b>%{label}</b><br>%{value:,.0f} t<br>%{percentRoot:.0%}", hovertemplate="%{label}<br>%{value:,.0f} t CO2e · %{percentRoot:.1%} av allt<extra></extra>",
         tiling=dict(pad=2), pathbar=dict(visible=True), root=dict(color=SURF)))
     fig = layout(fig, "Vad utsläppen består av", "Klimatkategorier och delposter, bara utsläpp · klicka på en ruta för att zooma", 520, yt=None)
@@ -541,11 +549,18 @@ def tabell_per_ar(res, u: Urval, enhet: str) -> pd.DataFrame:
 
 def tabell_delposter(res, u: Urval) -> pd.DataFrame:
     d = u.lang.groupby(["kategori", "delpost", "modul"], as_index=False)["t"].sum()
+    d["grupp"] = [mark_modul.grupp(r.kategori, r.delpost) for r in d.itertuples()]
     d["kategori"] = pd.Categorical(d["kategori"], KATEGORI_NAMN, ordered=True)
-    d = d.sort_values(["kategori", "t"], ascending=[True, False])
+    d = d.sort_values(["kategori", "grupp", "t"], ascending=[True, True, False])
     personar = res.personar()
     d["t per person och år"] = d["t"] / personar if personar else None
-    return d.rename(columns={"kategori": "Klimatkategori", "delpost": "Delpost", "modul": "Indatamodul", "t": "t CO2e"})
+    return d[["kategori", "grupp", "delpost", "modul", "t", "t per person och år"]].rename(columns={
+        "kategori": "Klimatkategori", "grupp": "Grupp", "delpost": "Delpost", "modul": "Indatamodul", "t": "t CO2e"})
+
+
+def tabell_mark(u: Urval) -> pd.DataFrame:
+    """Förändrad markanvändning med delsummor: momentan kolförlust och framtida förlorat upptag."""
+    return mark_modul.uppdelning(u.lang)
 
 
 def excel(res, urval: dict[str, pd.DataFrame]) -> bytes:
@@ -556,7 +571,10 @@ def excel(res, urval: dict[str, pd.DataFrame]) -> bytes:
         p = res.per_ar_och_kategori()
         n = res.netto_per_niva().set_index("ar")
         pd.concat([p, n.rename(columns={"niva1": "Netto nivå 1", "niva2": "Netto nivå 2", "niva3": "Netto nivå 3"})], axis=1).to_excel(w, sheet_name="Alla kategorier per år")
-        res.lang.sort_values(["ar", "kategori"]).to_excel(w, sheet_name="Lång tabell", index=False)
+        lang = res.lang.sort_values(["ar", "kategori"]).copy()
+        lang.insert(2, "grupp", [mark_modul.grupp(r.kategori, r.delpost) for r in lang.itertuples()])
+        lang.to_excel(w, sheet_name="Lång tabell", index=False)
+        mark_modul.uppdelning(res.lang).to_excel(w, sheet_name="Markanvändning", index=False)
         res.budget["tabell"].to_excel(w, sheet_name="Klimatbudget", index=False)
         res.spar.to_excel(w, sheet_name="Mellanled", index=False)
         if not res.utanfor.empty:
@@ -697,6 +715,13 @@ def visa(res):
         dp = dp.round({"t CO2e": 1, "t per person och år": 3})
         st.dataframe(dp, hide_index=True, width="stretch", column_config={"t CO2e": st.column_config.NumberColumn(format="localized"),
                                                                           "t per person och år": st.column_config.NumberColumn(format="localized")})
+        mt = tabell_mark(u)
+        if len(mt) > 1:
+            st.markdown("##### Förändrad markanvändning: momentan kolförlust och framtida förlorat upptag")
+            st.dataframe(mt.round({"t CO2e": 1}), hide_index=True, width="stretch",
+                         column_config={"t CO2e": st.column_config.NumberColumn(format="localized")})
+            st.caption("Momentan kolförlust är kolet i marken och träden som försvinner när ytan tas i anspråk. Framtida förlorat "
+                       "upptag är det som skogen hade tagit upp under de följande 50 åren. De överlappar inte.")
         urval = {"Per kategori": tk, f"Per år ({enhet})": tab, "Delposter": dp}
         c1, c2 = st.columns(2)
         c1.download_button("Ladda ned tabellen per år (CSV)", tab.to_csv(sep=";", decimal=",").encode("utf-8-sig"),

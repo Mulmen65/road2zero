@@ -94,13 +94,15 @@ def karta_info(scen: dict, namn: str) -> str:
     ha = sum(float(y["ha"]) for y in ytor)
     forl = sum(t[p] * andel[p] for p in t) * c2
     rad = "".join(f"<tr><td>{n}</td><td>{fmt(t[p])} t C</td></tr>" for p, n in
-                  (("soc", "Markkol (SOC)"), ("dom", "Förna och död ved"), ("bio", "Biomassa")))
+                  (("soc", "Markkol (SOC)"), ("dom", "Förna och död ved"), ("bio", "Biogent kol (biomassa)")))
+    rad += f"<tr><td><b>Totalt</b></td><td><b>{fmt(sum(t.values()))} t C</b></td></tr>"
     return (f"<h4>{namn} · exploaterad yta</h4><div class='tal'>{fmt(ha, 1)} ha</div><table>{rad}</table>"
             f"<h4 style='margin-top:6px'>Förloras</h4><div class='tal'>{fmt(forl)} t CO₂</div>")
 
 
-KARTLAGER = {"": "Inget", "soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)", "bio": "Biomassa (Vegetation)",
-             "kol": "Markkol och DOM"}
+# Valen i rullistan: de tre sammanfattande lagren först, sedan poolerna var för sig. Nycklarna är fasta (sparade visningsval).
+KARTLAGER = {"": "Inget", "kol": "Markkol och DOM", "bio": "Biogent kol (biomassa)", "tot": "Totalt (markkol, DOM och biomassa)",
+             "soc": "Markkol (SOC)", "dom": "Förna och död ved (DOM)"}
 
 
 def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", nyckel: str = "karta_omrade",

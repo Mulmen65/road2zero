@@ -103,16 +103,21 @@ ALGORITMER = [
         "modul": "3 Förändrad markanvändning",
         "kod": "road2zero/modules/mark.py",
         "text": "Kolförlust per pool när mark tas i anspråk. Skog räknas med Skogskolmodellen 10.4: kolförråd i befintlig skog per trädslag och ålder, "
-                "förlorat framtida upptag över 50 år och upptag i ny skog. Öppen mark har förifyllda kolförråd per pool med källa: åker enligt Mark- och grödoinventeringen, gräsmark och urban grönyta enligt SLU. Användaren kan ändra alla värden.",
+                "förlorad skogstillväxt (upptaget som skogen hade gjort under 50 år, låst horisont) och upptag i ny skog. Kolförlusten redovisas per pool "
+                "(markkol, förna och död ved, biomassa) och den förlorade tillväxten som egen delpost; de överlappar inte, eftersom förlusten är förrådet år 0 "
+                "och tillväxten ökningen år 0–50. I kartans exploaterade yta räknas den förlorade tillväxten per ton biomassakol som tas bort, "
+                "med Skogskolmodellens kurva för vald skogstyp och ålder, och följer biomassans val (utsläpp eller avdrag från budgeten). Öppen mark har förifyllda kolförråd per pool med källa: åker enligt Mark- och grödoinventeringen, gräsmark och urban grönyta enligt SLU. Användaren kan ändra alla värden.",
         "formler": [
             r"E_{\mathrm{förlust}} = \mathrm{ha} \cdot \sum_{p \in \{SOC, DOM, bio\}} C_p \cdot (1 - b_p) \cdot \tfrac{44}{12}",
-            r"E_{\mathrm{förlorat}} = \mathrm{ha} \cdot (1-b_{\mathrm{bio}}) \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}}",
+            r"E_{\mathrm{tillväxt}} = \mathrm{ha} \cdot (1-b_{\mathrm{bio}}) \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}}",
+            r"E_{\mathrm{tillväxt}}^{\mathrm{karta}} = C_{\mathrm{bio}} \cdot f_{\mathrm{bio}} \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}} / (C^{\mathrm{Skogskol}}_{0} \cdot a_{\mathrm{bio}})",
             r"U_{\mathrm{ny\,skog}}(t) = -\mathrm{ha} \cdot u^{\mathrm{Skogskol}}(t - t_0 + 1)",
             r"U_{\mathrm{förgröning}}(t) = -A \cdot 0{,}07 \cdot \left(1 - 0{,}9 \cdot \tfrac{\min(t-t_0, 40)}{40}\right) / 1000",
         ],
         "steg": ["Slå upp kolförråd per pool (eget värde, Skogskolmodellen eller förifyllt värde).", "Bevarad andel per pool enligt markanvändning.",
                  "Ny skog och förgröning bokförs som negativa utsläpp."],
         "parametrar": ["allm.c_till_co2", "mark.horisont", "mark.skog_andel_soc", "mark.skog_andel_dom", "mark.skog_andel_bio",
+                       "mark.karta_skogsalder",
                        "mark.forgroning_start", "mark.forgroning_mattnad", "mark.forgroning_ar"],
         "tabeller": ["markpooler", "bevarande", "skogskol_kurvbibliotek"],
     },

@@ -104,7 +104,7 @@ ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvänd
 förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
 under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
 
-**Kolet i marken (Gävle och fler områden, 0.38.0):** kolkartan kan ha fler utdrag än Malmö. Gävle kommun finns i
+**Kolet i marken (Gävle och fler områden, 0.39.0):** kolkartan kan ha fler utdrag än Malmö. Gävle kommun finns i
 `gemensamt/data/kolkarta/gavle/`, delat i plattor om 10 × 10 km (bara de plattor som en yta berör läses). Varje CRB-yta räknas
 i det utdrag den ligger i; ytor utanför alla utdrag räknas med markövergångar som förut. Gävle bygger på öppna källor med
 samma regler som Malmö: SLU:s markkolskartor 2023 (Gävleborgs länsfil, södra delen ur Uppsala läns), SGD2_BIO × 0,47 i urvalet

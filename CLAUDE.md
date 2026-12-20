@@ -178,13 +178,24 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
   Våtmark och befintlig bebyggelse ingår inte.
+  0.38.0 (användarens val): förlorad skogstillväxt räknas alltid över 50 år (`mark.horisont` låst; egna värden tas bort i
+  `fran_json()` och används inte). Posten Förändrad markanvändning är korrekt för både marken och skogen: kolförlusten (förrådet år 0)
+  redovisas per pool (Markkol (SOC), Förna och död ved (DOM), Biomassa), också för markövergångar, och delposten Förlorad skogstillväxt
+  (ekosystemets ökning år 0–50 enligt Skogskolmodellen, för den andel av träden som tas bort) bredvid; de två överlappar inte.
+  Kartans exploaterade yta får förlorad tillväxt per ton biomassakol (`mark.tillvaxt_per_t_bio`, skogstyp `mark.karta.skog`, förval
+  Blandskog, ålder `mark.karta.skogsalder`/`mark.karta_skogsalder` 40) när biomassan räknas; den följer biomassans val (utsläpp eller
+  avdrag från budgeten) och bokförs under byggåren. Tallskog finns som marktyp (Skogskolmodellens tallkurva); Barrskog är granskog.
+  Användarens önskan: kol som försvinner momentant och framtida förlorat upptag ska gå att skilja åt. Delposterna börjar med gruppen
+  (`mark.MOMENTAN` "Momentan kolförlust: …", `mark.FRAMTIDA` "Framtida förlorat upptag: …"); `mark.grupp()` och `mark.uppdelning()`
+  (delsummor) används i Resultat (tabell under Delposter, kolumnen Grupp, en extra nivå i trädkartan), Indata (modulens bidrag) och
+  Excel (bladet Markanvändning, kolumnen grupp i Lång tabell). Nya markposter ska få en av grupperna.
 - **Exploaterad yta per 10 m-ruta (0.18.0):** CRB-ytor i Malmö läggs på kolkartans rutnät (`gemensamt/kolkarta.py`,
   underlag `gemensamt/data/kolkarta/` byggt av `verktyg/hamta_kolkarta.py` ur Malmo_kolkarta; bara öppna källor, aldrig trädatlasen).
   En ruta räknas när mittpunkten ligger i ytan, en gång vid överlapp, byggnader först. SOC, DOM och biomassa (urvalet Vegetation,
   kalibrerad) summeras per CRB-grupp i `scen.mark.karta.ytor` och förloras i jämn takt under gruppens byggår med andelarna
   `mark.karta_forlust_*` (standard 100 %); biomassan bara när `scen.mark.karta.bio` = `utslapp` (standard `nej`), som kolkartan 4.20.
   Geometrierna sparas i `crb_import.geojson` för kartan.
-  Flera utdrag (0.38.0, användarens önskan: Gävle får inte ändra Malmö): `kolkarta.utdrag()` = Malmö (`data/kolkarta/`, orört,
+  Flera utdrag (0.39.0, användarens önskan: Gävle får inte ändra Malmö): `kolkarta.utdrag()` = Malmö (`data/kolkarta/`, orört,
   sha256 i `tests/test_kolkarta_omraden.py`) + undermappar med `kolkarta.json` (`omrade`, `plattor`, `klassgranser`, `kalibrering` null).
   Nya utdrag byggs av `verktyg/kolkarta_omrade.py` ur öppna källor i plattor om 1 000 × 1 000 rutor; `berika` och `rasterbild`
   läser bara plattor som ytorna berör. Gävle kommun (2180): hela kommunen, okalibrerad biomassa, ännu utan takandel.
@@ -194,6 +205,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland utdragets landrutor; lika steg
   mellan 5 och 95 % när SLU:s klassade värden ger sammanfallande percentiler). Malmös DeSO är klippta mot land (0.22.2,
   `gemensamt/data/kolkarta/deso_land.json` ur kolkartans deso.geojson; `geodata.data()` byter ringarna), så att gränserna inte går ut i havet.
+  0.38.1 (användarens önskan): lagren Markkol och DOM (`kol`), Biogent kol (biomassa) (`bio`) och Totalt (`tot` = kol + bio) först i
+  rullistan, sedan SOC och DOM var för sig; varje lager har egna percentilgränser. Rutan på kartan visar också totalen. Visar bara förrådet;
+  beräkningen och biomassans val (`mark.karta.bio`) påverkas inte.
 - **Hushållens bilar (0.20.0):** `mobilitet.bilmetod` kommun | modell | deso | ptal | egen och `mobilitet.kmmetod` kommun | deso | egen.
   Gränssnittet räknar fram `bilar_per_hushall` och `km_per_bil` (motorn oförändrad). Modell = kolkartans WLS över Malmös 209 DeSO
   (ln hushåll/ha + km från hushållsviktad mittpunkt till Malmö C, vikt hushåll, klämd till min–max; `kolkarta.bilmodell`), täthet =

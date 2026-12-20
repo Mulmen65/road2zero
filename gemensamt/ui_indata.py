@@ -8,9 +8,10 @@ import pandas as pd
 import streamlit as st
 
 from road2zero.konstanter import (ANLAGGNING_FRAN_NAMN, ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, ENERGIKATEGORI_NAMN,
-                                  MARKTYPER, OUPPVARMDA_KLASSER, SKOGSTYPER, SKOTSEL, STOMME_FRAN_NAMN, STOMMAR, TILL_MARK,
+                                  KARTA_SKOG, MARKTYPER, OUPPVARMDA_KLASSER, SKOGSTYPER, SKOTSEL, STOMME_FRAN_NAMN, STOMMAR, TILL_MARK,
                                   SCHABLON_PRODUKT, STANDARD_VIRKESPRODUKT, TRADSLAG, TRASTOMMAR, TYP_FRAN_NAMN, VIRKESPRODUKTER)
 from road2zero.kontext import Kontext
+from road2zero.modules import mark as mark_modul
 from road2zero.modules.byggnader import bygg_kg_m2, energi_kwh_m2
 from road2zero.modules.mobilitet import faktorer, mix_for_ar
 from road2zero.scenario import (etikett, ny_andel, standard_fjv_andel, standard_mat, standard_ovrig, standardklass, takt,
@@ -92,6 +93,13 @@ def _bidrag(res, modulprefix: str):
     st.dataframe(t[["kategori", "delpost", "t CO2e"]].rename(columns={"kategori": "Klimatkategori", "delpost": "Delpost"}),
                  hide_index=True, width="stretch")
     st.caption(f"Summa för modulen {res.ar()[0]}–{res.ar()[-1]}: **{fmt(d['t'].sum())} t CO2e**")
+    if modulprefix.startswith("3"):
+        lang = res.lang
+        g = lang[lang["kategori"] == "Förändrad markanvändning"]
+        grp = g["delpost"].map(lambda x: mark_modul.grupp("Förändrad markanvändning", x))
+        st.caption(f"Varav **{mark_modul.MOMENTAN.lower()} {fmt(g.loc[grp == mark_modul.MOMENTAN, 't'].sum())} t CO2** "
+                   f"(kol som försvinner när ytan tas i anspråk) och **{mark_modul.FRAMTIDA.lower()} "
+                   f"{fmt(g.loc[grp == mark_modul.FRAMTIDA, 't'].sum())} t CO2** (upptag som skogen hade gjort under 50 år).")
 
 
 # ---------- 0 Projekt ----------
@@ -649,6 +657,14 @@ def kartmark():
         if km["bio"] == "budget":
             st.caption("Biomassan som förloras dras från markens del av ytans klimatbudget (sidan Klimatbudget), i samma takt som "
                        "marken bebyggs. Utsläppen är oförändrade. Välj ett av sätten; de läggs aldrig ihop.")
+        if km["bio"] != "nej":
+            skog0, alder0 = mark_modul.karta_skog(fb(), ss.scen)
+            s1, s2 = st.columns(2)
+            skog = s1.selectbox("Träden växer som", list(SKOGSTYPER), index=list(SKOGSTYPER).index(skog0),
+                                key=k("mark/karta/skog"), help="Skogskolmodellens kurva för förlorad tillväxt under 50 år")
+            km["skog"] = giltigt(skog, list(SKOGSTYPER), KARTA_SKOG)
+            alder = s2.selectbox("Trädens ålder", [40, 80], index=[40, 80].index(alder0), key=k("mark/karta/skogsalder"))
+            km["skogsalder"] = int(giltigt(alder, [40, 80], 40))
         if km["bio"] != "utslapp":
             f["bio"] = 0
     with c2:
@@ -660,9 +676,20 @@ def kartmark():
             rader.append({"Kolpool": namn, "I ytan (t C)": fmt(t), "Per hektar (t C/ha)": fmt(t / ha if ha else 0, 1),
                           "Förloras (%)": fmt(f[p]), "Förloras (t CO₂)": fmt(t * f[p] / 100 * c2co2)})
         tot = sum(sum(float(y[f"{p}_t"]) for y in ytor) * f[p] / 100 for p in POOLNAMN) * c2co2
+        if km["bio"] != "nej":
+            tv = mark_modul.tillvaxt_per_t_bio(fb(), ss.scen)
+            andel_tv = f["bio"] if km["bio"] == "utslapp" else fb().param("mark.karta_forlust_bio") if km["bio"] == "budget" else 0
+            v = sum(float(y["bio_t"]) for y in ytor) * andel_tv / 100 * tv
+            rader.append({"Kolpool": f"Förlorad skogstillväxt, {mark_modul.horisont(fb())} år (upptaget träden hade gjort)",
+                          "I ytan (t C)": "", "Per hektar (t C/ha)": "", "Förloras (%)": fmt(andel_tv),
+                          "Förloras (t CO₂)": fmt(v)})
+            if km["bio"] == "utslapp":
+                tot += v
         st.dataframe(pd.DataFrame(rader), hide_index=True, width="stretch")
         st.caption(f"{fmt(ha, 1)} ha land i {len(ytor)} grupper ur CRB-filen. Förlust totalt **{fmt(tot)} t CO₂**, "
-                   "fördelad jämnt över respektive grupps byggår. En 10 m-ruta räknas när mittpunkten ligger i ytan, och en gång "
+                   "fördelad jämnt över respektive grupps byggår. Förlorad skogstillväxt är det upptag som träden hade gjort "
+                   "under 50 år (Skogskolmodellen per ton biomassakol) och följer biomassans val; den räknas inte två gånger med "
+                   "biomassan, som är kolet som redan finns i träden. En 10 m-ruta räknas när mittpunkten ligger i ytan, och en gång "
                    "även där ytor överlappar.")
         with st.expander("Per grupp"):
             st.dataframe(pd.DataFrame([{"Grupp": y["grupp"], "Byggår": f"{y['start']}–{y['slut']}", "Land (ha)": fmt(y["ha"], 2),
@@ -738,7 +765,9 @@ def mark():
                              "Förlorat upptag 50 år (t CO2/ha)": round(float(d.loc[d["ar"] == 50, "netto_kumulativt_tCO2_ha"].iloc[0]), 1)})
         with st.expander("Skog: kolförråd och förlorat upptag ur Skogskolmodellen"):
             st.dataframe(pd.DataFrame(skog), hide_index=True, width="stretch")
-            kalla("Fördelas på pooler med SLU:s proportioner (biomassa 30 %, DOM 18 %, SOC 52 %). Lövskog använder blandskogens kurva.")
+            kalla("Fördelas på pooler med SLU:s proportioner (biomassa 30 %, DOM 18 %, SOC 52 %). Barrskog är granskog. Lövskog använder "
+                  "blandskogens kurva. Förlorad skogstillväxt = ökningen av skogens kolförråd under 50 år (låst), för den andel av "
+                  "träden som tas bort; den redovisas som egen delpost bredvid kolförlusten i markkol, förna och biomassa.")
     with c2:
         st.markdown("##### Bevarad andel per markanvändning (%)")
         bstd = fb().bevarande.set_index("till_markanvandning")
