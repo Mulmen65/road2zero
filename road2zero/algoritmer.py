@@ -154,14 +154,14 @@ ALGORITMER = [
         "modul": "6 Övrig konsumtion och flygresor",
         "kod": "road2zero/modules/konsumtion.py",
         "text": "Sju hushållskategorier ur Konsumtionskompassen 2.1 (30 % av 5,39 t). Flygresor är en egen klimatkategori med riksgenomsnitt per invånare "
-                "(Kamb och Larsson 2018): svenska befolkningens inrikes och utrikes flygresor år 2017, cirka 10 Mt CO2e, delat på invånarna. "
-                "Värdet räknar med höghöjdseffekt: 170 g CO2e per personkilometer mot 90 g CO2 från bränslet. Flyget redovisas därför i två delposter.",
+                "på 2026 års nivå: svenska befolkningens inrikes och utrikes flygresor år 2017, 8,7 Mt CO2e (Åkerman m.fl. 2022), framräknade med passagerarstatistik, folkmängd och effektivare flyg. "
+                "Värdet räknar med höghöjdseffekt, 1,7 gånger koldioxiden från bränslet (GWP100, Lee m.fl. 2021). Flyget redovisas därför i två delposter.",
         "formler": [r"E_{\mathrm{övrig}}(t) = N(t) \cdot \sum_k o_k \cdot I_{\mathrm{övrig}}(t)",
                     r"E_{\mathrm{flyg}}(t) = N(t) \cdot f_{\mathrm{flyg}} \cdot I_{\mathrm{flyg}}(t)",
                     r"E_{\mathrm{flyg,\,bränsle}}(t) = E_{\mathrm{flyg}}(t) / h, \qquad E_{\mathrm{flyg,\,höghöjd}}(t) = E_{\mathrm{flyg}}(t) \cdot (1 - 1/h)"],
         "steg": ["Varje kategori kan ändras.",
-                 "f_flyg är flygresor per invånare och år (standard 0,88 t CO2e: 1,1 t år 2017 gånger 0,8 för att resandet ligger cirka 20 % under 2019 års nivå). Utvecklingen följer EU:s krav på hållbart flygbränsle (ReFuelEU Aviation) och bränsleeffektiviteten.",
-                 "h är höghöjdsfaktorn 170/90 ≈ 1,89. Höghöjdseffekten är vetenskapligt osäker och redovisas som egen delpost, så att den kan väljas bort i resultatet.",
+                 "f_flyg är flygresor per invånare och år (standard 0,60 t CO2e år 2026, osäkerhet 0,55–0,65 t: 0,87 t år 2017, färre passagerare per invånare och 1,9 % lägre utsläpp per personkilometer och år). Utvecklingen följer EU:s krav på hållbart flygbränsle (ReFuelEU Aviation) och bränsleeffektiviteten.",
+                 "h är höghöjdsfaktorn 1,7 (GWP100; intervall cirka 1,2–2,2). Höghöjdseffekten är vetenskapligt osäker och redovisas som egen delpost, så att den kan väljas bort i resultatet.",
                  "Flygresor redovisas på nivå 2."],
         "parametrar": ["ovr.hushall_total", "flyg.per_inv", "flyg.hoghojd_faktor"],
         "tabeller": ["ovrig_konsumtion", "utveckling"],

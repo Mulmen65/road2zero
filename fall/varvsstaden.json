@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.8.0",
+  "modellversion": "0.35.0",
   "projekt": {
     "namn": "Varvsstaden, Malmö",
     "kommun": "Malmö",
@@ -92,6 +92,26 @@
         -2.33,
         -2.33
       ],
+      "el_iea": [
+        -6.68,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7
+      ],
+      "el_wem": [
+        -8.2,
+        -1.69,
+        -0.91,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
       "fjv": [
         -1.63,
         -1.75,
@@ -183,11 +203,11 @@
         -3.7
       ],
       "flyg": [
-        -1.88,
-        -2.58,
-        -2.65,
-        -2.19,
-        -4.09,
+        -1.91,
+        -2.69,
+        -2.77,
+        -2.27,
+        -4.41,
         -1.5,
         -1.5,
         -1.5
@@ -204,7 +224,8 @@
       ]
     },
     "anl_foljer_betong": true,
-    "ovrig_foljer_bilprod": true
+    "ovrig_foljer_bilprod": true,
+    "el_val": "boverket"
   },
   "hushall": {
     "personer_per_hushall": 1.7,
@@ -807,7 +828,7 @@
     }
   },
   "flyg": {
-    "per_inv": 0.88
+    "per_inv": 0.6
   },
   "offentlig": {
     "konsumtion": 0.83,
@@ -1135,22 +1156,22 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.8.0",
+      "modellversion": "0.35.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 382688,
       "invanare_2050": 4250,
       "byggnad_kg_per_m2_bta": 231,
       "2020_2050": {
         "netto_t": {
-          "niva1": 129128,
-          "niva2": 380397,
-          "niva3": 403719
+          "niva1": 128743,
+          "niva2": 364124,
+          "niva3": 387447
         },
         "personar": 77856,
         "t_per_personar": {
-          "niva1": 1.66,
-          "niva2": 4.89,
-          "niva3": 5.19
+          "niva1": 1.65,
+          "niva2": 4.68,
+          "niva3": 4.98
         },
         "per_kategori_t": {
           "Byggnad": 88546,
@@ -1158,24 +1179,24 @@
           "Anläggning": 23132,
           "Förändrad markanvändning": 0,
           "Mobilitet och transport": 21331,
-          "Flygresor": 48572,
+          "Flygresor": 32685,
           "Matkonsumtion": 106363,
           "Övrig konsumtion": 75002,
           "Offentliga investeringar": 23322,
-          "Negativa utsläpp": -744
+          "Negativa utsläpp": -1129
         }
       },
       "2030_2050": {
         "netto_t": {
           "niva1": 75743,
-          "niva2": 303219,
-          "niva3": 320796
+          "niva2": 288738,
+          "niva3": 306314
         },
         "personar": 72711,
         "t_per_personar": {
           "niva1": 1.04,
-          "niva2": 4.17,
-          "niva3": 4.41
+          "niva2": 3.97,
+          "niva3": 4.21
         },
         "per_kategori_t": {
           "Byggnad": 50147,
@@ -1183,7 +1204,7 @@
           "Anläggning": 8901,
           "Förändrad markanvändning": 0,
           "Mobilitet och transport": 18669,
-          "Flygresor": 44157,
+          "Flygresor": 29676,
           "Matkonsumtion": 97567,
           "Övrig konsumtion": 67083,
           "Offentliga investeringar": 17577,

@@ -67,7 +67,7 @@ def berakna(k: Kontext, invanare: dict[int, float]):
     k.steg("6 Övrig konsumtion och flygresor", "Övrig konsumtion per invånare", round(sum(float(t) for t in ovr["varden"].values()), 3), "t CO2e/år")
     k.steg("6 Övrig konsumtion och flygresor", "Övrig konsumtion totalt", round(summa["ovrig"], 1), "t CO2e")
     k.steg("6 Övrig konsumtion och flygresor", "Flygresor per invånare", float(fl["per_inv"]), "t CO2e/år",
-           "Kamb och Larsson 2018: svenska befolkningens flygresor år 2017, med höghöjdseffekt")
+           "svenska befolkningens flygresor på 2026 års nivå, med höghöjdseffekt (Åkerman m.fl. 2022, Trafikanalys)")
     k.steg("6 Övrig konsumtion och flygresor", "Flygresor, koldioxid från bränslet", round(summa["flyg"] * bransle, 1), "t CO2e",
            f"andel 1/{hoghojd:g} = {bransle:.0%}".replace(".", ","))
     k.steg("6 Övrig konsumtion och flygresor", "Flygresor, höghöjdseffekt", round(summa["flyg"] * (1 - bransle), 1), "t CO2e",

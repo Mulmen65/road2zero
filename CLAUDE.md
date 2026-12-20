@@ -158,10 +158,12 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   kostprofil och som standard kalibrerade till svensk nivå 1,75 t per invånare och år (svenska LCA-studier, Bälter m.fl. 2017);
   utveckling enligt den svenska trenden för livsmedel per person, −1,73 % per år (Naturvårdsverket 2008–2023).
 - **Övrig konsumtion:** sju kategorier ur Konsumtionskompassen 2.1, ändringsbara; följer bilproduktionens kurva (globalt elsnitt).
-- **Flygresor:** egen kategori, 0,88 t per invånare (Kamb och Larsson 2018: 1,1 t år 2017 med höghöjdseffekt, gånger 0,8 för
-  resandet efter pandemin enligt Transportstyrelsen); redovisas som två delposter, koldioxid från bränslet och höghöjdseffekt
-  (faktor 170/90 ≈ 1,89). Utveckling enligt ReFuelEU Aviation (hållbart flygbränsle, antagen livscykelminskning 70 %, bara på
-  koldioxiden) och bränsleeffektivitet −1,5 % per år (IATA).
+- **Flygresor (0.35.0, användarens uppdatering):** egen kategori, 0,60 t per invånare år 2026 (osäkerhet 0,55–0,65): 8,7 Mt CO2e år 2017
+  (Åkerman m.fl. 2022), framräknat med Trafikanalys passagerarstatistik 2017–2025, folkmängd och −1,9 % per personkilometer och år (Kamb och
+  Larsson 2018). Redovisas som två delposter, koldioxid från bränslet och höghöjdseffekt (faktor 1,7, GWP100 enligt Lee m.fl. 2021; tidigare
+  0,88 t och 1,89). Utveckling enligt ReFuelEU Aviation (hållbart flygbränsle, antagen livscykelminskning 70 %, bara på koldioxiden) och
+  bränsleeffektivitet −1,5 % per år (IATA). Äldre sparade filer behåller sitt eget värde per invånare och sina egna takter. Flygets andel
+  av klimatbudgeten (`flyg_kg` i `budgetandelar.csv`) är Konsumtionskompassens värde för 2022, som bygger på den äldre faktorn 1,9.
 - **Offentlig sektor:** offentlig konsumtion plus bara den offentliga andelen av investeringarna; följer EU:s klimatmål
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
