@@ -60,6 +60,7 @@ class Faktabibliotek:
     personbil: dict
     fjarrvarmebanor: dict
     utveckling: pd.DataFrame
+    flyg_underlag: pd.DataFrame
     _kurvcache: dict = field(default_factory=dict, repr=False)
 
     # ---------- skalära parametrar ----------
@@ -160,4 +161,5 @@ def ladda() -> Faktabibliotek:
         personbil=json.loads((DATA / "personbil_livscykel.json").read_text(encoding="utf-8")),
         fjarrvarmebanor=json.loads((DATA / "fjarrvarmebanor.json").read_text(encoding="utf-8")),
         utveckling=_csv("utveckling.csv"),
+        flyg_underlag=_csv("flyg_underlag.csv"),
     )

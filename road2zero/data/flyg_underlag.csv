@@ -1,0 +1,37 @@
+id;grupp;namn;varde;enhet;kalla;kommentar
+utslapp_2017;harledning;Svenska befolkningens flygresor 2017, med höghöjdseffekt;8.7;Mt CO2e;AKERMAN2022;Avsnitt 2.2. Bränslets produktion ingår inte
+andel_utrikes;harledning;Andel av utsläppen från utrikesresor 2017;0.93;andel;AKERMAN2022;Inrikesresor 7 %
+h_utrikes;harledning;Höghöjdsfaktor, utrikesresor;1.7;CO2e/CO2;LEE2021,AKERMAN2022;GWP100
+h_inrikes;harledning;Höghöjdsfaktor, inrikesresor;1.25;CO2e/CO2;AKERMAN2022,CHALMERS2024;Från Österström (2016) enligt Åkerman m.fl. Larsson och Månsson anger att 1,7 överskattar effekten för korta resor
+folk_2017;harledning;Folkmängd 2017, medel av årsskiftena;10.0577;miljoner;SCB_FOLK2025;9 995 153 den 31 december 2016 och 10 120 242 den 31 december 2017
+folk_2026;harledning;Folkmängd halvårsskiftet 2026;10.6105;miljoner;SCB_BEF2026;10 610 500 personer
+pax_utr_2017;harledning;Utrikes passagerare 2017, avresande och ankommande;30.9;miljoner;TRAFA_LUFT2017;
+pax_utr_2025;harledning;Utrikes passagerare 2025, avresande och ankommande;27;miljoner;TRAFA_LUFT2025;3 % fler än 2024 och 14 % färre än 2019
+pax_inr_2017;harledning;Inrikes passagerare 2017, avresande;7.9;miljoner;TRAFA_LUFT2017;
+pax_inr_2025;harledning;Inrikes passagerare 2025, avresande;4;miljoner;TRAFA_LUFT2025;40 % färre än före pandemin
+tillv_utr_2026;harledning;Utrikes passagerare 2026 mot 2025;2.5;%;TS_LUFT2026,MODELLVAL;Antagande. Tredje kvartalet 2026 var ökningen 3 %
+tillv_inr_2026;harledning;Inrikes passagerare 2026 mot 2025;-4;%;TS_LUFT2026,MODELLVAL;Antagande. Tredje kvartalet 2026 var minskningen närmare 5 %
+effektivisering;harledning;Minskning av utsläpp per personkilometer;1.9;% per år;KAMB2018,CHALMERS2024;"Historisk takt 1990–2017 för utrikesresor; Chalmers antar samma takt efter 2017"
+osak_lag;osakerhet;Osäkerhet, låg;0.55;t CO2e per invånare och år;MODELLVAL;Avrundat så att båda korskontrollerna ryms
+osak_hog;osakerhet;Osäkerhet, hög;0.65;t CO2e per invånare och år;MODELLVAL;Avrundat så att båda korskontrollerna ryms
+sei_minskning;kontroll;Minskat flygresande 2023 mot före pandemin;25;%;SEI2026;Drygt 25 % enligt källan
+nv_minskning;kontroll;Minskade utsläpp från utrikesflygets bränsle 2025 mot 2019;29;%;NV_UTRIKESFLYG2025;Bränsle tankat i Sverige, 1,9 Mt CO2e 2025
+folk_2019;kontroll;Folkmängd 2019, medel av årsskiftena;10.2789;miljoner;SCB_FOLK2025;10 230 185 och 10 327 589
+folk_2025;kontroll;Folkmängd 2025, medel av årsskiftena;10.5966;miljoner;SCB_FOLK2025;10 587 710 och 10 605 529
+bransleproduktion;kontroll;Påslag för flygbränslets produktion;24;% av koldioxiden;CHALMERS2024;Ingår inte i modellens värde
+erf_icke_lag;hoghojd;Strålningsdrivning utom koldioxid 2018, 5-percentil;21;mW/m2;LEE2021;
+erf_icke;hoghojd;Strålningsdrivning utom koldioxid 2018, bästa skattning;66.6;mW/m2;LEE2021;66 % av flygets samlade 100,9 mW/m2
+erf_icke_hog;hoghojd;Strålningsdrivning utom koldioxid 2018, 95-percentil;111;mW/m2;LEE2021;
+co2_2018;hoghojd;Flygets koldioxid 2018;1034;Mt CO2;LEE2021;Tabell 5
+co2e_2018;hoghojd;Flygets koldioxidekvivalenter 2018 med GWP100;1797;Mt CO2e;LEE2021;Tabell 5
+m_co2;matt;Bara koldioxid;1.0;faktor;LEE2021;Utan höghöjdseffekt
+m_gtp100;matt;GTP100;1.1;faktor;LEE2021;Temperaturen om 100 år
+m_gwp100;matt;GWP100 (modellens val);1.7;faktor;LEE2021;Samma mått som resten av modellen
+m_gwp50;matt;GWP50;2.3;faktor;LEE2021;Uppvärmning över 50 år
+m_gwpstj;matt;GWP*;3.0;faktor;LEE2021;Nuvarande uppvärmningstakt med växande flyg
+m_gwp20;matt;GWP20;4.0;faktor;LEE2021;Uppvärmning över 20 år
+j_se_2017;jamforelse;Sverige, befolkningens flygresor 2017;0.52;t CO2 per person;AKERMAN2022;Samma mått som modellen
+j_se_avg;jamforelse;Sverige, avgående passagerarflyg 2024;0.21;t CO2 per person;OECD_FLYG2024;Räknar utländska besökare men inte svenskar via Kastrup
+j_eu_2023;jamforelse;EU27 och EFTA, allt avgående flyg 2023;0.29;t CO2 per person;EASA2025;133 Mt CO2 och 464 miljoner invånare
+j_varld_2024;jamforelse;Världen, passagerarflyg 2024;0.10;t CO2 per person;OECD_FLYG2024;
+j_varld_2025;jamforelse;Världen, allt flyg 2025;0.12;t CO2 per person;IATA_GLOBAL2026,TEOH2026;103 miljarder gallon bränsle enligt IATA

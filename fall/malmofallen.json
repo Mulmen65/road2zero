@@ -1,11 +1,11 @@
 {
   "typ": "road2zero-scenarier",
   "namn": "Malmöfallen: Västra hamnen, Varvsstaden och Jägersro SMT",
-  "modellversion": "0.35.0",
+  "modellversion": "0.36.0",
   "aktiv": "A",
   "scenarier": {
     "A": {
-      "modellversion": "0.35.0",
+      "modellversion": "0.36.0",
       "projekt": {
         "namn": "Västra hamnen väster om Stora Varvsgatan, Malmö",
         "kommun": "Malmö",
@@ -1494,7 +1494,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.35.0",
+          "modellversion": "0.36.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 1689553,
           "invanare_2050": 18358,
@@ -1553,7 +1553,7 @@
       }
     },
     "B": {
-      "modellversion": "0.35.0",
+      "modellversion": "0.36.0",
       "projekt": {
         "namn": "Varvsstaden, Malmö",
         "kommun": "Malmö",
@@ -2710,7 +2710,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.35.0",
+          "modellversion": "0.36.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 382688,
           "invanare_2050": 4250,
@@ -2769,7 +2769,7 @@
       }
     },
     "C": {
-      "modellversion": "0.35.0",
+      "modellversion": "0.36.0",
       "projekt": {
         "namn": "Jägersro SMT, Malmö",
         "kommun": "Malmö",
@@ -4044,7 +4044,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.35.0",
+          "modellversion": "0.36.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 509703,
           "invanare_2050": 8073,

@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.35.0",
+  "modellversion": "0.36.0",
   "projekt": {
     "namn": "Jägersro SMT, Malmö",
     "kommun": "Malmö",
@@ -1274,7 +1274,7 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.35.0",
+      "modellversion": "0.36.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 509703,
       "invanare_2050": 8073,

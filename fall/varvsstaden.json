@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.35.0",
+  "modellversion": "0.36.0",
   "projekt": {
     "namn": "Varvsstaden, Malmö",
     "kommun": "Malmö",
@@ -1156,7 +1156,7 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.35.0",
+      "modellversion": "0.36.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 382688,
       "invanare_2050": 4250,

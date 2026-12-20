@@ -65,7 +65,7 @@ def valj(res) -> Urval:
     if "Flygresor" in kat:
         hoghojd = c2.toggle("Räkna med flygets höghöjdseffekt", value=bool(vald("res_hoghojd", True)), key=k("res_hoghojd"),
                             help="Flygets värde per invånare räknar med höghöjdseffekt (faktor 1,7, GWP100 enligt Lee m.fl. 2021), "
-                                 "som är vetenskapligt osäker. Utan den räknas bara koldioxiden från bränslet.")
+                                 "som är vetenskapligt osäker. Utan den räknas bara koldioxiden från bränslet. Motivering: Metod & källor.")
         minns("res_hoghojd", bool(hoghojd))
     c2.caption((NIVA_INNEHALL[niva] if kat == std else f"Eget urval: {len(kat)} av {len(KATEGORI_NAMN)} kategorier.") +
                ". " + niva_forklaring())
@@ -590,6 +590,8 @@ def kallor(res, u: Urval):
     for kat in u.kat:
         moduler = [a for pre in KATEGORI_MODULER.get(kat, []) for a in ALGORITMER if a["modul"].startswith(pre)]
         with st.expander(kat, expanded=(kat == "Flygresor")):
+            if kat == "Flygresor":
+                st.caption("Hur värdet per invånare är framtaget, vad höghöjdsfaktorn betyder och svar på vanliga frågor: Metod & källor → Flygets klimatpåverkan.")
             for a in moduler:
                 if len(moduler) > 1:
                     st.markdown(f"**{a['modul']}**")

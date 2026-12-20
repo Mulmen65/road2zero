@@ -1023,7 +1023,7 @@ def ovrig():
         st.markdown("##### Flygresor (egen klimatkategori)")
         num("Inrikes och utrikes flyg (t CO2e per invånare och år)", ("flyg", "per_inv"), min_value=0.0, step=0.05, format="%.2f")
         kalla(f"Standard {fmt(fb().param('flyg.per_inv'), 2)} t: {param_info('flyg.per_inv')}. Värdet gäller 2026 och räknar med höghöjdseffekt "
-              "(1,7 gånger koldioxiden från bränslet, GWP100); 2017 var nivån 0,87 t. "
+              "(1,7 gånger koldioxiden från bränslet, GWP100); 2017 var nivån 0,87 t. Härledning, korskontroller och svar på vanliga frågor finns under Metod & källor. "
               "Resultatet delas i två delposter, koldioxid från bränslet och höghöjdseffekt, och höghöjdseffekten kan väljas bort under Resultat. "
               "Utvecklingen över tid (EU:s krav på hållbart flygbränsle och bränsleeffektivitet) anges under Antaganden & scenario → Emissionsfaktorer över tid.")
     st.markdown("##### Modulens bidrag")

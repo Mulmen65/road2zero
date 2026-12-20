@@ -15,7 +15,7 @@ from road2zero.konstanter import BYGGNADSTYPER, KATEGORI_NAMN, NIVA, NIVA_INNEHA
 from road2zero.modules.mobilitet import faktorer, mix_for_ar
 from road2zero.scenario import takt
 
-from . import geodata, karta, kolkarta, ui_berakningar, ui_faktorer, ui_referenser, ui_utveckling
+from . import geodata, karta, kolkarta, ui_berakningar, ui_faktorer, ui_flyg, ui_referenser, ui_utveckling
 from .common import fb, fmt, giltigt, k, kalla_text, ny_version, senare, ss
 from .varumarke import TEAL, kort, notis, sidrubrik, steg
 
@@ -441,6 +441,7 @@ budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet
   (Bälter m.fl. 2017); utveckling enligt den svenska trenden för livsmedel per person (Naturvårdsverket).
 - **Flygresor:** 0,60 t per invånare år 2026 (Åkerman m.fl. 2022, framräknat med Trafikanalys passagerarstatistik), som koldioxid från
   bränslet och höghöjdseffekt (faktor 1,7 enligt Lee m.fl. 2021, kan väljas bort under Resultat); utveckling enligt ReFuelEU Aviation och IATA.
+  Underlag, korskontroller och svar på vanliga frågor finns i avsnittet Flygets klimatpåverkan nedan.
 - **Övrig konsumtion:** sju kategorier ur Konsumtionskompassen 2.1.
 
 #### Kopplade modeller och underlag
@@ -455,5 +456,6 @@ budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet
 - Bilinnehavet i befintliga DeSO beskriver dagens boende; för en ny plan är det en schablon som bör prövas mot planens parkeringstal.
 """)
     st.caption(f"Road2Zero {__version__} · källkod: [github.com/Mulmen65/road2zero](https://github.com/Mulmen65/road2zero)")
+    senare(ui_flyg.visa)
     st.markdown("#### Referenser")
     senare(ui_referenser.visa)
