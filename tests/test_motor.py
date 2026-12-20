@@ -260,7 +260,7 @@ def test_faktabibliotek_konsistent():
     fb = ladda()
     refs = set(fb.referenser["id"])
     for df in [fb.parametrar, fb.byggschabloner, fb.kurvor, fb.energiklasser, fb.ytschabloner, fb.markpooler,
-               fb.bevarande, fb.kostprofiler, fb.ovrig, fb.kommuner]:
+               fb.bevarande, fb.kostprofiler, fb.ovrig, fb.kommuner, fb.flyg_underlag]:
         for k in df["kalla"]:
             for r in str(k).split(","):
                 assert r in refs, r
@@ -276,6 +276,25 @@ def test_faktabibliotek_konsistent():
 def test_alla_parametrar_som_anvands_finns(res):
     ids = set(ladda().parametrar["id"])
     assert res.anvanda <= ids, res.anvanda - ids
+
+
+def test_flygets_varde_gar_att_harleda():
+    """Underlaget i flyg_underlag.csv ger modellens standardvärde, och korskontrollerna ligger inom den angivna osäkerheten."""
+    from road2zero import flygunderlag
+    fb = ladda()
+    h, std = flygunderlag.harled(fb), fb.param("flyg.per_inv")
+    assert h["co2e"] == pytest.approx(std, abs=0.005)
+    assert h["co2"] + h["hoghojd"] == pytest.approx(h["co2e"])
+    lag, hog = (r["varde"] for r in flygunderlag.rader("osakerhet", fb))
+    assert lag < std < hog
+    for k in flygunderlag.kontroller(fb):
+        assert lag <= k["varde"] <= hog, k
+    matt = {r["id"]: r["varde"] for r in flygunderlag.rader("matt", fb)}
+    assert matt["m_gwp100"] == fb.param("flyg.hoghojd_faktor")
+    f_lag, f_mitt, f_hog = flygunderlag.faktorintervall(fb)
+    assert f_lag < fb.param("flyg.hoghojd_faktor") < f_hog and abs(f_mitt - matt["m_gwp100"]) < 0.05
+    jmf = {r["id"]: r["varde"] for r in flygunderlag.rader("jamforelse", fb)}
+    assert jmf["j_se_2017"] == pytest.approx(h["co2_2017"], abs=0.005)
 
 
 def test_rent_granssnitt():

@@ -48,6 +48,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     läggas in i `_vardeblad()` eller `LISTBLAD`. Har scenariot en CRB-fil (`crb_import`, filnamnet i `crb_import.fil`) läggs mallen
     ovanpå med `ovanpa()` (användarens val: CRB ger kartan, Excel styr indata; ifyllda celler går före, tomma behåller CRB-värdet).
   - `jamforelse.py` – rättvis jämförelse (CityScenario och `verktyg/jamfor_stadsdelar.py`).
+  - `flygunderlag.py` – härledning och korskontroller för flygets värde per invånare (`data/flyg_underlag.csv`).
   - `utveckling.py` – index per emissionsfaktor och år. `algoritmer.py` – formler och text på sidan Så räknas resultatet.
   - `modules/` – en modul per indatamodul och klimatbudget. `data/` – faktabiblioteket (CSV med `;`, JSON), kolumnen `kalla`
     med id i `referenser.csv`.
@@ -163,7 +164,10 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Larsson 2018). Redovisas som två delposter, koldioxid från bränslet och höghöjdseffekt (faktor 1,7, GWP100 enligt Lee m.fl. 2021; tidigare
   0,88 t och 1,89). Utveckling enligt ReFuelEU Aviation (hållbart flygbränsle, antagen livscykelminskning 70 %, bara på koldioxiden) och
   bränsleeffektivitet −1,5 % per år (IATA). Äldre sparade filer behåller sitt eget värde per invånare och sina egna takter. Flygets andel
-  av klimatbudgeten (`flyg_kg` i `budgetandelar.csv`) är Konsumtionskompassens värde för 2022, som bygger på den äldre faktorn 1,9.
+  av klimatbudgeten (`flyg_kg` i `budgetandelar.csv`) är Konsumtionskompassens värde för 2022 med en höghöjdseffekt på nära två gånger koldioxiden.
+  Underlag och motivering (0.36.0, användarens önskan: resultatet ska gå att försvara): `flyg_underlag.csv` och `road2zero/flygunderlag.py`
+  räknar fram värdet (0,598 t) med korskontroller; `gemensamt/ui_flyg.py` visar härledning, känslighet, jämförelser och frågor och svar på
+  Metod & källor. Ett test kräver att härledningen ger `flyg.per_inv`: ändra underlaget och parametern tillsammans.
 - **Offentlig sektor:** offentlig konsumtion plus bara den offentliga andelen av investeringarna; följer EU:s klimatmål
   (−55 % 2030, −90 % 2040 jämfört med 1990).
 - **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
