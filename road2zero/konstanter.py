@@ -102,13 +102,16 @@ ANLAGGNINGSTYPER = {
 }
 ANLAGGNING_FRAN_NAMN = {v: k for k, v in ANLAGGNINGSTYPER.items()}
 
-MARKTYPER = ["Åkermark", "Betes- och gräsmark", "Urban grönyta", "Hårdgjord mark", "Barrskog", "Lövskog", "Blandskog"]
-SKOGSTYPER = {"Barrskog": "spruce", "Lövskog": "mixed", "Blandskog": "mixed"}  # Lövskog saknar egen kurva för befintlig skog
+MARKTYPER = ["Åkermark", "Betes- och gräsmark", "Urban grönyta", "Hårdgjord mark", "Barrskog", "Tallskog", "Lövskog", "Blandskog"]
+# Barrskog = granskog. Lövskog saknar egen kurva för befintlig skog och använder blandskogens.
+SKOGSTYPER = {"Barrskog": "spruce", "Tallskog": "pine", "Lövskog": "mixed", "Blandskog": "mixed"}
+KARTA_SKOG = "Blandskog"  # förvald skogstyp för träden i kartans exploaterade yta (förlorad tillväxt)
 TILL_MARK = ["Bebyggd kvartersmark", "Gata och torg", "Kvartersmark gård", "Park", "Bevarad", "Nyplanterad skog", "Avhårdgjord yta"]
 TRADSLAG = {"Gran": "spruce", "Tall": "pine", "Blandskog (gran/bok)": "mixed", "Bok": "beech"}
 SKOTSEL = {"Fri utveckling": "natural", "Kontinuitetsskogsbruk": "continuous"}
 TIDIGARE_MARK_FOR_SKOG = {"Åkermark": "cropland", "Betes- och gräsmark": "grassland", "Urban grönyta": "grassland",
-                          "Hårdgjord mark": "sealed", "Barrskog": "grassland", "Lövskog": "grassland", "Blandskog": "grassland"}
+                          "Hårdgjord mark": "sealed", "Barrskog": "grassland", "Tallskog": "grassland", "Lövskog": "grassland",
+                          "Blandskog": "grassland"}
 FORGRONING_FRAN = {"Hårdgjord mark"}
 FORGRONING_TILL = {"Park", "Kvartersmark gård", "Avhårdgjord yta"}
 

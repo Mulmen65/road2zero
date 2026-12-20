@@ -8,6 +8,7 @@ from road2zero import crb
 from road2zero.engine import berakna
 from road2zero.excel_indata import fran_excel, till_excel
 from road2zero.factlib import ladda
+from road2zero.modules import mark as mark_modul
 from road2zero.scenario import fran_json, till_json
 
 pytestmark = pytest.mark.skipif(not kolkarta.finns(), reason="kartunderlaget saknas")
@@ -65,7 +66,10 @@ def test_crb_ger_markkol_i_markkategorin():
     s["mark"]["karta"]["bio"] = "utslapp"
     s["parametrar"]["mark.karta_forlust_soc"] = 50.0
     mark = berakna(s).lang.query("kategori == 'Förändrad markanvändning'")
-    assert mark["t"].sum() == pytest.approx((tot["soc_t"] * 0.5 + tot["dom_t"] + tot["bio_t"]) * c2)
+    tillvaxt = tot["bio_t"] * mark_modul.tillvaxt_per_t_bio(fb, s)
+    assert tillvaxt > 0
+    assert mark["t"].sum() == pytest.approx((tot["soc_t"] * 0.5 + tot["dom_t"] + tot["bio_t"]) * c2 + tillvaxt)
+    assert mark[mark["delpost"] == mark_modul.TILLVAXT]["t"].sum() == pytest.approx(tillvaxt)
     # sparas och öppnas som JSON och Excel
     assert berakna(fran_json(till_json(s), fb)).lang["t"].sum() == pytest.approx(berakna(s).lang["t"].sum())
     assert fran_excel(till_excel({"A": s}), fb)["A"]["mark"]["karta"] == s["mark"]["karta"]
