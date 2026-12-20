@@ -145,7 +145,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   IEA handelskorrigerad 26 g CO2e/kWh (IEA:s timdata för Sverige 2025/26, 9,4 g vid förbränning, plus livscykel och nätförluster;
   sammansatt IEA-kurva, raden `el_iea`); eget startvärde `el.startvarde_egen` med Sveriges WEM-prognos (raden `el_wem`).
   Samma elfaktor i hela modellen (byggnader, elbilar, solel), i OP (`EL_ALT` i `model.js`, även elbilarnas laddel ur Vägvis) och i Vägvis 2.4.0.
-- **Fjärrvärme i Plan och CityScenario:** sju banor ur `fjarrvarmebanor.json` eller egen ortsfaktor med periodtakter. Jägersro har Malmö/Burlöv med 1 % årlig minskning från 2027 som förval. De sju banorna behåller 2050 års nivå därefter.
+- **Fjärrvärme i Plan och CityScenario:** sju banor ur `fjarrvarmebanor.json` eller egen ortsfaktor med periodtakter. Jägersro har Malmö/Burlöv med 1 % årlig minskning från 2027 som förval. Alla tre Malmöfallen
+  har samma bana (0.36.1, användarens val), så att de går att jämföra; ett test kontrollerar det. De sju banorna behåller 2050 års nivå därefter.
   Egen kurva (0.28.0, användarens val, `fjarrvarme.bana` = `kurva`, data i `fjarrvarme.egen_kurva`): startvärde, minskning i % av startvärdet,
   form linjär, exponentiell eller logaritmisk (`utveckling.fjv_kurva_andel()`) och årtal; förval 50 %, 2027–2050 (Modellval). Tabell under Energi och diagrammet följer.
 - **Mobilitet:** de boendes bilar: hushåll × bilar per hushåll × körsträcka; livscykelfaktor per drivlina (ICCT 2025, direktiv 2015/652).

@@ -1,11 +1,11 @@
 {
   "typ": "road2zero-scenarier",
   "namn": "Malmöfallen: Västra hamnen, Varvsstaden och Jägersro SMT",
-  "modellversion": "0.36.0",
+  "modellversion": "0.36.1",
   "aktiv": "A",
   "scenarier": {
     "A": {
-      "modellversion": "0.36.0",
+      "modellversion": "0.36.1",
       "projekt": {
         "namn": "Västra hamnen väster om Stora Varvsgatan, Malmö",
         "kommun": "Malmö",
@@ -14,7 +14,8 @@
         "slutar": 2050
       },
       "fjarrvarme": {
-        "startvarde": 55.3
+        "bana": "malmo_1",
+        "startvarde": 107.7
       },
       "utveckling": {
         "takt": {
@@ -1132,7 +1133,7 @@
         },
         "kategorier": {
           "Energi": [
-            "Fjärrvärmens klimatfaktor 55.3 g CO2e/kWh: Energiföretagens medelvärde för levererad fjärrvärme 2024 (riksgenomsnitt). E.ON:s lokala miljövärde för Malmönätet kunde inte läsas (tabellen finns som Excel hos Energiföretagen). Byt till ortens värde och använd samma värde i alla fall som jämförs.",
+            "Fjärrvärmens klimatfaktor 107,7 g CO2e/kWh: lokalt miljövärde 2025 för Malmö/Burlöv, platsbaserat (Energiföretagen). Årlig minskning med 1 % från 2027 till 2050. Samma bana i alla fall som jämförs.",
             "Elens klimatfaktor: modellens standard (Boverket 37 g CO2e/kWh) och utveckling enligt fliken Emissionsfaktorer över tid.",
             "Andel fjärrvärme 100 % för uppvärmda byggnader: i princip alla bostäder i området är anslutna till fjärrvärme (Bo01:s lokala system med akviferlager, värmepump och solfångare levererar till nätet).",
             "Energiklass efter byggår (antagande): D för 2001–2015 (byggregler före BBR 2015/2020 och uppföljda avvikelser mot Bo01:s mål), C från 2016 (nybyggnadskrav), B för Svanenmärkta hus i Varvsstaden."
@@ -1478,13 +1479,8 @@
             "url": "https://www.mynewsdesk.com/se/malmo/pressreleases/ny-policy-ska-goera-det-enklare-att-leva-roera-sig-och-trivas-i-malmoe-3429463"
           },
           {
-            "id": "EF_HIST_2024",
-            "titel": "Energiföretagen: Miljövärden, historiska medelvärden (fjärrvärme 2024)",
-            "url": "https://www.energiforetagen.se/49dccf/globalassets/energiforetagen/statistik/fjarrvarme/miljovardering-av-fjarrvarme/2024/miljovarden-historiska-medelvarden.pdf"
-          },
-          {
             "id": "EF_LOKALA",
-            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden",
+            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden 2025, E.ON Malmö/Burlöv (platsbaserat)",
             "url": "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"
           },
           {
@@ -1494,26 +1490,26 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.0",
+          "modellversion": "0.36.1",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 1689553,
           "invanare_2050": 18358,
           "byggnad_kg_per_m2_bta": 346,
           "2000_2050": {
             "netto_t": {
-              "niva1": 842133,
-              "niva2": 3077896,
-              "niva3": 3453132
+              "niva1": 1030330,
+              "niva2": 3266093,
+              "niva3": 3641328
             },
             "personar": 598721,
             "t_per_personar": {
-              "niva1": 1.41,
-              "niva2": 5.14,
-              "niva3": 5.77
+              "niva1": 1.72,
+              "niva2": 5.46,
+              "niva3": 6.08
             },
             "per_kategori_t": {
               "Byggnad": 583808,
-              "Energi": 189881,
+              "Energi": 378077,
               "Anläggning": 70110,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 320485,
@@ -1526,19 +1522,19 @@
           },
           "2030_2050": {
             "netto_t": {
-              "niva1": 177917,
-              "niva2": 1371329,
-              "niva3": 1484638
+              "niva1": 291177,
+              "niva2": 1484588,
+              "niva3": 1597898
             },
             "personar": 376541,
             "t_per_personar": {
-              "niva1": 0.47,
-              "niva2": 3.64,
-              "niva3": 3.94
+              "niva1": 0.77,
+              "niva2": 3.94,
+              "niva3": 4.24
             },
             "per_kategori_t": {
               "Byggnad": 66303,
-              "Energi": 103902,
+              "Energi": 217162,
               "Anläggning": 8783,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 150601,
@@ -1553,7 +1549,7 @@
       }
     },
     "B": {
-      "modellversion": "0.36.0",
+      "modellversion": "0.36.1",
       "projekt": {
         "namn": "Varvsstaden, Malmö",
         "kommun": "Malmö",
@@ -1562,7 +1558,8 @@
         "slutar": 2050
       },
       "fjarrvarme": {
-        "startvarde": 55.3
+        "bana": "malmo_1",
+        "startvarde": 107.7
       },
       "utveckling": {
         "takt": {
@@ -2430,7 +2427,7 @@
         },
         "kategorier": {
           "Energi": [
-            "Fjärrvärmens klimatfaktor 55.3 g CO2e/kWh: Energiföretagens medelvärde för levererad fjärrvärme 2024 (riksgenomsnitt). E.ON:s lokala miljövärde för Malmönätet kunde inte läsas (tabellen finns som Excel hos Energiföretagen). Byt till ortens värde och använd samma värde i alla fall som jämförs.",
+            "Fjärrvärmens klimatfaktor 107,7 g CO2e/kWh: lokalt miljövärde 2025 för Malmö/Burlöv, platsbaserat (Energiföretagen). Årlig minskning med 1 % från 2027 till 2050. Samma bana i alla fall som jämförs.",
             "Elens klimatfaktor: modellens standard (Boverket 37 g CO2e/kWh) och utveckling enligt fliken Emissionsfaktorer över tid.",
             "Andel fjärrvärme 100 % för uppvärmda byggnader: i princip alla bostäder i området är anslutna till fjärrvärme (Bo01:s lokala system med akviferlager, värmepump och solfångare levererar till nätet).",
             "Energiklass efter byggår (antagande): D för 2001–2015 (byggregler före BBR 2015/2020 och uppföljda avvikelser mot Bo01:s mål), C från 2016 (nybyggnadskrav), B för Svanenmärkta hus i Varvsstaden."
@@ -2694,13 +2691,8 @@
             "url": "https://peab.com/press/pressreleases/2022/may/peab-builds-bridge-to-varvstaden-in-malmo"
           },
           {
-            "id": "EF_HIST_2024",
-            "titel": "Energiföretagen: Miljövärden, historiska medelvärden (fjärrvärme 2024)",
-            "url": "https://www.energiforetagen.se/49dccf/globalassets/energiforetagen/statistik/fjarrvarme/miljovardering-av-fjarrvarme/2024/miljovarden-historiska-medelvarden.pdf"
-          },
-          {
             "id": "EF_LOKALA",
-            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden",
+            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden 2025, E.ON Malmö/Burlöv (platsbaserat)",
             "url": "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"
           },
           {
@@ -2710,26 +2702,26 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.0",
+          "modellversion": "0.36.1",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 382688,
           "invanare_2050": 4250,
           "byggnad_kg_per_m2_bta": 231,
           "2020_2050": {
             "netto_t": {
-              "niva1": 128743,
-              "niva2": 364124,
-              "niva3": 387447
+              "niva1": 148564,
+              "niva2": 383945,
+              "niva3": 407267
             },
             "personar": 77856,
             "t_per_personar": {
-              "niva1": 1.65,
-              "niva2": 4.68,
-              "niva3": 4.98
+              "niva1": 1.91,
+              "niva2": 4.93,
+              "niva3": 5.23
             },
             "per_kategori_t": {
               "Byggnad": 88546,
-              "Energi": 18194,
+              "Energi": 38015,
               "Anläggning": 23132,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 21331,
@@ -2742,19 +2734,19 @@
           },
           "2030_2050": {
             "netto_t": {
-              "niva1": 75743,
-              "niva2": 288738,
-              "niva3": 306314
+              "niva1": 94405,
+              "niva2": 307399,
+              "niva3": 324976
             },
             "personar": 72711,
             "t_per_personar": {
-              "niva1": 1.04,
-              "niva2": 3.97,
-              "niva3": 4.21
+              "niva1": 1.3,
+              "niva2": 4.23,
+              "niva3": 4.47
             },
             "per_kategori_t": {
               "Byggnad": 50147,
-              "Energi": 16852,
+              "Energi": 35514,
               "Anläggning": 8901,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 18669,
@@ -2769,7 +2761,7 @@
       }
     },
     "C": {
-      "modellversion": "0.36.0",
+      "modellversion": "0.36.1",
       "projekt": {
         "namn": "Jägersro SMT, Malmö",
         "kommun": "Malmö",
@@ -3772,7 +3764,7 @@
         },
         "kategorier": {
           "Energi": [
-            "Malmö/Burlöv, platsbaserat 2025, 107,7 g CO2e/kWh. Årlig minskning med 1 % från 2027 till 2050.",
+            "Fjärrvärmens klimatfaktor 107,7 g CO2e/kWh: lokalt miljövärde 2025 för Malmö/Burlöv, platsbaserat (Energiföretagen). Årlig minskning med 1 % från 2027 till 2050. Samma bana i alla fall som jämförs.",
             "El följer modellens standard. Uppvärmda byggnader använder fjärrvärme enligt andelarnas energival."
           ],
           "Tid": [
@@ -4023,13 +4015,8 @@
             "url": "https://motenmedborgarportal.malmo.se/welcome-sv/namnder-styrelser/stadsbyggnadsnamnden/mote-2025-06-19/agenda/g-tjansteskrivelse-sbn-2025-06-19-oversiktsplan-for-jagersropdf?downloadMode=open"
           },
           {
-            "id": "EF_HIST_2024",
-            "titel": "Energiföretagen: Miljövärden, historiska medelvärden (fjärrvärme 2024)",
-            "url": "https://www.energiforetagen.se/49dccf/globalassets/energiforetagen/statistik/fjarrvarme/miljovardering-av-fjarrvarme/2024/miljovarden-historiska-medelvarden.pdf"
-          },
-          {
             "id": "EF_LOKALA",
-            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden",
+            "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden 2025, E.ON Malmö/Burlöv (platsbaserat)",
             "url": "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"
           },
           {
@@ -4044,7 +4031,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.0",
+          "modellversion": "0.36.1",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 509703,
           "invanare_2050": 8073,

@@ -184,7 +184,7 @@ Varje faktor har ett startvärde som gäller 2026 och en årlig förändring i p
 | Byggpåverkan per stomme | Kurvorna i Tabell A utökad (SBUF 14381 till 2035, försiktig extrapolering till 2070, därefter 0 %); Generisk följer Betong BAU | Tabell A utökad, SBUF 14381 |
 | Anläggning | Samma som Betong BAU | Modellval enligt beställning |
 | El, tre val | **Boverket** (standard): 37 g CO2e/kWh, EU:s referensscenario 2020 till 2050, därefter samma takt. **IEA handelskorrigerad**: 26 g CO2e/kWh med livscykel och nätförluster, −6,68 % per år 2027–2030 och därefter −3,7 %. **Eget startvärde**: användarens värde, Sveriges WEM-prognos (−8,2 % per år 2027–2030, −1,69 %, −0,91 %, därefter 0 %) | Boverket; EU Reference Scenario 2020; IEA timdata 2025/26 och Electricity 2026; Naturvårdsverket 2025 (WEM) |
-| Fjärrvärme | Malmö/Burlöv 107,7 g CO₂e/kWh med 0 eller 1 % minskning (1 % förval i Jägersro), även med CCS från 2030 eller 2035. Sverige 55,4 g med 0, 2 eller 4 %. Egen bana har redigerbart startvärde och periodtakter. | Energiföretagen 2025, Naturvårdsverket 2026, Sysav och modellantaganden |
+| Fjärrvärme | Malmö/Burlöv 107,7 g CO₂e/kWh med 0 eller 1 % minskning (1 % förval i Jägersro och i de tre Malmöfallen), även med CCS från 2030 eller 2035. Sverige 55,4 g med 0, 2 eller 4 %. Egen bana har redigerbart startvärde och periodtakter. | Energiföretagen 2025, Naturvårdsverket 2026, Sysav och modellantaganden |
 | Bilproduktion och övrig konsumtion | Global elens klimatfaktor −3,7 % per år | IEA Electricity 2026 |
 | Elbilar och laddhybrider | +3,0 respektive +1,7 procentenheter per år | Trafikanalys, körsträckor 2024 och 2025 |
 | Bilar per hushåll, körsträcka, förbränningsbilar | 0 % | Användarval |
@@ -219,7 +219,7 @@ källor och antaganden, behålls i JSON. Resultatexporten (Excel) har också ind
 
 ## Färdiga fall
 
-`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, och gator. Jägersro använder den lokala fjärrvärmebanan. De två andra sparade fallen har sina tidigare värmeantaganden. Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
+`fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, gator och fjärrvärme. Fjärrvärmen följer den lokala banan för Malmö/Burlöv, 107,7 g CO₂e/kWh med 1 % årlig minskning från 2027 (sedan 0.36.1 i alla tre; tidigare bara i Jägersro SMT). Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.
 
 ## Jämföra stadsdelar
 

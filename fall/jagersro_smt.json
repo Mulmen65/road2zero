@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.36.0",
+  "modellversion": "0.36.1",
   "projekt": {
     "namn": "Jägersro SMT, Malmö",
     "kommun": "Malmö",
@@ -1002,7 +1002,7 @@
     },
     "kategorier": {
       "Energi": [
-        "Malmö/Burlöv, platsbaserat 2025, 107,7 g CO2e/kWh. Årlig minskning med 1 % från 2027 till 2050.",
+        "Fjärrvärmens klimatfaktor 107,7 g CO2e/kWh: lokalt miljövärde 2025 för Malmö/Burlöv, platsbaserat (Energiföretagen). Årlig minskning med 1 % från 2027 till 2050. Samma bana i alla fall som jämförs.",
         "El följer modellens standard. Uppvärmda byggnader använder fjärrvärme enligt andelarnas energival."
       ],
       "Tid": [
@@ -1253,13 +1253,8 @@
         "url": "https://motenmedborgarportal.malmo.se/welcome-sv/namnder-styrelser/stadsbyggnadsnamnden/mote-2025-06-19/agenda/g-tjansteskrivelse-sbn-2025-06-19-oversiktsplan-for-jagersropdf?downloadMode=open"
       },
       {
-        "id": "EF_HIST_2024",
-        "titel": "Energiföretagen: Miljövärden, historiska medelvärden (fjärrvärme 2024)",
-        "url": "https://www.energiforetagen.se/49dccf/globalassets/energiforetagen/statistik/fjarrvarme/miljovardering-av-fjarrvarme/2024/miljovarden-historiska-medelvarden.pdf"
-      },
-      {
         "id": "EF_LOKALA",
-        "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden",
+        "titel": "Energiföretagen: Fjärrvärmens lokala miljövärden 2025, E.ON Malmö/Burlöv (platsbaserat)",
         "url": "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"
       },
       {
@@ -1274,7 +1269,7 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.36.0",
+      "modellversion": "0.36.1",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 509703,
       "invanare_2050": 8073,

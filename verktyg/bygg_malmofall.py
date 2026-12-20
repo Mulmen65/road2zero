@@ -18,12 +18,15 @@ from road2zero.scenario import ny_andel, standard_mobilitet, tomt  # noqa: E402
 UT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROT / "fall"
 fb = ladda()
 
-FJV_2024 = 55.3
+# Fjärrvärmen: samma bana i alla tre fallen, som i standardprojektet. De ligger i samma nät (Malmö/Burlöv) och ska kunna jämföras.
+FJV_BANA = "malmo_1"
+FJV_START = fb.fjarrvarmebanor["startvarden"]["malmo"]   # g CO2e/kWh, lokalt miljövärde 2025 (EF_FJV2025 i faktabiblioteket)
+FJV_MINSKNING = fb.fjarrvarmebanor["banor"][FJV_BANA]["minskning_procent"]
 # Närservice (förskolor och grundskola) med samma schablon per bostad i alla fall som jämförs:
 # en förskola på 1 300 m² per 800 bostäder och en grundskola på 9 000 m² per 4 000 bostäder = 3,875 m² BTA per bostad (antagande).
 NARSERVICE_M2_PER_BOSTAD = (5 * 1300 + 9000) / 4000
 NARSERVICE_TEXT = ("Samma schablon per bostad i alla jämförda fall: en förskola på 1 300 m² per 800 bostäder och en grundskola på 9 000 m² "
-                   "per 4 000 bostäder, 3,9 m² BTA per bostad (antagande). Skolgård 1 m² per m² BTA.")   # g CO2e/kWh, Energiföretagen, medelvärde för levererad fjärrvärme 2024 (riksgenomsnitt)
+                   "per 4 000 bostäder, 3,9 m² BTA per bostad (antagande). Skolgård 1 m² per m² BTA.")
 
 # ---------------------------------------------------------------- källor
 K = {
@@ -64,8 +67,7 @@ K = {
     "MALMO_HOGTHUS": ("Malmö stad: Arkitekttävling Högt hus i Västra Varvsstaden", "https://malmo.se/Arkitekttavlingar/Hogt-hus-i-Vastra-Varvsstaden.html"),
     "MALMO_PARKERING": ("Malmö stad: Policy och norm för mobilitet och parkering", "https://malmo.se/Stadsutveckling/Sa-utvecklar-vi-staden/Resande-och-infrastruktur/Policy-och-norm-for-mobilitet-och-parkering.html"),
     "MALMO_POLICY_2026": ("Malmö stad: Ny policy ska göra det enklare att leva, röra sig och trivas i Malmö (2026)", "https://www.mynewsdesk.com/se/malmo/pressreleases/ny-policy-ska-goera-det-enklare-att-leva-roera-sig-och-trivas-i-malmoe-3429463"),
-    "EF_HIST_2024": ("Energiföretagen: Miljövärden, historiska medelvärden (fjärrvärme 2024)", "https://www.energiforetagen.se/49dccf/globalassets/energiforetagen/statistik/fjarrvarme/miljovardering-av-fjarrvarme/2024/miljovarden-historiska-medelvarden.pdf"),
-    "EF_LOKALA": ("Energiföretagen: Fjärrvärmens lokala miljövärden", "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"),
+    "EF_LOKALA": ("Energiföretagen: Fjärrvärmens lokala miljövärden 2025, E.ON Malmö/Burlöv (platsbaserat)", "https://www.energiforetagen.se/statistik/fjarrvarmestatistik/miljovardering-av-fjarrvarme/"),
     "SCB_TRAFA_MALMO": ("Road2Zero faktabibliotek: Malmö, bilar per hushåll och körsträcka (SCB, Trafikanalys)", ""),
 }
 
@@ -114,15 +116,18 @@ def kallista(dok_anl):
     ids = []
     for d in DOK_ANDELAR + dok_anl:
         ids += [i for i in d.get("kallor", []) if i not in ids]
-    ids += [i for i in ("EF_HIST_2024", "EF_LOKALA", "SCB_TRAFA_MALMO", "MALMO_PARKERING") if i not in ids]
+    ids += [i for i in ("EF_LOKALA", "SCB_TRAFA_MALMO", "MALMO_PARKERING") if i not in ids]
     return [{"id": i, "titel": K[i][0], "url": K[i][1]} for i in ids]
+
+
+FJV_TEXT = (f"Fjärrvärmens klimatfaktor {str(FJV_START).replace('.', ',')} g CO2e/kWh: lokalt miljövärde 2025 för Malmö/Burlöv, platsbaserat (Energiföretagen). "
+            f"Årlig minskning med {FJV_MINSKNING} % från 2027 till 2050. Samma bana i alla fall som jämförs.")
 
 
 def gemensam_dok():
     return {
         "Energi": [
-            f"Fjärrvärmens klimatfaktor {FJV_2024} g CO2e/kWh: Energiföretagens medelvärde för levererad fjärrvärme 2024 (riksgenomsnitt). "
-            "E.ON:s lokala miljövärde för Malmönätet kunde inte läsas (tabellen finns som Excel hos Energiföretagen). Byt till ortens värde och använd samma värde i alla fall som jämförs.",
+            FJV_TEXT,
             "Elens klimatfaktor: modellens standard (Boverket 37 g CO2e/kWh) och utveckling enligt fliken Emissionsfaktorer över tid.",
             "Andel fjärrvärme 100 % för uppvärmda byggnader: i princip alla bostäder i området är anslutna till fjärrvärme (Bo01:s lokala system med akviferlager, värmepump och solfångare levererar till nätet).",
             "Energiklass efter byggår (antagande): D för 2001–2015 (byggregler före BBR 2015/2020 och uppföljda avvikelser mot Bo01:s mål), C från 2016 (nybyggnadskrav), B för Svanenmärkta hus i Varvsstaden.",
@@ -142,7 +147,7 @@ def gemensam_dok():
 def vastra_hamnen():
     s = tomt(fb)
     s["projekt"].update(namn="Västra hamnen väster om Stora Varvsgatan, Malmö", kommun="Malmö", fas="Genomförande", startar=2000, slutar=2050)
-    s["fjarrvarme"]["startvarde"] = FJV_2024
+    s["fjarrvarme"] = {"bana": FJV_BANA, "startvarde": FJV_START}
     s["hushall"] = {"personer_per_hushall": 1.70, "bta_per_hushall": 110.0}
     mob = standard_mobilitet(fb, "Malmö")
     mob.update(kommunvarden=False, bilar_per_hushall=0.50)
@@ -287,7 +292,7 @@ def varvsstaden():
     DOK_ANDELAR.clear()
     s = tomt(fb)
     s["projekt"].update(namn="Varvsstaden, Malmö", kommun="Malmö", fas="Genomförande", startar=2020, slutar=2050)
-    s["fjarrvarme"]["startvarde"] = FJV_2024
+    s["fjarrvarme"] = {"bana": FJV_BANA, "startvarde": FJV_START}
     s["hushall"] = {"personer_per_hushall": 1.70, "bta_per_hushall": 105.0}
     mob = standard_mobilitet(fb, "Malmö")
     mob.update(kommunvarden=False, bilar_per_hushall=0.35)
@@ -399,7 +404,7 @@ def jagersro():
     DOK_ANDELAR.clear()
     s = tomt(fb)
     s["projekt"].update(namn="Jägersro SMT, Malmö", kommun="Malmö", fas="Planprogram", startar=2030, slutar=2050)
-    s["fjarrvarme"] = {"bana": "malmo_1", "startvarde": fb.fjarrvarmebanor["startvarden"]["malmo"]}
+    s["fjarrvarme"] = {"bana": FJV_BANA, "startvarde": FJV_START}
     s["hushall"] = {"personer_per_hushall": 2.07, "bta_per_hushall": JAG_BTA}
     s["mobilitet"] = standard_mobilitet(fb, "Malmö")
     U = dict(status="Uppgift"); A = dict(status="Antagande")
@@ -462,7 +467,7 @@ def jagersro():
                         "arbetsplatser": "2 000 × 20 m² BTA"},
         "kategorier": {
             **gemensam_dok(),
-            "Energi": ["Malmö/Burlöv, platsbaserat 2025, 107,7 g CO2e/kWh. Årlig minskning med 1 % från 2027 till 2050.",
+            "Energi": [FJV_TEXT,
                       "El följer modellens standard. Uppvärmda byggnader använder fjärrvärme enligt andelarnas energival."],
             "Byggnad": ["Stomme Generisk och energiklass C (inga beslut ännu). Ingen pålning (antagande om lermorän)."],
             "Anläggning": [f"{d['post']}: {d['underlag']}" for d in dok_anl],

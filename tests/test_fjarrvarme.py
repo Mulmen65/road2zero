@@ -34,6 +34,19 @@ class FjarrvarmeTest(unittest.TestCase):
                 fryst = Kontext(fb, lika_forutsattningar(s, fb))
                 self.assertAlmostEqual(fryst.fjv(2050), bas)
 
+    def test_malmofallen_har_samma_fjarrvarmebana(self):
+        """De tre fallen ligger i samma nät och ska ha samma klimatfaktor, annars är den rättvisa jämförelsen inte rättvis."""
+        fb = ladda()
+        paket = json.loads((ROT / "fall/malmofallen.json").read_text(encoding="utf-8"))["scenarier"]
+        fall = [fran_json((ROT / "fall" / f).read_text(encoding="utf-8"), fb) for f in ("vastra_hamnen.json", "varvsstaden.json", "jagersro_smt.json")]
+        for s in fall + [fran_json(json.dumps(paket[k]), fb) for k in "ABC"]:
+            with self.subTest(fall=s["projekt"]["namn"]):
+                k = Kontext(fb, s)
+                self.assertEqual(s["fjarrvarme"]["bana"], "malmo_1")
+                for ar, v in [(2026, 107.7), (2027, 106.623), (2050, 84.617535765)]:
+                    self.assertAlmostEqual(k.fjv(ar), v)
+                self.assertAlmostEqual(Kontext(fb, lika_forutsattningar(s, fb)).fjv(2050), 107.7)
+
     def test_ccs_i_arsresultat_och_sparade_scenarier(self):
         fb = ladda()
         s = standardprojekt(fb)
