@@ -104,6 +104,16 @@ ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvänd
 förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
 under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
 
+**Kolet i marken (Gävle och fler områden, 0.38.0):** kolkartan kan ha fler utdrag än Malmö. Gävle kommun finns i
+`gemensamt/data/kolkarta/gavle/`, delat i plattor om 10 × 10 km (bara de plattor som en yta berör läses). Varje CRB-yta räknas
+i det utdrag den ligger i; ytor utanför alla utdrag räknas med markövergångar som förut. Gävle bygger på öppna källor med
+samma regler som Malmö: SLU:s markkolskartor 2023 (Gävleborgs länsfil, södra delen ur Uppsala läns), SGD2_BIO × 0,47 i urvalet
+Vegetation (Sentinel-2 NDVI ≥ 0,5 ur 16 molnfria sommarscener 2024–2025, inte NMD byggnad eller vatten), NMD 2023 och kommunens
+DeSO (SCB 2025) som gräns; hav (NMD 62) räknas inte som land. Skillnader mot Malmö: biomassan är inte kalibrerad (kolkartans
+kalibrering gäller Malmös stadsträd), takandelen saknas än (OSM-byggnader; NMD tar bort rutor som är byggnader) och
+percentilklasserna i kartlagret räknas bland Gävles egna landrutor. Bilmodellen Täthet och läge gäller bara Malmö.
+Contains modified Copernicus Sentinel data 2024–2025. Byggs med `verktyg/kolkarta_omrade.py` (se skriptets hjälptext).
+
 **Karta och bilar (Malmö):** Karta & områden visar ytorna på OpenStreetMap (DeSO-gränserna tänds vid behov) och kolet
 i marken per 10 m-ruta. Under Indata → 4 Mobilitet väljs bilar per hushåll som kommunens värde, täthet och läge (kolkartans
 statistiska modell över Malmös DeSO), värdet i områdets DeSO i dag, P-tal eller eget värde, och körsträckan som kommunens
