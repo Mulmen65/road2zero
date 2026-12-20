@@ -189,7 +189,7 @@ Varje faktor har ett startvärde som gäller 2026 och en årlig förändring i p
 | Elbilar och laddhybrider | +3,0 respektive +1,7 procentenheter per år | Trafikanalys, körsträckor 2024 och 2025 |
 | Bilar per hushåll, körsträcka, förbränningsbilar | 0 % | Användarval |
 | Matkonsumtion | −1,73 % per år | Naturvårdsverket: livsmedel per person −23 % 2008–2023 |
-| Flyg | −1,9 till −4,1 % per år till 2050, sedan −1,5 % | ReFuelEU Aviation (hållbart flygbränsle 6–70 %) och bränsleeffektivitet (IATA) |
+| Flyg | 0,60 t CO2e per invånare 2026 (höghöjdsfaktor 1,7); −1,9 till −4,4 % per år till 2050, sedan −1,5 % | ReFuelEU Aviation (hållbart flygbränsle 6–70 %) och bränsleeffektivitet (IATA) |
 | Offentlig sektor | −5,74 % per år 2027–2030, −13,96 % per år 2031–2050, därefter 0 % | EU:s klimatlag: −55 % 2030, −90 % 2040; EEA 2025 |
 
 Fjärrvärmebanan väljs per scenario under Antaganden & scenario → Emissionsfaktorer över tid. För de sju banorna gäller basvärdet till och med 2026. Första minskningen görs 2027 och 2050 års värde används även efter 2050. CCS får halvt genomslag första året. Med Egen kurva anges startvärde, minskning i procent av startvärdet, form (linjär, exponentiell med samma procent varje år eller logaritmisk med det mesta tidigt) och mellan vilka år minskningen sker; förvalet 50 % 2027–2050 är ett modellval. Vid rättvis jämförelse med fasta faktorer används den valda banans basvärde.

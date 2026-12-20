@@ -64,7 +64,7 @@ def valj(res) -> Urval:
     hoghojd = True
     if "Flygresor" in kat:
         hoghojd = c2.toggle("Räkna med flygets höghöjdseffekt", value=bool(vald("res_hoghojd", True)), key=k("res_hoghojd"),
-                            help="Flygets värde per invånare räknar med höghöjdseffekt (faktor 1,89 enligt Kamb och Larsson 2018), "
+                            help="Flygets värde per invånare räknar med höghöjdseffekt (faktor 1,7, GWP100 enligt Lee m.fl. 2021), "
                                  "som är vetenskapligt osäker. Utan den räknas bara koldioxiden från bränslet.")
         minns("res_hoghojd", bool(hoghojd))
     c2.caption((NIVA_INNEHALL[niva] if kat == std else f"Eget urval: {len(kat)} av {len(KATEGORI_NAMN)} kategorier.") +

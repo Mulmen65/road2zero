@@ -17,7 +17,7 @@ ROT = Path(__file__).resolve().parents[1]
 
 FORVANTAT = {  # ton CO2e 2026–2076 för testfallet i scenario.exempel(), med standardtakterna i data/utveckling.csv
     "Byggnad": 17967, "Energi": 10268, "Anläggning": 2607, "Förändrad markanvändning": 2112,
-    "Mobilitet och transport": 17682, "Flygresor": 26839, "Matkonsumtion": 61460, "Övrig konsumtion": 36639,
+    "Mobilitet och transport": 17682, "Flygresor": 17920, "Matkonsumtion": 61460, "Övrig konsumtion": 36639,
     "Offentliga investeringar": 9539, "Negativa utsläpp": -8547,
 }
 
@@ -39,7 +39,7 @@ def test_flyg_delas_i_bransle_och_hoghojdseffekt(res):
     d = res.lang[res.lang["kategori"] == "Flygresor"].groupby("delpost")["t"].sum()
     assert set(d.index) == {"Koldioxid från flygbränslet", "Höghöjdseffekt"}
     h = fb.param("flyg.hoghojd_faktor")
-    assert abs(h - 170 / 90) < 0.01
+    assert h == 1.7      # GWP100, Lee m.fl. 2021
     assert abs(d["Höghöjdseffekt"] / d.sum() - (1 - 1 / h)) < 1e-9
     utv = Utveckling(fb, res.scen)
     vantat = sum(n * fb.param("flyg.per_inv") * utv.index("flyg", y) for y, n in res.invanare.items())
@@ -64,7 +64,7 @@ def test_budget(res):
 def test_budget_2_grader():
     s = exempel(); s["budget"].update(temperatur="2,0", sannolikhet=50)
     b = berakna(s).budget
-    assert b["slutar"][1] is None and b["slutar"][3] == 2054
+    assert b["slutar"][1] is None and b["slutar"][3] == 2056
 
 
 def test_halvarsregel(res):

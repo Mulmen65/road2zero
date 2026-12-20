@@ -439,8 +439,8 @@ budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet
 #### Konsumtion
 - **Mat:** kostprofiler ur EPIC-Oxford-kohorten (Scarborough m.fl. 2023), kalibrerade till svensk nivå 1,75 t per invånare och år
   (Bälter m.fl. 2017); utveckling enligt den svenska trenden för livsmedel per person (Naturvårdsverket).
-- **Flygresor:** 0,88 t per invånare (Kamb och Larsson 2018, justerat för resandet efter pandemin), som koldioxid från bränslet och
-  höghöjdseffekt (faktor 1,89, kan väljas bort under Resultat); utveckling enligt ReFuelEU Aviation och IATA.
+- **Flygresor:** 0,60 t per invånare år 2026 (Åkerman m.fl. 2022, framräknat med Trafikanalys passagerarstatistik), som koldioxid från
+  bränslet och höghöjdseffekt (faktor 1,7 enligt Lee m.fl. 2021, kan väljas bort under Resultat); utveckling enligt ReFuelEU Aviation och IATA.
 - **Övrig konsumtion:** sju kategorier ur Konsumtionskompassen 2.1.
 
 #### Kopplade modeller och underlag

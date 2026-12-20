@@ -1,11 +1,11 @@
 {
   "typ": "road2zero-scenarier",
   "namn": "Malmöfallen: Västra hamnen, Varvsstaden och Jägersro SMT",
-  "modellversion": "0.24.0",
+  "modellversion": "0.35.0",
   "aktiv": "A",
   "scenarier": {
     "A": {
-      "modellversion": "0.8.0",
+      "modellversion": "0.35.0",
       "projekt": {
         "namn": "Västra hamnen väster om Stora Varvsgatan, Malmö",
         "kommun": "Malmö",
@@ -98,6 +98,26 @@
             -2.33,
             -2.33
           ],
+          "el_iea": [
+            -6.68,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7
+          ],
+          "el_wem": [
+            -8.2,
+            -1.69,
+            -0.91,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
           "fjv": [
             -1.63,
             -1.75,
@@ -189,11 +209,11 @@
             -3.7
           ],
           "flyg": [
-            -1.88,
-            -2.58,
-            -2.65,
-            -2.19,
-            -4.09,
+            -1.91,
+            -2.69,
+            -2.77,
+            -2.27,
+            -4.41,
             -1.5,
             -1.5,
             -1.5
@@ -210,7 +230,8 @@
           ]
         },
         "anl_foljer_betong": true,
-        "ovrig_foljer_bilprod": true
+        "ovrig_foljer_bilprod": true,
+        "el_val": "boverket"
       },
       "hushall": {
         "personer_per_hushall": 1.7,
@@ -1035,7 +1056,7 @@
         }
       },
       "flyg": {
-        "per_inv": 0.88
+        "per_inv": 0.6
       },
       "offentlig": {
         "konsumtion": 0.83,
@@ -1473,7 +1494,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.8.0",
+          "modellversion": "0.35.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 1689553,
           "invanare_2050": 18358,
@@ -1481,14 +1502,14 @@
           "2000_2050": {
             "netto_t": {
               "niva1": 842133,
-              "niva2": 3217137,
-              "niva3": 3592372
+              "niva2": 3077896,
+              "niva3": 3453132
             },
             "personar": 598721,
             "t_per_personar": {
               "niva1": 1.41,
-              "niva2": 5.37,
-              "niva3": 6.0
+              "niva2": 5.14,
+              "niva3": 5.77
             },
             "per_kategori_t": {
               "Byggnad": 583808,
@@ -1496,7 +1517,7 @@
               "Anläggning": 70110,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 320485,
-              "Flygresor": 431191,
+              "Flygresor": 291951,
               "Matkonsumtion": 903299,
               "Övrig konsumtion": 720028,
               "Offentliga investeringar": 375235,
@@ -1506,14 +1527,14 @@
           "2030_2050": {
             "netto_t": {
               "niva1": 177917,
-              "niva2": 1448816,
-              "niva3": 1562125
+              "niva2": 1371329,
+              "niva3": 1484638
             },
             "personar": 376541,
             "t_per_personar": {
               "niva1": 0.47,
-              "niva2": 3.85,
-              "niva3": 4.15
+              "niva2": 3.64,
+              "niva3": 3.94
             },
             "per_kategori_t": {
               "Byggnad": 66303,
@@ -1521,7 +1542,7 @@
               "Anläggning": 8783,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 150601,
-              "Flygresor": 237161,
+              "Flygresor": 159674,
               "Matkonsumtion": 517210,
               "Övrig konsumtion": 365926,
               "Offentliga investeringar": 113310,
@@ -1532,7 +1553,7 @@
       }
     },
     "B": {
-      "modellversion": "0.8.0",
+      "modellversion": "0.35.0",
       "projekt": {
         "namn": "Varvsstaden, Malmö",
         "kommun": "Malmö",
@@ -1625,6 +1646,26 @@
             -2.33,
             -2.33
           ],
+          "el_iea": [
+            -6.68,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7
+          ],
+          "el_wem": [
+            -8.2,
+            -1.69,
+            -0.91,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
           "fjv": [
             -1.63,
             -1.75,
@@ -1716,11 +1757,11 @@
             -3.7
           ],
           "flyg": [
-            -1.88,
-            -2.58,
-            -2.65,
-            -2.19,
-            -4.09,
+            -1.91,
+            -2.69,
+            -2.77,
+            -2.27,
+            -4.41,
             -1.5,
             -1.5,
             -1.5
@@ -1737,7 +1778,8 @@
           ]
         },
         "anl_foljer_betong": true,
-        "ovrig_foljer_bilprod": true
+        "ovrig_foljer_bilprod": true,
+        "el_val": "boverket"
       },
       "hushall": {
         "personer_per_hushall": 1.7,
@@ -2340,7 +2382,7 @@
         }
       },
       "flyg": {
-        "per_inv": 0.88
+        "per_inv": 0.6
       },
       "offentlig": {
         "konsumtion": 0.83,
@@ -2668,22 +2710,22 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.8.0",
+          "modellversion": "0.35.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 382688,
           "invanare_2050": 4250,
           "byggnad_kg_per_m2_bta": 231,
           "2020_2050": {
             "netto_t": {
-              "niva1": 129128,
-              "niva2": 380397,
-              "niva3": 403719
+              "niva1": 128743,
+              "niva2": 364124,
+              "niva3": 387447
             },
             "personar": 77856,
             "t_per_personar": {
-              "niva1": 1.66,
-              "niva2": 4.89,
-              "niva3": 5.19
+              "niva1": 1.65,
+              "niva2": 4.68,
+              "niva3": 4.98
             },
             "per_kategori_t": {
               "Byggnad": 88546,
@@ -2691,24 +2733,24 @@
               "Anläggning": 23132,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 21331,
-              "Flygresor": 48572,
+              "Flygresor": 32685,
               "Matkonsumtion": 106363,
               "Övrig konsumtion": 75002,
               "Offentliga investeringar": 23322,
-              "Negativa utsläpp": -744
+              "Negativa utsläpp": -1129
             }
           },
           "2030_2050": {
             "netto_t": {
               "niva1": 75743,
-              "niva2": 303219,
-              "niva3": 320796
+              "niva2": 288738,
+              "niva3": 306314
             },
             "personar": 72711,
             "t_per_personar": {
               "niva1": 1.04,
-              "niva2": 4.17,
-              "niva3": 4.41
+              "niva2": 3.97,
+              "niva3": 4.21
             },
             "per_kategori_t": {
               "Byggnad": 50147,
@@ -2716,7 +2758,7 @@
               "Anläggning": 8901,
               "Förändrad markanvändning": 0,
               "Mobilitet och transport": 18669,
-              "Flygresor": 44157,
+              "Flygresor": 29676,
               "Matkonsumtion": 97567,
               "Övrig konsumtion": 67083,
               "Offentliga investeringar": 17577,
@@ -2727,7 +2769,7 @@
       }
     },
     "C": {
-      "modellversion": "0.24.0",
+      "modellversion": "0.35.0",
       "projekt": {
         "namn": "Jägersro SMT, Malmö",
         "kommun": "Malmö",
@@ -2821,6 +2863,26 @@
             -2.33,
             -2.33
           ],
+          "el_iea": [
+            -6.68,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7,
+            -3.7
+          ],
+          "el_wem": [
+            -8.2,
+            -1.69,
+            -0.91,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
           "fjv": [
             -1.63,
             -1.75,
@@ -2912,11 +2974,11 @@
             -3.7
           ],
           "flyg": [
-            -1.88,
-            -2.58,
-            -2.65,
-            -2.19,
-            -4.09,
+            -1.91,
+            -2.69,
+            -2.77,
+            -2.27,
+            -4.41,
             -1.5,
             -1.5,
             -1.5
@@ -2933,7 +2995,8 @@
           ]
         },
         "anl_foljer_betong": true,
-        "ovrig_foljer_bilprod": true
+        "ovrig_foljer_bilprod": true,
+        "el_val": "boverket"
       },
       "hushall": {
         "personer_per_hushall": 2.07,
@@ -3656,7 +3719,7 @@
         }
       },
       "flyg": {
-        "per_inv": 0.88
+        "per_inv": 0.6
       },
       "offentlig": {
         "konsumtion": 0.83,
@@ -3981,7 +4044,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.24.0",
+          "modellversion": "0.35.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 509703,
           "invanare_2050": 8073,
@@ -3989,14 +4052,14 @@
           "2030_2050": {
             "netto_t": {
               "niva1": 132512,
-              "niva2": 375724,
-              "niva3": 388025
+              "niva2": 360459,
+              "niva3": 372760
             },
             "personar": 81765,
             "t_per_personar": {
               "niva1": 1.62,
-              "niva2": 4.6,
-              "niva3": 4.75
+              "niva2": 4.41,
+              "niva3": 4.56
             },
             "per_kategori_t": {
               "Byggnad": 100343,
@@ -4004,7 +4067,7 @@
               "Anläggning": 3615,
               "Förändrad markanvändning": 2042,
               "Mobilitet och transport": 23916,
-              "Flygresor": 46173,
+              "Flygresor": 30908,
               "Matkonsumtion": 104910,
               "Övrig konsumtion": 68213,
               "Offentliga investeringar": 12301,

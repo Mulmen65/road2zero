@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.24.0",
+  "modellversion": "0.35.0",
   "projekt": {
     "namn": "Jägersro SMT, Malmö",
     "kommun": "Malmö",
@@ -93,6 +93,26 @@
         -2.33,
         -2.33
       ],
+      "el_iea": [
+        -6.68,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7,
+        -3.7
+      ],
+      "el_wem": [
+        -8.2,
+        -1.69,
+        -0.91,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
       "fjv": [
         -1.63,
         -1.75,
@@ -184,11 +204,11 @@
         -3.7
       ],
       "flyg": [
-        -1.88,
-        -2.58,
-        -2.65,
-        -2.19,
-        -4.09,
+        -1.91,
+        -2.69,
+        -2.77,
+        -2.27,
+        -4.41,
         -1.5,
         -1.5,
         -1.5
@@ -205,7 +225,8 @@
       ]
     },
     "anl_foljer_betong": true,
-    "ovrig_foljer_bilprod": true
+    "ovrig_foljer_bilprod": true,
+    "el_val": "boverket"
   },
   "hushall": {
     "personer_per_hushall": 2.07,
@@ -928,7 +949,7 @@
     }
   },
   "flyg": {
-    "per_inv": 0.88
+    "per_inv": 0.6
   },
   "offentlig": {
     "konsumtion": 0.83,
@@ -1253,7 +1274,7 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.24.0",
+      "modellversion": "0.35.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 509703,
       "invanare_2050": 8073,
@@ -1261,14 +1282,14 @@
       "2030_2050": {
         "netto_t": {
           "niva1": 132512,
-          "niva2": 375724,
-          "niva3": 388025
+          "niva2": 360459,
+          "niva3": 372760
         },
         "personar": 81765,
         "t_per_personar": {
           "niva1": 1.62,
-          "niva2": 4.6,
-          "niva3": 4.75
+          "niva2": 4.41,
+          "niva3": 4.56
         },
         "per_kategori_t": {
           "Byggnad": 100343,
@@ -1276,7 +1297,7 @@
           "Anläggning": 3615,
           "Förändrad markanvändning": 2042,
           "Mobilitet och transport": 23916,
-          "Flygresor": 46173,
+          "Flygresor": 30908,
           "Matkonsumtion": 104910,
           "Övrig konsumtion": 68213,
           "Offentliga investeringar": 12301,
