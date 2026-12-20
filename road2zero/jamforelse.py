@@ -149,6 +149,19 @@ def analys(s: dict, fb: Faktabibliotek | None = None, livslangd: float | None = 
     return ut
 
 
+def nara(a: float, b: float, tol: float) -> bool:
+    """Lika inom den relativa toleransen tol."""
+    return abs(a - b) <= tol * max(abs(a), abs(b), 1e-9)
+
+
+def samma_utformning(a: dict, b: dict, tol: float = 0.005) -> bool:
+    """Två analyser med lika förutsättningar gäller samma plan: samma BTA per funktion, lika många invånare, samma livscykel per
+    m² och samma utsläpp i varje klimatkategori. Det räcker inte att ett enskilt nyckeltal råkar sammanfalla."""
+    return (all(nara(a["bta"][f], b["bta"][f], tol) for f in a["bta"]) and nara(a["invanare"], b["invanare"], tol)
+            and nara(a["lc_kg_m2_ar_boende"], b["lc_kg_m2_ar_boende"], tol)
+            and all(nara(v, b["per_kategori_t"].get(k, 0.0), tol) for k, v in a["per_kategori_t"].items()))
+
+
 def standardisera(analyser: list[dict], andel_boende: float) -> None:
     """Lägger till intensiteten per m² BTA och år vägd med en gemensam fördelning mellan boende och verksamheter."""
     for a in analyser:

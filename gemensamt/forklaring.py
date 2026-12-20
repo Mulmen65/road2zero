@@ -16,7 +16,7 @@ from road2zero.modules.mobilitet import faktorer, mix_for_ar
 from road2zero.scenario import takt
 
 from . import geodata, karta, kolkarta, ui_berakningar, ui_faktorer, ui_flyg, ui_referenser, ui_utveckling
-from .common import fb, fmt, giltigt, k, kalla_text, ny_version, senare, ss
+from .common import fb, fmt, giltigt, k, kalla_html, kalla_text, ny_version, senare, ss
 from .varumarke import TEAL, kort, notis, sidrubrik, steg
 
 PLANFARG = TEAL
@@ -250,7 +250,7 @@ def _sa_raknas_steg(res):
                  "<br>".join(f"<b>{NIVA_NAMN[L]}</b>: {NIVA_INNEHALL[L]} = <b>{fmt(nk['netto'][L])} t CO₂e</b>" for L in (1, 2, 3)))
     slut = b["slutar"].get(niva)
     html += steg(5, "Klimatbudget",
-                 f"Den globala koldioxidbudgeten enligt {kalla_text('FORSTER2026')} räknas upp för andra växthusgaser och fördelas lika per "
+                 f"Den globala koldioxidbudgeten enligt {kalla_html('FORSTER2026')} räknas upp för andra växthusgaser och fördelas lika per "
                  "person och år på de invånare som faktiskt bor i området. Budgeten är förbrukad det första år då de ackumulerade "
                  "nettoutsläppen är större än områdets hela budget för perioden.",
                  f"{s['budget']['temperatur']} °C, {s['budget']['sannolikhet']} %: global budget {fmt(b['global_gt'])} Gt CO₂ → "

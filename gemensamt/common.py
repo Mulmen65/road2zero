@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -111,6 +112,16 @@ def kalla_text(ids: str) -> str:
     for rid in str(ids).split(","):
         r = fb().referens(rid.strip())
         out.append(f"[{r['kortnamn']}]({r['url']})" if r.get("url") else r["kortnamn"])
+    return ", ".join(out)
+
+
+def kalla_html(ids: str) -> str:
+    """Som kalla_text, men med html-länkar: Markdown tolkas inte inne i ett html-block (steg, kort och notiser)."""
+    out = []
+    for rid in str(ids).split(","):
+        r = fb().referens(rid.strip())
+        namn = escape(str(r["kortnamn"]))
+        out.append(f'<a href="{escape(str(r["url"]))}" target="_blank" rel="noopener">{namn}</a>' if r.get("url") else namn)
     return ", ".join(out)
 
 

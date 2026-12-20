@@ -131,9 +131,9 @@ BRA_ATT_VETA = [
     ("Tre redovisningsnivåer", "Nivå 1 är det planen bygger: byggnader, energi, anläggning och markanvändning. Nivå 2 lägger "
      "till de boendes bilar, flyg, mat och övrig konsumtion. Nivå 3 lägger till offentliga investeringar. Negativa utsläpp, "
      "som stadsträd och biokol, dras av på alla nivåer."),
-    ("Fyra enheter", "Hela området (t CO₂e), per invånare, per invånare och år, eller per m² BTA (kg CO₂e). I Jämförelse och "
-     "Resultat per scenario redovisas byggnad och energi per invånare i stället per m² BTA, eftersom de hör till husen och inte till de boende. Resultaten är "
-     "summan över hela perioden, standard 2026–2076."),
+    ("Fyra enheter", "Hela området (t CO₂e), per invånare, per invånare och år, eller per m² BTA (kg CO₂e). Alla klimatkategorier "
+     "ingår i alla enheter; byggnad och energi visas dessutom för sig per m² BTA. Resultaten är summan över hela perioden, "
+     "standard 2026–2076. Per invånare och år är summan delad med personåren."),
     ("Sidopanelen", "Överst: Spara allt och Läs in sparat projekt för alla tre scenarierna på en gång. Därunder en rad per "
      "scenario med namn, spara som JSON eller Excel, töm och en filruta, och en tom Excel-mall för indata att fylla i. "
      "Korten högst upp på varje flik visar resultatet i korthet."),

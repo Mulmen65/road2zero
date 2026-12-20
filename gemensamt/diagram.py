@@ -22,12 +22,17 @@ def rgba(h: str, a: float) -> str:
     return f"rgba({int(h[1:3], 16)},{int(h[3:5], 16)},{int(h[5:7], 16)},{a})"
 
 
+# Förklaringen ligger längst ned i figuren (yref container), så att Plotly reserverar plats för alla dess rader under x-axelns tal.
+# Med ett läge relativt ritytan (yref paper) hamnar den på talen när ritytan blir låg, på breda och smala skärmar.
+FORKLARING = dict(orientation="h", yref="container", yanchor="bottom", y=0.01, x=0, title=None, font=dict(size=12))
+
+
 def layout(fig: go.Figure, titel: str, undertitel: str = "", hojd: int = 420, yt: str | None = "t CO2e") -> go.Figure:
     fig.update_layout(
         title=dict(text=f"<b>{titel}</b>" + (f"<br><span style='font-size:12px;color:{INK2}'>{undertitel}</span>" if undertitel else ""),
                    x=0, xanchor="left", font=dict(size=16, color=INK)),
         font=FONT, height=hojd, plot_bgcolor=SURF, paper_bgcolor=SURF, margin=dict(l=10, r=10, t=72, b=10),
-        legend=dict(orientation="h", yanchor="top", y=-0.2, x=0, title=None, font=dict(size=12)),
+        legend=FORKLARING,
         hoverlabel=dict(bgcolor="white", bordercolor=LINJE, font_size=12, font_color=INK), separators=", ",
     )
     fig.update_xaxes(showgrid=False, linecolor=LINJE, tickcolor=LINJE)

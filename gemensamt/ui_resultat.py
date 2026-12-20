@@ -385,7 +385,7 @@ def budget_per_temperatur(res, u: Urval, temp: str, sann: int):
                  430, yt="t CO2e per person och år")
     fig.update_xaxes(tickvals=x, ticktext=[f"{t} °C" for t in temps], title="Temperaturgräns")
     fig.update_yaxes(tickformat=",.1f", rangemode="tozero")
-    fig.update_layout(legend=dict(title=dict(text="Sannolikhet "), y=-0.25))
+    fig.update_layout(legend=dict(title=dict(text="Sannolikhet ")))
     return fig
 
 

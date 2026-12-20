@@ -10,6 +10,7 @@ from road2zero.konstanter import ANLAGGNINGSTYPER, BYGGNADSTYPER, STATUS_FARG, S
 from road2zero.kontext import Kontext
 
 from .common import fb, fmt, k, kalla_kort, kalla_text, ny_version, ss
+from .diagram import FORKLARING
 
 STATUS_TEXT = {
     "Officiell statistik": "Värde från myndighetsstatistik (SCB, Naturvårdsverket, Trafikanalys, Boverket).",
@@ -120,7 +121,7 @@ def tabeller():
             fig.add_scatter(x=d["ar"], y=d["faktor"], name=STOMMAR[st_], mode="lines+markers",
                             line=dict(color=farg[bas], width=2, dash="dash" if niva == "bast" else "solid"), marker=dict(size=5))
         fig.update_layout(height=380, yaxis_title="Faktor relativt 2025", margin=dict(l=10, r=10, t=10, b=10), separators=", ",
-                          legend=dict(orientation="h", y=-0.15))
+                          legend=FORKLARING)
         st.plotly_chart(fig, width="stretch")
         st.caption("Tabell A utökad: SBUF 14381 Insteg (BAU, heldragen) och Färdplan (BÄST, streckad) 2025–2035, därefter försiktig "
                    "extrapolering till 2070. Ingen CCS för cement; försiktig extra reduktion för Stål BÄST efter 2030. "

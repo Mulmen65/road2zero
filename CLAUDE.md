@@ -81,10 +81,12 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    CityScenario startar med tre tomma scenarier; filer läses in per scenario (0.22.3: inga färdiga fall i appen). `scenario.exempel()` används bara av testerna.
 4. **Allt indata som påverkar resultatet har ett förifyllt värde med källa** som användaren kan ändra.
 5. **Svenskt talformat** i gränssnittet: mellanslag som tusentalsavgränsare och decimalkomma (`fmt()`).
+   Källor skrivs med `kalla_text()` i Markdown och med `kalla_html()` inne i html-block (steg, kort, notiser), där Markdown inte tolkas.
 6. **Sidor som visar resultat** ritar dem med `senare()`, så att de fylls efter att sidans indata lästs och resultatet beräknats.
    Appen ritar en sida per körning: sidans indata, sedan `resultat()`, `kor_senare(res)` och sidopanelen.
 7. **Diagram**: den dova färgskalan i `road2zero/konstanter.py` (kategorier) och `gemensamt/diagram.py` (layout och övriga linjer);
-   aldrig två y-axlar. Scenariofärgerna A, B och C står i `cityscenario/scenarier.py`.
+   aldrig två y-axlar. Scenariofärgerna A, B och C står i `cityscenario/scenarier.py`. Förklaringen ligger längst ned i figuren
+   (`diagram.FORKLARING`, yref container, 0.36.2), aldrig med negativt y mot ritytan: då täcker den axelns tal på vissa skärmbredder.
    0.30.0 (användarens val, ännu dovare än 0.29.0): dämpad jordfärgsskala, OKLCH L 0,42–0,74 och C 0,065–0,085 (inte pasteller),
    ljusheten växlar mellan grannar; kontrollerad för färgblindhet (intilliggande ΔE ≥ 8, normalt seende ≥ 15);
    scenarierna A skifferblå `#335578`, B sandockra `#c89b69`, C gråturkos `#518a7b`.
@@ -101,7 +103,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     projekt; filen har alla tre scenarierna, `installningar` (visningsval) och `aktiv`. Visningsval (enhet, nivå, perspektiv, år,
     budgetunderlag, kryssrutor, resultatets urval) sparas med `common.vald()`/`minns()` i `ss.installningar`, med nycklar via `k()`,
     så att de ligger kvar mellan flikarna och läses om efter en inläsning. Nya visningsval ska gå samma väg. Excel: bladet Inställningar.
-    Rättvis jämförelse varnar när två scenarier bara skiljer sig i emissionsfaktorernas utveckling (blir lika med Lika förutsättningar);
+    Rättvis jämförelse varnar när två scenarier bara skiljer sig i emissionsfaktorernas utveckling (blir lika med Lika förutsättningar;
+    0.36.2: `jm.samma_utformning()` kräver samma BTA, invånare och utsläpp per kategori, inte bara samma nyckeltal);
     Klimatbudget säger till när kvoten är lika fast nettot skiljer (skillnaden ligger i kategorier som inte är valda).
     Resultat i tre enheter (0.22.5, `common.TRE_ENHETER`, `delare()`, `i_enhet()`): t CO₂e för hela ytan, t per invånare vid full
     utbyggnad och kg per m² BTA, alla som summa över perioden; i resultatkorten, Jämförelse (val av enhet), Klimatbudget och Resultat.

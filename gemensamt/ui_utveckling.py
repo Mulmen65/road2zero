@@ -12,7 +12,7 @@ from road2zero.utveckling import BASAR, EL_ETIKETT, EL_RAD, EL_START, EL_VAL, KO
 from road2zero.utveckling import standard as utveckling_standard
 
 from .common import editor, eget_param, fb, fmt, giltigt, k, kalla_kort, kalla_text, ny_version, param_info, senare, ss
-from .diagram import CONF, GRID, INK, INK2, LINJE as AXEL, MELLANBLA, MOSSA, OCKRA, PETROL, SKIFFER, SURF, TERRAKOTTA
+from .diagram import CONF, FORKLARING, GRID, INK, INK2, LINJE as AXEL, MELLANBLA, MOSSA, OCKRA, PETROL, SKIFFER, SURF, TERRAKOTTA
 
 COL = st.column_config
 # Betong blå, stål petrol, trä mossgrön; övriga linjer i samma dova skala
@@ -173,10 +173,10 @@ def _figur(titel: str, undertitel: str, serier: list[tuple[str, list[int], list[
         title=dict(text=f"<b>{titel}</b><br><span style='font-size:12px;color:{INK2}'>{undertitel}</span>", x=0, xanchor="left", font=dict(size=15)),
         font=dict(family="Inter, system-ui, sans-serif", size=12, color=INK), height=380, plot_bgcolor=SURF, paper_bgcolor=SURF,
         margin=dict(l=10, r=10, t=64, b=10), hovermode="x unified", separators=", ",
-        legend=dict(orientation="h", yanchor="top", y=-0.16, x=0, title=None, font=dict(size=11)),
+        legend=FORKLARING | dict(font=dict(size=11)),
     )
     if legend_hoger:
-        fig.update_layout(legend=dict(orientation="v", yanchor="top", y=1, x=1.02, xanchor="left"), margin=dict(l=10, r=10, t=64, b=10))
+        fig.update_layout(legend=dict(orientation="v", yref="paper", yanchor="top", y=1, x=1.02, xanchor="left"), margin=dict(l=10, r=10, t=64, b=10))
     fig.update_xaxes(showgrid=False, linecolor=AXEL, tickcolor=AXEL, range=[BASAR, SLUTAR])
     fig.update_yaxes(gridcolor=GRID, zerolinecolor=INK2, title=yt, rangemode="tozero")
     return fig

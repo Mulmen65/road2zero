@@ -76,10 +76,12 @@ def jamforelse(res: dict):
                       None if n == bas else _rel(x["netto"][niva], b["netto"][niva]), delta_color="inverse")
             for e, d_ in (("inv", 2), ("inv_ar", 2), ("m2", 0)):
                 v = netto_i_enhet(r, niva, e); vb = netto_i_enhet(res[bas], niva, e)
-                st.metric(f"Nivå {niva}, {TRE_ENHETER[e].replace('t CO₂e ', '').replace('kg CO₂e ', '')}" +
-                          f"{fmt(v, d_)} {'kg' if e == 'm2' else 't'}" if v is not None else "–",
-                          None if n == bas or v is None or vb is None else _fmt_delta(v - vb, d_, " kg" if e == "m2" else " t"),
-                          delta_color="inverse", help=f"{TRE_ENHETER[e]}, summa över perioden, alla kategorier.")
+                prefix = "kg" if e == "m2" else "t"
+                st.metric(f"Nivå {niva}, {TRE_ENHETER[e].removeprefix(prefix + ' CO₂e ')}",
+                          f"{fmt(v, d_)} {prefix}" if v is not None else "–",
+                          None if n == bas or v is None or vb is None else _fmt_delta(v - vb, d_, f" {prefix}"), delta_color="inverse",
+                          help=f"{TRE_ENHETER[e]}, " + ("summan över perioden delad med personåren" if e == "inv_ar" else "summa över perioden")
+                          + ", alla kategorier.")
             m2 = per_m2_bta(r); m2b = per_m2_bta(res[bas])
             st.metric("Byggnad och energi, per m² BTA", f"{fmt(sum(v or 0 for v in m2.values()))} kg",
                       None if n == bas else _fmt_delta(sum(v or 0 for v in m2.values()) - sum(v or 0 for v in m2b.values()), 0, " kg"),
@@ -186,7 +188,7 @@ def _ett_ar(res, med, niva, enhet, ar):
                   500, yt=namn)
     fig.update_yaxes(tickformat=f",.{dec}f")
     fig.update_xaxes(gridcolor="rgba(0,0,0,0)", tickangle=-25, automargin=True)
-    fig.update_layout(legend=dict(orientation="h", x=0, y=1.0, yanchor="bottom"), margin=dict(t=100))
+    fig.update_layout(legend=dict(orientation="h", x=0, yref="paper", y=1.0, yanchor="bottom"), margin=dict(t=100))
     return fig
 
 
@@ -242,20 +244,17 @@ KOMPFARG = {"byggskede": KATFARG["Byggnad"], "parkering": SKIFFER, "anlaggning_m
             "drift": KATFARG["Energi"]}
 
 
-def _lika(a: float, b: float, tol: float) -> bool:
-    return abs(a - b) <= tol * max(abs(a), abs(b), 1e-9)
-
-
 def _lika_varning(an: dict, med: list[str], livslangd: float, m2: float):
     """Lika förutsättningar håller alla emissionsfaktorer på 2026 års nivå. Scenarier som bara skiljer sig i faktorernas
     utveckling över tid (till exempel fjärrvärme med och utan koldioxidavskiljning från 2030) blir då lika här, men inte i
-    Jämförelse, Resultat och Klimatbudget. Säg det, så att det inte ser ut som ett fel."""
+    Jämförelse, Resultat och Klimatbudget. Säg det, så att det inte ser ut som ett fel. Olika planer som råkar få nästan samma
+    nyckeltal räknas inte dit: hela utformningen ska vara lika (jm.samma_utformning)."""
     faktisk = {n: _analys(till_json(ss.scenarier[n]), False, livslangd, m2) for n in med}
     par = []
     for i, x in enumerate(med):
         for y in med[i + 1:]:
-            if (_lika(an[x]["lc_kg_m2_ar_boende"], an[y]["lc_kg_m2_ar_boende"], 0.005)
-                    and not _lika(faktisk[x]["lc_kg_m2_ar_boende"], faktisk[y]["lc_kg_m2_ar_boende"], 0.01)):
+            if (jm.samma_utformning(an[x], an[y])
+                    and not jm.nara(faktisk[x]["lc_kg_m2_ar_boende"], faktisk[y]["lc_kg_m2_ar_boende"], 0.01)):
                 par.append(f"{x} och {y}")
     text = ("Perspektivet Lika förutsättningar håller alla emissionsfaktorer på 2026 års nivå. Det som ändras över tid, till exempel "
             "fjärrvärmens bana och koldioxidavskiljning, elens kurva och elbilarnas andel, påverkar därför inte den här sidan. "
