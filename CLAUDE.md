@@ -230,7 +230,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   fotavtrycket: Energi = boende, Flygresor = flyg, Matkonsumtion = livsmedel (1,08 t, SEI 2026, samma för alla områden),
   Övrig konsumtion = hushåll − boende − transport − livsmedel, Offentliga investeringar = offentlig konsumtion, Anläggning =
   investeringar × anläggningarnas andel × nybyggnad (`anlaggningsandel()`); Byggnad och Förändrad markanvändning delar
-  investeringar × nybyggnadsandel lika när båda väljs (modellval, `DELAD_POST`). Negativa utsläpp får ingen budget.
+  investeringar × nybyggnadsandel lika när båda väljs (modellval, `DELAD_POST`); 0.39.1: en egen andel för den ena dras av
+  från posten och den andra får resten (aldrig under noll), så att summan inte överstiger posten. Negativa utsläpp får ingen budget.
 - **Klimatbudget:** Forster m.fl. 2026, uppräknad för andra växthusgaser (56,8/43,2), fördelad lika per person på de invånare som
   faktiskt bor i området år för år. Resultatfliken jämför också snittet per person och år för en vald analysperiod (standard
   2027–2050) med budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet.
