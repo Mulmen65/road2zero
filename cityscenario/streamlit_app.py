@@ -18,7 +18,7 @@ from gemensamt import varumarke  # noqa: E402
 varumarke.sidinstallning("cityscenario")
 
 from cityscenario import scenarier, ui_jamforelse  # noqa: E402
-from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_resultat  # noqa: E402
+from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_omraden, ui_resultat  # noqa: E402
 from gemensamt.common import _berakna, fmt, i_enhet, kor_senare, netto_i_enhet, ny_version, per_m2_bta, senare, ss  # noqa: E402
 from road2zero.scenario import till_json  # noqa: E402
 
@@ -73,7 +73,10 @@ def kartsida():
     def ytor():
         ordning = [ss.aktiv] + [n for n in scenarier.NAMN if n != ss.aktiv]
         return [forklaring.exploaterad_yta(ss.scenarier[n], f"Scenario {n}", scenarier.FARG[n]) for n in ordning]
-    forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare, ytor=ytor)
+    forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare, ytor=ytor,
+                          efter=lambda: ui_omraden.visa(ss.scenarier, ss.aktiv, scenarier.FARG),
+                          val=lambda: ui_omraden.kartlager(ss.scenarier, ss.aktiv),
+                          pa_yta=lambda yid: ui_omraden.vaxla(ss.scenarier[ss.aktiv], yid))
 
 
 FORE = {
@@ -117,7 +120,8 @@ FLIKAR_RAKNA = [
 
 FLIKAR_FORKLARA = [
     ("Karta & områden", "Scenariernas exploaterade ytor på OpenStreetMap, DeSO-gränserna och kolet i marken per 10 m-ruta, med "
-     "hur mycket kol som går förlorat när marken bebyggs.", "karta", "Öppna"),
+     "hur mycket kol som går förlorat när marken bebyggs. Läs in planerade ytor och välj vilka som hör till varje scenario.",
+     "karta", "Öppna"),
     ("Så räknas resultatet", "Vägen från indata till resultat steg för steg, med det valda scenariots egna siffror och formlerna "
      "för varje modul.", "rakna", "Öppna"),
     ("Antaganden & scenario", "Hur emissionsfaktorerna för el, fjärrvärme, byggande, bilar och konsumtion förändras år för år, "

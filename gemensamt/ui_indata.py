@@ -7,6 +7,7 @@ import math
 import pandas as pd
 import streamlit as st
 
+from road2zero import omraden
 from road2zero.konstanter import (ANLAGGNING_FRAN_NAMN, ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, ENERGIKATEGORI_NAMN,
                                   KARTA_SKOG, MARKTYPER, OUPPVARMDA_KLASSER, SKOGSTYPER, SKOTSEL, STOMME_FRAN_NAMN, STOMMAR, TILL_MARK,
                                   SCHABLON_PRODUKT, STANDARD_VIRKESPRODUKT, TRADSLAG, TRASTOMMAR, TYP_FRAN_NAMN, VIRKESPRODUKTER)
@@ -641,7 +642,7 @@ def _procent(label, pid, **kw):
 def kartmark():
     """Kolförrådet i den exploaterade ytan, räknat per 10 m-ruta, och andelen som förloras."""
     km = ss.scen["mark"].setdefault("karta", {"ytor": [], "bio": "nej"})
-    ytor = km.get("ytor") or []
+    ytor = omraden.kartytor(ss.scen)
     if not ytor:
         return
     st.markdown("##### Exploaterad yta: kolet i marken per 10 m-ruta")
@@ -686,7 +687,9 @@ def kartmark():
             if km["bio"] == "utslapp":
                 tot += v
         st.dataframe(pd.DataFrame(rader), hide_index=True, width="stretch")
-        st.caption(f"{fmt(ha, 1)} ha land i {len(ytor)} grupper ur CRB-filen. Förlust totalt **{fmt(tot)} t CO₂**, "
+        kalla_ytor = (f"{len(ytor)} ytor valda under Karta & områden" if omraden.valda(ss.scen)
+                      else f"{len(ytor)} grupper ur CRB-filen")
+        st.caption(f"{fmt(ha, 1)} ha land i {kalla_ytor}. Förlust totalt **{fmt(tot)} t CO₂**, "
                    "fördelad jämnt över respektive grupps byggår. Förlorad skogstillväxt är det upptag som träden hade gjort "
                    "under 50 år (Skogskolmodellen per ton biomassakol) och följer biomassans val; den räknas inte två gånger med "
                    "biomassan, som är kolet som redan finns i träden. En 10 m-ruta räknas när mittpunkten ligger i ytan, och en gång "

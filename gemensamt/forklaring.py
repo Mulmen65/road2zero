@@ -9,7 +9,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from road2zero import __version__
+from road2zero import __version__, omraden
 from road2zero.kontext import Kontext
 from road2zero.konstanter import BYGGNADSTYPER, KATEGORI_NAMN, NIVA, NIVA_INNEHALL, NIVA_NAMN
 from road2zero.modules.mobilitet import faktorer, mix_for_ar
@@ -48,9 +48,12 @@ def _vaxla_deso(kod: str):
     ny_version()
 
 
-def _klick(nyckel: str):
+def _klick(nyckel: str, pa_yta=None):
     kod = karta.klickad(nyckel)
-    if kod:
+    if kod and kod.startswith("yta:"):
+        if pa_yta:
+            pa_yta(kod[4:])
+    elif kod:
         _vaxla_deso(kod)
 
 
@@ -76,13 +79,13 @@ def _tal_kol(df: pd.DataFrame) -> dict:
 
 def exploaterad_yta(scen: dict, namn: str, farg: str) -> dict | None:
     """Kartlagret med scenariots exploaterade ytor ur CRB-importen, eller None."""
-    g = (scen.get("crb_import") or {}).get("geojson")
+    g = omraden.geojson(scen) or (scen.get("crb_import") or {}).get("geojson")
     return {"namn": namn, "farg": farg, "geojson": g, "scen": scen} if g and g.get("features") else None
 
 
 def karta_info(scen: dict, namn: str) -> str:
     """Rutan på kartan: den exploaterade ytans kolförråd och förlust med scenariots val."""
-    ytor = scen.get("mark", {}).get("karta", {}).get("ytor") or []
+    ytor = omraden.kartytor(scen)
     if not ytor:
         return ""
     egna = scen.get("parametrar", {})
@@ -106,10 +109,11 @@ KARTLAGER = {"": "Inget", "kol": "Markkol och DOM", "bio": "Biogent kol (biomass
 
 
 def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", nyckel: str = "karta_omrade",
-                farg: str = PLANFARG, ytor: list[dict] | None = None):
+                farg: str = PLANFARG, ytor: list[dict] | None = None, valbara: dict | None = None, pa_yta=None):
     """Kommunval, karta med OpenStreetMap, exploaterade ytor och kolet i marken, DeSO som kan tändas, sökbar lista och tabell.
 
-    ytor: exploaterade ytor (exploaterad_yta()), det valda scenariots först."""
+    ytor: exploaterade ytor (exploaterad_yta()), det valda scenariots först.
+    valbara, pa_yta: ytor att välja på kartan (ui_omraden.kartlager()) och funktionen som tar emot ett klick på en sådan yta."""
     g = geografi()
     kommuner = geodata.kommuner()
     if not kommuner:
@@ -156,9 +160,9 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
         bild = kolkarta.rasterbild(lagerval, [f["geometry"] for y in visade for f in y["geojson"]["features"]])
     lager = [{"namn": rubrik_lager, "farg": farg, "koder": g["deso"]}] + (lager_extra or [])
     karta.karta([kommun] + [geodata.kommun_for(x["koder"]) for x in lager_extra or []], lager, nyckel=nyckel, valbar=True,
-                on_klick=lambda: _klick(nyckel), hojd=600, fokus=kommun + "|" + ",".join(y["namn"] for y in visade),
+                on_klick=lambda: _klick(nyckel, pa_yta), hojd=600, fokus=kommun + "|" + ",".join(y["namn"] for y in visade),
                 visa_deso=visa_deso, ytor=[{k_: y[k_] for k_ in ("namn", "farg", "geojson")} for y in visade], bild=bild,
-                info=karta_info(visade[0]["scen"], visade[0]["namn"]) if visade else "")
+                info=karta_info(visade[0]["scen"], visade[0]["namn"]) if visade else "", val={**valbara, "farg": farg} if valbara else None)
     text = "Bakgrundskarta © OpenStreetMap-bidragsgivare. "
     if visade:
         text += "Exploaterade ytor ur CRB-filen; byggnader fylls tätare än anläggningsytor. "
@@ -187,7 +191,7 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
 
 # ---------- Karta & områden ----------
 def karta_sida(lager_extra: list[dict] | None = None, rubrik_lager: str = "Planområdet", farg: str = PLANFARG, fore=None,
-               ytor: list[dict] | None = None):
+               ytor: list[dict] | None = None, efter=None, val=None, pa_yta=None):
     sidrubrik(stig(), "Karta & områden", "Var ligger planen?", "Samma områden i hela modellen.",
               "Planområdet beskrivs med SCB:s demografiska statistikområden (DeSO). Valet visas i kartorna och kan föra över "
               "dagens bilinnehav i området till mobiliteten (sidan Trafik & geodata). Själva beräkningen ändras först när du för över värdena.")
@@ -203,7 +207,10 @@ def karta_sida(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plano
         fore()
     if ytor is None:
         ytor = [exploaterad_yta(ss.scen, rubrik_lager, farg)]
-    valj_omrade(lager_extra, rubrik_lager, farg=farg, ytor=ytor() if callable(ytor) else ytor)
+    if efter:
+        efter()
+    valj_omrade(lager_extra, rubrik_lager, farg=farg, ytor=ytor() if callable(ytor) else ytor,
+                valbara=val() if callable(val) else val, pa_yta=pa_yta)
 
 
 # ---------- Så räknas resultatet ----------

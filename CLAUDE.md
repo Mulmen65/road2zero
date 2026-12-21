@@ -200,6 +200,13 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Nya utdrag byggs av `verktyg/kolkarta_omrade.py` ur öppna källor i plattor om 1 000 × 1 000 rutor; `berika` och `rasterbild`
   läser bara plattor som ytorna berör. Gävle kommun (2180): hela kommunen, okalibrerad biomassa, ännu utan takandel.
   Bilmodellen, `lage` och `mobilitet_fran_lage` gäller bara Malmö.
+  Ytor per scenario (0.40.0, användarens val: välj i Karta & områden): `road2zero/omraden.py` och `gemensamt/ui_omraden.py`.
+  En CRB-fil med planerade ytor (objektklass Mark, annars alla planerade polygoner) läses en gång och läggs i alla scenarier
+  (`mark.karta.omraden`: `ytor` med geometri och kol per yta ur `kolkarta.berika`, `valda`, `start`, `slut`). Valet görs i en
+  tabell (kryss per scenario) eller med klick i kartan (lagret `val` i `karta.karta`, klick ger `yta:<id>`). Har scenariot valda
+  ytor ersätter de `mark.karta.ytor` överallt via `omraden.kartytor()` (beräkning, budgetavdrag, Indata, kartans ruta) och
+  `omraden.geojson()` på kartan; utan valda gäller CRB-importen. Läs alltid den exploaterade ytan med `kartytor()`.
+  Byggår förval `omraden.standard_ar()` (byggnadernas och anläggningarnas år). BTA per yta finns inte (förslag till användaren).
 - **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
   de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland utdragets landrutor; lika steg

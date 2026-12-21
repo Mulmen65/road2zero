@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from road2zero import omradesbudget
+from road2zero import omraden, omradesbudget
 from road2zero.konstanter import KATEGORI_NAMN
 from road2zero.scenario import till_json
 
@@ -213,7 +213,7 @@ def ytbudget(_res=None):
     """Kort, diagram och tabell för ytans valda kategorier mot budgeten, per scenario, i vald enhet."""
     utfall = {}
     for namn, scen in _scenarier().items():
-        if not (scen.get("mark", {}).get("karta", {}).get("ytor") or scen.get("byggnader")):
+        if not (omraden.kartytor(scen) or scen.get("byggnader")):
             continue
         r_ = _berakna(till_json(scen))
         utfall[namn] = (scen, omradesbudget.berakna(r_, fb()) | {"_res": r_})

@@ -48,7 +48,7 @@ export default function (component) {
     const info = L.control({ position: 'topright' });
     info.onAdd = () => L.DomUtil.create('div', 'r2z-info');
     info.addTo(map);
-    s = parentElement.__r2z = { sig: data.sig, map, lager, grupp, legend, info, anpassad: false, ytor: null, bild: null };
+    s = parentElement.__r2z = { sig: data.sig, map, lager, grupp, legend, info, anpassad: false, ytor: null, bild: null, val: null };
     setTimeout(() => map.invalidateSize(), 50);
   }
   s.valbar = data.valbar;
@@ -69,6 +69,17 @@ export default function (component) {
                                                { sticky: true, direction: 'top', className: 'r2z-tips' })
       }).addTo(s.ytor);
     }
+  }
+  if (s.val) { s.map.removeLayer(s.val); s.val = null; }
+  if (data.val && data.val.geojson && data.val.geojson.features.length) {
+    s.val = L.geoJSON(data.val.geojson, {
+      style: f => ({ color: f.properties.vald ? data.val.farg : '#3c4a46', weight: f.properties.vald ? 2.6 : 1.6,
+                     dashArray: f.properties.vald ? null : '5 4', fill: true, fillColor: '#ffffff', fillOpacity: 0.0 }),
+      onEachFeature: (f, l) => {
+        l.bindTooltip(f.properties.tips, { sticky: true, direction: 'top', className: 'r2z-tips' });
+        l.on('click', () => setTriggerValue('klick', 'yta:' + f.properties.id + '|' + Date.now()));
+      }
+    }).addTo(s.map);
   }
   const ie = s.info.getContainer();
   ie.innerHTML = data.info || '';
@@ -96,11 +107,12 @@ export default function (component) {
       `<div><span style="background:${f}"></span>${i === 0 ? '≤ ' + fmt(data.bild.klasser[0]) :
         i === data.bild.farger.length - 1 ? '> ' + fmt(data.bild.klasser[i - 1]) :
         fmt(data.bild.klasser[i - 1]) + '–' + fmt(data.bild.klasser[i])}</div>`).join('') : '') +
-    (data.valbar && data.visaDeso ? '<div class="r2z-hint">Klicka på en DeSO för att lägga till eller ta bort den.</div>' : '');
+    (data.valbar && data.visaDeso ? '<div class="r2z-hint">Klicka på en DeSO för att lägga till eller ta bort den.</div>' : '') +
+    (s.val ? '<div class="r2z-hint">Streckade ytor går att välja: klicka för att lägga till eller ta bort.</div>' : '');
   el.style.display = el.innerHTML ? 'block' : 'none';
   if (!s.anpassad || s.fokus !== data.fokus) {
-    const b = s.ytor ? s.ytor.getBounds() : valda.length ? L.featureGroup(valda).getBounds() : s.grupp.getBounds();
-    if (b.isValid()) { s.map.fitBounds(b, { padding: [24, 24], maxZoom: s.ytor || valda.length ? 16 : 13 }); }
+    const b = s.val ? s.val.getBounds() : s.ytor ? s.ytor.getBounds() : valda.length ? L.featureGroup(valda).getBounds() : s.grupp.getBounds();
+    if (b.isValid()) { s.map.fitBounds(b, { padding: [24, 24], maxZoom: s.val || s.ytor || valda.length ? 16 : 13 }); }
     s.anpassad = true; s.fokus = data.fokus;
   }
   setTimeout(() => s.map.invalidateSize(), 50);
@@ -143,7 +155,7 @@ def _tips(d: dict) -> str:
 
 def karta(kommuner: list[str], lager: list[dict], *, nyckel: str, valbar: bool = False, on_klick=None, hojd: int = 540,
           fokus: str = "", visa_deso: bool = True, ytor: list[dict] | None = None, bild: dict | None = None,
-          info: str = "") -> str | None:
+          info: str = "", val: dict | None = None) -> str | None:
     """Ritar kommunernas DeSO med lagren ovanpå.
 
     lager: [{"namn": "Planområdet", "farg": "#167567", "koder": ["1280C1780", ...]}].
@@ -152,12 +164,13 @@ def karta(kommuner: list[str], lager: list[dict], *, nyckel: str, valbar: bool =
     visa_deso: DeSO-gränserna ritas (annars bara bakgrundskartan och ytorna).
     ytor: [{"namn": "Scenario A", "farg": "#2a78d6", "geojson": FeatureCollection}] (exploaterade ytor ur CRB).
     bild: rasterlager ur kolkarta.rasterbild(); info: HTML i rutan uppe till höger.
+    val: {"geojson": FeatureCollection, "farg"} med ytor att välja (properties id, vald, tips); ett klick ger "yta:<id>".
     Returnerar koden för den DeSO som klickades i den här körningen, annars None."""
     kommuner = [k for k in dict.fromkeys(kommuner) if k]
     omraden = [{"kod": d["kod"], "ringar": d["ringar"], "tips": _tips(d)} for k in kommuner for d in geodata.deso(k)]
     data = {"omraden": omraden, "lager": [{**g, "koder": geodata.giltiga(g["koder"])} for g in lager], "valbar": valbar,
             "hojd": hojd, "sig": ",".join(kommuner), "fokus": fokus, "osm": OSM, "attr": OSM_ATTR,
-            "visaDeso": visa_deso, "ytor": ytor or [], "bild": bild, "info": info}
+            "visaDeso": visa_deso, "ytor": ytor or [], "bild": bild, "info": info, "val": val}
     res = _komponent()(key=nyckel, data=data, height=hojd + 4, on_klick_change=on_klick or (lambda: None))
     return klickad(res)
 

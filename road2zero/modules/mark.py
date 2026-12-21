@@ -11,6 +11,7 @@ Två delar som inte överlappar redovisas var för sig:
 from __future__ import annotations
 
 from ..kontext import Kontext
+from ..omraden import kartytor
 from ..factlib import Faktabibliotek
 from ..konstanter import (FORGRONING_FRAN, FORGRONING_TILL, KARTA_SKOG, SKOGSTYPER, SKOTSEL, TIDIGARE_MARK_FOR_SKOG,
                           TRADSLAG)
@@ -137,7 +138,7 @@ def karta_ar(y: dict) -> list[int]:
 def berakna_karta(k: Kontext, c2co2: float):
     """Kolet i den exploaterade ytan (per 10 m-ruta) förloras i jämn takt under ytans byggår. När biomassan räknas som
     utsläpp förloras också trädens tillväxt under 50 år, bokförd i samma takt (ett åtagande när träden tas bort)."""
-    ytor = k.scen["mark"].get("karta", {}).get("ytor") or []
+    ytor = kartytor(k.scen)
     if not ytor:
         return
     andel = karta_forlust(k)
