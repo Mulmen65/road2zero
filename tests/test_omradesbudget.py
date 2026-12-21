@@ -74,3 +74,46 @@ def test_aldre_egna_andelar_galler_fortfarande():
     s["budget"]["yta"] = {"andel_trafik": 20.0, "andel_mark": 10.0}
     ak = ob.andel_per_kategori(fb, ob.val(s))
     assert ak == {"Förändrad markanvändning": pytest.approx(0.10), "Mobilitet och transport": pytest.approx(0.20)}
+
+
+def test_egen_andel_dras_av_fran_delad_post():
+    """Byggnad och Förändrad markanvändning delar nybyggnadsposten: en egen andel för den ena dras av och den andra får
+    resten, så att summan aldrig överstiger posten (och resten aldrig blir negativ)."""
+    fb = ladda()
+    post = ob.andelar(fb, "Malmö")["kategori"]["Byggnad"]
+    v = {"omrade": "Malmö", "kategorier": ["Byggnad", "Förändrad markanvändning"], "andelar": {"Byggnad": 4.0}}
+    ak = ob.andel_per_kategori(fb, v)
+    assert ak["Byggnad"] == pytest.approx(0.04)
+    assert ak["Förändrad markanvändning"] == pytest.approx(post - 0.04)
+    assert ak["Byggnad"] + ak["Förändrad markanvändning"] == pytest.approx(post)
+    v["andelar"] = {"Förändrad markanvändning": 1.0}
+    ak = ob.andel_per_kategori(fb, v)
+    assert ak["Byggnad"] == pytest.approx(post - 0.01) and ak["Förändrad markanvändning"] == pytest.approx(0.01)
+    v["andelar"] = {"Byggnad": 9.0}                  # mer än hela posten: den andra får noll
+    ak = ob.andel_per_kategori(fb, v)
+    assert ak["Byggnad"] == pytest.approx(0.09) and ak["Förändrad markanvändning"] == 0
+    v["andelar"] = {"Byggnad": 3.0, "Förändrad markanvändning": 1.0}   # båda egna: som angivet
+    ak = ob.andel_per_kategori(fb, v)
+    assert ak == {"Byggnad": pytest.approx(0.03), "Förändrad markanvändning": pytest.approx(0.01)}
+    v = {"omrade": "Malmö", "kategorier": ["Förändrad markanvändning", "Energi"], "andelar": {"Energi": 20}}
+    assert ob.andel_per_kategori(fb, v)["Förändrad markanvändning"] == pytest.approx(post)   # ensam: hela posten
+
+
+def test_tabellen_sparar_inte_resten_som_egen_andel():
+    """När Byggnad ändras i tabellen visas resten för Förändrad markanvändning, men den ska inte sparas som egen andel
+    (annars fryser den när Byggnad ändras igen)."""
+    import pandas as pd
+    from gemensamt.ui_klimatbudget import egna_andelar
+    fb = ladda()
+    std = ob.andelar(fb, "Malmö")["kategori"]["Byggnad"] * 100
+    v = {"omrade": "Malmö", "kategorier": ["Byggnad", "Förändrad markanvändning"], "andelar": {}}
+    visat = ob.andel_per_kategori(fb, v)
+    df = pd.DataFrame([{"Klimatkategori": k, "Standard (%)": round(std / 2, 2), "Andel (%)": round(visat[k] * 100, 2)} for k in visat])
+    df.loc[0, "Andel (%)"] = 4.0                       # användaren ändrar Byggnad
+    v["andelar"] = egna_andelar(df, {}, visat)
+    assert v["andelar"] == {"Byggnad": 4.0}
+    visat = ob.andel_per_kategori(fb, v)               # nästa körning: Förändrad markanvändning visar resten
+    df.loc[1, "Andel (%)"] = round(visat["Förändrad markanvändning"] * 100, 2)
+    assert egna_andelar(df, v["andelar"], visat) == {"Byggnad": 4.0}
+    df.loc[0, "Andel (%)"] = round(std / 2, 2)         # tillbaka till standard: ingen egen andel
+    assert egna_andelar(df, v["andelar"], visat) == {}

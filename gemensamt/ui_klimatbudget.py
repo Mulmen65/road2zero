@@ -84,17 +84,38 @@ def _val_yta():
                                                                            help="Kategorins andel av de nya invånarnas budget. "
                                                                                 "Ändra för att ange en egen andel."),
                                 "Standard (%)": st.column_config.NumberColumn(format="%.2f")})
-        v["andelar"] = {r["Klimatkategori"]: float(r["Andel (%)"]) for _, r in ny.iterrows()
-                        if pd.notna(r["Andel (%)"]) and abs(float(r["Andel (%)"]) - r["Standard (%)"]) > 0.005}
+        v["andelar"] = egna_andelar(ny, v["andelar"], akt)
         summa = sum(omradesbudget.andel_per_kategori(fb(), v).values())
         st.caption(f"Valda kategorier får tillsammans {fmt(summa * 100, 1)} % av de nya invånarnas budget. Byggnad och Förändrad "
-                   "markanvändning delar nybyggnationens post och får halva var när båda väljs.")
+                   "markanvändning delar nybyggnationens post och får halva var när båda väljs. Anger du en egen andel för "
+                   "den ena dras den av från posten, och den andra får det som blir kvar.")
         with st.expander("Hur andelarna räknas: Post i fotavtrycket"):
             st.markdown(_fotavtryck_text(omr))
     else:
         st.warning("Välj minst en klimatkategori.")
     for scen in _scenarier().values():
         scen.setdefault("budget", {})["yta"] = dict(v)
+
+
+def egna_andelar(ny: pd.DataFrame, fore: dict, visat: dict) -> dict:
+    """Egna andelar i procent efter tabellen: en rad som användaren ändrat (skiljer sig från det som visades) blir en egen
+    andel, en tidigare egen andel ligger kvar, och en egen andel som är lika med standard tas bort. En kategori som bara
+    följer med när en delad post ändras (Förändrad markanvändning får resten när Byggnad ändras) blir inte egen."""
+    ut = {}
+    for _, r in ny.iterrows():
+        x, a = r["Klimatkategori"], r["Andel (%)"]
+        if pd.isna(a):
+            continue
+        a = float(a)
+        if abs(a - round(visat[x] * 100, 2)) > 0.005:
+            ut[x] = a
+        elif fore.get(x) not in (None, ""):
+            ut[x] = float(fore[x])
+        else:
+            continue
+        if abs(ut[x] - r["Standard (%)"]) <= 0.005:
+            del ut[x]
+    return ut
 
 
 def _fotavtryck_text(omr: str) -> str:
@@ -117,7 +138,7 @@ def _fotavtryck_text(omr: str) -> str:
         f"(byggprodukternas del av investeringarna, {kalla_kort_text('SCB2026MI')}, × bostäder och lokaler av bygginvesteringarna, "
         f"{kalla_kort_text('BYGGF2025')}, × nybyggnad av ny- och ombyggnad, {kalla_kort_text('NVBOV2019')}). "
         f"Andelen blir {fmt(d['investeringar_kg'])} × {fmt(n * 100, 1)} % / {fmt(tot)} = {fmt(ny * 100, 2)} %, och när båda kategorierna "
-        f"väljs får de hälften var ({fmt(ny * 50, 2)} %). **Anläggning** får på samma sätt anläggningarnas del av nybyggnationen. "
+        f"väljs får de hälften var ({fmt(ny * 50, 2)} %). Anges en egen andel för den ena dras den av, och den andra får resten av posten. **Anläggning** får på samma sätt anläggningarnas del av nybyggnationen. "
         f"Mobilitet och transport får transport utan flyg: ({fmt(d['transport_kg'])} − {fmt(d['flyg_kg'])}) / {fmt(tot)} = "
         f"{fmt((d['transport_kg'] - d['flyg_kg']) / tot * 100, 2)} %."
     )
@@ -336,7 +357,7 @@ def ytbudget(_res=None):
                f"Andelarna är kategoriernas del av konsumtionsutsläppen ({kalla_text('KK2022')}, {kalla_text('SEI2026')}): Energi = boende, "
                "Mobilitet och transport = hushållens transport utan flyg, Flygresor = flyg, Matkonsumtion = livsmedel, Övrig konsumtion = "
                "hushållens övriga konsumtion, Offentliga investeringar = offentlig konsumtion, Byggnad och Förändrad markanvändning = "
-               "nybyggnationens del av investeringarna (delas lika när båda väljs), Anläggning = anläggningarnas del. De nya invånarna får budget först när de flyttar in; utsläpp före 2026 "
+               "nybyggnationens del av investeringarna (delas lika när båda väljs; en egen andel för den ena dras av och den andra får resten), Anläggning = anläggningarnas del. De nya invånarna får budget först när de flyttar in; utsläpp före 2026 "
                "räknas men ger ingen budget. Weber m.fl. står bara i en figur; tolkningen (linjärt i metanminskningen och temperaturen) "
                f"är densamma som i Malmö kolkarta ({kalla_text('WEBER2026')}).")
 
