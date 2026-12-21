@@ -10,7 +10,7 @@ jämförs med den del av de nya invånarnas klimatbudget som kategorierna får e
    2022 och SEI 2026: Energi = boende, Mobilitet = transport utan flyg, Flygresor = flyg, Matkonsumtion = livsmedel,
    Övrig konsumtion = hushållens övriga, Offentliga investeringar = offentlig konsumtion, Anläggning = investeringarnas
    anläggningsdel × nybyggnad; Byggnad och Förändrad markanvändning delar investeringar × nybyggnationens andel (lika när
-   båda väljs). Varje andel kan ändras.
+   båda väljs). Varje andel kan ändras; en egen andel för den ena dras av från posten och den andra får resten.
 4. Ytans budget år t = invånare(t) × budget per person(t) × andel. Utsläpp före 2026 räknas men ger ingen budget.
 """
 from __future__ import annotations
@@ -25,7 +25,8 @@ STANDARD = {"kalla": "weber", "temperatur": "1,7", "sannolikhet": 50, "metan": N
             "andel_trafik": None, "andel_mark": None, "slutar": 2050,
             "kategorier": ["Förändrad markanvändning", "Mobilitet och transport"], "andelar": {}}
 KATEGORI = {"mark": "Förändrad markanvändning", "trafik": "Mobilitet och transport"}
-# Kategorier som delar samma post i fotavtrycket; posten delas lika mellan de valda (modellval).
+# Kategorier som delar samma post i fotavtrycket; posten delas lika mellan de valda (modellval). En egen andel för den ena
+# dras av från posten och den andra får det som blir kvar.
 DELAD_POST = {"Byggnad": "nybyggnad", "Förändrad markanvändning": "nybyggnad"}
 
 
@@ -73,8 +74,9 @@ def andelar(fb: Faktabibliotek, omrade: str = "Malmö") -> dict:
 
 
 def andel_per_kategori(fb: Faktabibliotek, v: dict) -> dict[str, float]:
-    """Andel (0–1) för varje vald kategori: egen andel i procent om den är angiven, annars standard; poster som delas
-    (nybyggnad: Byggnad och Förändrad markanvändning) delas lika mellan de valda kategorierna."""
+    """Andel (0–1) för varje vald kategori: egen andel i procent om den är angiven, annars standard. Poster som delas
+    (nybyggnad: Byggnad och Förändrad markanvändning): egna andelar dras av från posten och det som blir kvar (aldrig under
+    noll) delas lika mellan de valda kategorierna utan egen andel, så att summan inte överstiger posten."""
     std = andelar(fb, v["omrade"])["kategori"]
     valda = list(v["kategorier"])
     egna = dict(v.get("andelar") or {})
@@ -82,15 +84,20 @@ def andel_per_kategori(fb: Faktabibliotek, v: dict) -> dict[str, float]:
         egna.setdefault("Mobilitet och transport", v["andel_trafik"])
     if v.get("andel_mark") is not None:
         egna.setdefault("Förändrad markanvändning", v["andel_mark"])
-    ut = {}
+    har_egen = {k: egna.get(k) not in (None, "") for k in valda}
+    ut = {k: float(egna[k]) / 100 for k in valda if har_egen[k]}
     for k in valda:
-        if egna.get(k) not in (None, ""):
-            ut[k] = float(egna[k]) / 100
-        else:
-            post = DELAD_POST.get(k)
-            delar = sum(1 for x in valda if post and DELAD_POST.get(x) == post and egna.get(x) in (None, "")) or 1
-            ut[k] = std[k] / delar
-    return ut
+        if har_egen[k]:
+            continue
+        post = DELAD_POST.get(k)
+        if not post:
+            ut[k] = std[k]
+            continue
+        delning = [x for x in valda if DELAD_POST.get(x) == post]
+        utan = [x for x in delning if not har_egen[x]]
+        kvar = max(0.0, std[k] - sum(ut[x] for x in delning if har_egen[x]))
+        ut[k] = kvar / len(utan)
+    return {k: ut[k] for k in valda}
 
 
 def weber_gt(fb: Faktabibliotek, scen: dict, T: float, metan: float) -> float:
