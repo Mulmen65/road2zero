@@ -19,6 +19,7 @@ import pandas as pd
 
 from .factlib import DATA, Faktabibliotek
 from .modules.budget import andel_per_person, global_gt
+from .omraden import kartytor
 
 # samma förval som kolkartans flik Klimatbudget: Weber m.fl., 1,7 °C, metan −30 %, Malmös andelar, till och med 2050
 STANDARD = {"kalla": "weber", "temperatur": "1,7", "sannolikhet": 50, "metan": None, "omrade": "Malmö",
@@ -128,7 +129,7 @@ def biomassa_avdrag(scen: dict, fb: Faktabibliotek) -> dict[int, float]:
         return {}
     f = _p(fb, scen, "mark.karta_forlust_bio") / 100 * (fb.param("allm.c_till_co2") + tillvaxt_per_t_bio(fb, scen))
     ut: dict[int, float] = {}
-    for y in km.get("ytor") or []:
+    for y in kartytor(scen):
         ar = list(range(int(y["start"]), max(int(y["start"]), int(y["slut"])) + 1))
         for a in ar:
             ut[a] = ut.get(a, 0.0) + float(y.get("bio_t") or 0) * f / len(ar)

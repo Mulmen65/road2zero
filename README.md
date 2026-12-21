@@ -114,6 +114,14 @@ kalibrering gäller Malmös stadsträd), takandelen saknas än (OSM-byggnader; N
 percentilklasserna i kartlagret räknas bland Gävles egna landrutor. Bilmodellen Täthet och läge gäller bara Malmö.
 Contains modified Copernicus Sentinel data 2024–2025. Byggs med `verktyg/kolkarta_omrade.py` (se skriptets hjälptext).
 
+**Ytor per scenario (CityScenario, 0.40.0):** under Karta & områden går det att läsa in en CRB-fil med planerade ytor
+(till exempel översiktsplanens utbyggnadsområden, objektklass Mark) en gång och välja vilka ytor som hör till scenario A, B
+och C, i en tabell eller genom att klicka på ytan i kartan. Kolet i marken räknas per yta ur kolkartan (Malmö eller Gävle).
+De valda ytorna blir scenariots exploaterade yta under Förändrad markanvändning och ersätter CRB-importens yta; utan valda ytor
+gäller CRB-importen. Byggåren är förvalda till scenariots byggår och kan ändras per scenario. Byggnader, BTA och övriga indata
+kommer som förut från scenariots egen fil (CRB, ritning, JSON eller Excel-mallen). Ytorna och valet sparas i scenariot
+(`mark.karta.omraden`), också med Spara allt och i Excel. Lägg inte samma mark som markövergång, då räknas den två gånger.
+
 **Karta och bilar (Malmö):** Karta & områden visar ytorna på OpenStreetMap (DeSO-gränserna tänds vid behov) och kolet
 i marken per 10 m-ruta. Under Indata → 4 Mobilitet väljs bilar per hushåll som kommunens värde, täthet och läge (kolkartans
 statistiska modell över Malmös DeSO), värdet i områdets DeSO i dag, P-tal eller eget värde, och körsträckan som kommunens
