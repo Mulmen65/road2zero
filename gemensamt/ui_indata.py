@@ -972,7 +972,7 @@ def mobilitet():
 
     st.markdown("##### Livscykelfaktor per drivlina (g CO2e per fordonskm)")
     senare(lambda res: _mob_tabell(res))
-    kalla("Fordon, batteri, underhåll och förbrukning: " + kalla_text("ICCT2025") + ". Bränslen: " + kalla_text("FQD2015,NV_KLIMATKLIVET_2025") +
+    kalla("Fordon, batteri, underhåll och förbrukning: " + kalla_text("ICCT2025") + ". Bränslen: " + kalla_text("FQD2015,NV_KLIMATKLIVET_2025") + "; fossil andel enligt reduktionsplikten: " + kalla_text("REDUKTIONSPLIKT2025") +
           ". Laddhybridens eldrift: " + kalla_text("PHEV_ICCT2022") + ". Förbrukningen är kalibrerad mot " + kalla_text("TV_UTSLAPP_2025") + ".")
     st.markdown("##### Modulens bidrag")
     bidrag("4 ")

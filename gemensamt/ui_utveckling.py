@@ -316,7 +316,10 @@ def visa():
 
     st.markdown("#### Mobilitet")
     st.caption("Bilproduktionens klimatavtryck följer den globala elens klimatfaktor. Elbilar och laddhybrider ökar i **procentenheter** "
-               "av körsträckan per år, tillsammans högst 100 %; övriga drivlinor minskar i proportion.")
+               "av körsträckan per år, tillsammans högst 100 %; övriga drivlinor minskar i proportion. Standardtakterna är personbilarnas "
+               "gemensamma bana (samma i alla Road2Zero-modeller och Malmö kolkarta): elbilarnas takt är satt så att bränslet per fordonskm "
+               "följer Naturvårdsverkets scenario med beslutade styrmedel (" + kalla_text("NV_KR2026_T4") + ") till 2050, och laddhybriderna "
+               "fasas ut till 2050 (" + kalla_text("MORFELDT2021") + ").")
     _tabell("Mobilitet", u)
     c1, c2 = st.columns([1, 3])
     with c1:

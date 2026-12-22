@@ -278,7 +278,8 @@ def antaganden(fore=None):
     c[0].markdown(kort("Tid", "Hela år, standard 2026–2076. Startvärdena gäller 2026; år före 2026 använder startvärdena och får ingen "
                                "budgetandel. Drift och invånare räknas med halvårsregel."), unsafe_allow_html=True)
     c[1].markdown(kort("Utveckling över tid", "Årlig förändring i procent per period (2027–2030, 2031–2035 … 2071–2100). Elbilar och "
-                                               "laddhybrider ökar i procentenheter av körsträckan."), unsafe_allow_html=True)
+                                               "laddhybrider följer personbilarnas gemensamma bana, samma i alla Road2Zero-modeller och "
+                                               "Malmö kolkarta."), unsafe_allow_html=True)
     c[2].markdown(kort("Statusklasser", "Officiell statistik, vetenskaplig källa, branschuppgift, modellval eller antagande. Värden utan "
                                          "extern källa har statusen Modellval eller Antagande."), unsafe_allow_html=True)
     st.write("")
@@ -419,7 +420,8 @@ def _trafik_steg(res, s: dict):
                  f"{fmt(inv)} invånare ÷ {fmt(pph, 2)} = {fmt(hh)} hushåll × {fmt(bph, 3)} × {fmt(km)} km = <b>{fmt(fkm)} fordonskm per år</b>.")
     html += steg(5, "Livscykelutsläpp",
                  "Fordonskilometer × livscykelfaktor per drivlina (bränsle, el, fordon och batteri, underhåll) viktad med drivlinemixen. "
-                 "Andelen elbilar ökar och elens klimatfaktor minskar år för år.",
+                 "Andelen elbilar ökar enligt personbilarnas gemensamma bana, så att bränslet per fordonskm följer Naturvårdsverkets "
+                 "scenario med beslutade styrmedel, och elens klimatfaktor minskar år för år.",
                  f"{fmt(fkm)} fordonskm × {fmt(gkm, 1)} g CO₂e/km ({y0}) ÷ 1 000 000 = <b>{fmt(fkm * gkm / 1e6)} t CO₂e per år</b>. "
                  f"Mobilitet och transport {res.ar()[0]}–{res.ar()[-1]}: <b>{fmt(mobt)} t CO₂e</b>.")
     st.markdown(html, unsafe_allow_html=True)
@@ -457,7 +459,13 @@ budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet
 #### Kopplade modeller och underlag
 - **Vägvis 2.3.1** (öppen källkod): hushåll, invånare och personbilar per DeSO 2024 ur SCB:s register, körsträcka per bil per kommun
   och DeSO-gränser. Används för kartorna och, om du väljer det, för bilinnehavet i mobiliteten.
+- **Personbilarnas gemensamma bana** (Road2Zero 0.41.0): livscykelfaktor per drivlina (ICCT 2025) med elbilarnas andel satt så att
+  bränslet per fordonskm följer Naturvårdsverkets scenario med beslutade styrmedel (KR2026) till 2050, reduktionsplikten 10 % och
+  laddhybrider som fasas ut till 2050 (Morfeldt m.fl. 2021). Samma bana i Road2Zero-Plan, CityScenario, Road2Zero-OP och Malmö kolkarta.
 - **Skogskolmodellen 10.6:** kolförråd och förlorat upptag för skog i Förändrad markanvändning (H100 24, förädlingsvinst 0 % om inget annat väljs).
+  Förlorad skogstillväxt räknas för skogen enligt NMD 2023 på exploaterade ytor och redovisas som en egen delpost.
+- **Malmö kolkarta 5.0:** kolet i marken per 10 m-ruta, skogen enligt NMD och bilmodellen efter läget; Kol och vägtrafik och
+  Klimatbudget ger samma resultat som Road2Zero för samma ytor, inom 0,5 %.
 - **OpenStreetMap:** bakgrundskarta.
 
 #### Kända osäkerheter
