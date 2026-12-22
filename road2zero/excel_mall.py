@@ -24,8 +24,9 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from .factlib import Faktabibliotek, ladda
-from .konstanter import (ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, FORADLINGSVINST, MARKTYPER, NIVA_NAMN, SCHABLON_PRODUKT, SKOTSEL, STOMMAR,
-                         TILL_MARK, TRADSLAG, VIRKESPRODUKTER)
+from .konstanter import (ANLAGGNINGSTYPER, BILMETOD, BYGGNADSTYPER, DRIVLINOR, FORADLINGSVINST, KATEGORI_NAMN, KMMETOD, MARKTYPER,
+                         NIVA_NAMN, SCHABLON_PRODUKT, SKOTSEL, STOMMAR, TILL_MARK, TRADSLAG, VIRKESPRODUKTER)
+from .omradesbudget import KALLOR, OMRADEN_STD, SANNOLIKHET, STANDARD as BUDGET_YTA, TEMP
 from .scenario import fran_json, ny_andel, tomt
 from .utveckling import EL_ETIKETT, FJV_FORMER, PERIODNAMN, fjv_kurva
 
@@ -80,6 +81,12 @@ def _listor(fb: Faktabibliotek, scenarier: list[str]) -> dict[str, dict]:
         "skotsel": {t: t for t in SKOTSEL},
         "foradlingsvinst": {v: f"{v} %" for v in FORADLINGSVINST},
         "faktor": {r["faktor"]: r["namn"] for _, r in fb.utveckling.iterrows()},
+        "bilmetod": dict(BILMETOD),
+        "kmmetod": dict(KMMETOD),
+        "budgetkalla": dict(KALLOR),
+        "budgettemp": {t: f"{t} °C" for t in TEMP},
+        "budgetsannolikhet": {p: f"{p} %" for p in SANNOLIKHET},
+        "budgetomrade": {o: o for o in OMRADEN_STD},
     }
 
 
@@ -90,8 +97,13 @@ def _listor(fb: Faktabibliotek, scenarier: list[str]) -> dict[str, dict]:
 def _vardeblad(fb: Faktabibliotek) -> dict[str, list[tuple]]:
     kp = fb.kostprofiler.set_index("profil")
     ov = fb.ovrig.set_index("kategori")
-    hoppa = ("mob.", "off.", "flyg.per_inv", "allm.personer_per_hushall", "allm.bta_per_hushall", "fjv.startvarde",
-             "ovr.hushall_total", "el.startvarde_egen")
+    # Parametrar som redan är egna rader i mallen (eller bara bygger faktabibliotekets personbilsbana) står inte under Egna faktorer.
+    hoppa = ("mob.mix.", "mob.phev_eldrift", "mob.bensin.fossil", "mob.diesel.fossil", "mob.trafikokning", "mob.km_riket", "off.",
+             "flyg.per_inv", "allm.personer_per_hushall", "allm.bta_per_hushall", "fjv.startvarde", "ovr.hushall_total",
+             "el.startvarde_egen")
+    mp = fb.markpooler.set_index("marktyp")
+    bv = fb.bevarande.set_index("till_markanvandning")
+    poolnamn = {"soc": "markkol (SOC)", "dom": "förna och död ved (DOM)", "bio": "biomassa"}
     return {
         "0 Projekt": [
             (None, "Projekt"),
@@ -104,6 +116,7 @@ def _vardeblad(fb: Faktabibliotek) -> dict[str, list[tuple]]:
             ("projekt/slutar", "Slutår", "år", "heltal", None, "Sista året i analysen (standard 50 år)."),
             ("geografi/kommunkod", "Kommunkod (SCB)", "", "text", None, "Fyra siffror, till exempel 1280. Styr kartan."),
             ("geografi/deso", "DeSO-områden", "", "lista", None, "SCB:s DeSO-koder åtskilda med kommatecken. Styr kartan."),
+            ("geografi/kommentar", "Kommentar om geografin", "", "text", None, ""),
             (None, "Hushåll"),
             ("hushall/personer_per_hushall", "Personer per hushåll", "personer", "tal", None, ""),
             ("hushall/bta_per_hushall", "BTA per hushåll", "m² BTA", "tal", None, "Ger antalet hushåll ur bostädernas BTA."),
@@ -126,11 +139,42 @@ def _vardeblad(fb: Faktabibliotek) -> dict[str, list[tuple]]:
             ("budget/temperatur", "Temperaturgräns", "", "val", "temperatur", ""),
             ("budget/sannolikhet", "Sannolikhet att hålla gränsen", "", "val", "sannolikhet", ""),
             ("budget/niva", "Redovisningsnivå att jämföra med", "", "val", "niva", ""),
+            (None, "Klimatbudget för den exploaterade ytan (sidan Klimatbudget → Exploaterad yta)"),
+            ("budget/yta/kalla", "Budgetkälla", "", "val", "budgetkalla", "Weber: budgeten beror på metanminskningen. Forster: valbar "
+             "sannolikhet. I CityScenario: ange samma val för alla scenarier, så att de jämförs mot samma budget."),
+            ("budget/yta/temperatur", "Temperaturgräns för ytans budget", "", "val", "budgettemp", ""),
+            ("budget/yta/metan", "Metan 2050 jämfört med 2020 (bara Weber)", "% minskning", "tal", None, "Tomt: faktabibliotekets värde."),
+            ("budget/yta/sannolikhet", "Sannolikhet (bara Forster)", "", "val", "budgetsannolikhet", ""),
+            ("budget/yta/slutar", "Budgeten till och med år", "år", "heltal", None, ""),
+            ("budget/yta/omrade", "Standardandelar för", "", "val", "budgetomrade", "Kategoriernas andel av konsumtionsutsläppen "
+             "(Konsumtionskompassen)."),
+            ("budget/yta/kategorier", "Klimatkategorier i budgeten", "", "lista", None,
+             "Namnen åtskilda med kommatecken: " + ", ".join(KATEGORI_NAMN) + "."),
+            *[(f"budget/yta/andelar/{x}", f"Egen andel: {x}", "% av invånarnas budget", "tal", None,
+               "Tomt: standardandelen. Gäller bara när kategorin ingår i budgeten.") for x in KATEGORI_NAMN],
+            (None, "Ytor ur CRB-filen (bladet 3b Ytor)"),
+            ("mark/karta/omraden/bygger", "Ytorna bygger scenariot", "", "val", "janej",
+             "Ja: varje vald yta ger bostäder och arbetsplatser med ytans egna byggår. Nej: ytorna ger bara markkolet."),
+            ("mark/karta/omraden/start", "Ytornas byggstart när de inte bygger scenariot", "år", "heltal", None,
+             "Tomt: scenariots byggår för byggnader och anläggningar."),
+            ("mark/karta/omraden/slut", "Ytornas sista byggår när de inte bygger scenariot", "år", "heltal", None, ""),
+        ],
+        MARKBLAD: [
+            (None, "Kolförråd per marktyp, för markövergångarna på bladet 3 Markanvändning (tomt = faktabibliotekets värde)"),
+            *[(f"mark/pooler/{mt}/{p}", f"{mt}: {n}", "t C/ha", "tal", None, "") for mt in mp.index for p, n in poolnamn.items()],
+            (None, "Bevarad andel per markanvändning efter övergången (tomt = faktabibliotekets värde)"),
+            *[(f"mark/bevarande/{t}/{p}", f"{t}: {n}", "% bevaras", "tal", None, "") for t in bv.index for p, n in poolnamn.items()],
         ],
         "4 Mobilitet": [
             (None, "De boendes bilar"),
-            ("mobilitet/bilar_per_hushall", "Bilar per hushåll", "bilar/hushåll", "tal", None, "Tomt: kommunens värde."),
-            ("mobilitet/km_per_bil", "Körsträcka per bil", "km/år", "tal", None, "Tomt: kommunens värde."),
+            ("mobilitet/bilmetod", "Bilar per hushåll: metod", "", "val", "bilmetod",
+             "Täthet och läge och DeSO kräver CRB-ytor i Malmö. Tomt: eget värde om raden Bilar per hushåll är ifylld, annars kommunens."),
+            ("mobilitet/bilar_per_hushall", "Bilar per hushåll", "bilar/hushåll", "tal", None, "Med metoden Eget värde. Tomt: kommunens värde."),
+            ("mobilitet/ptal", "P-tal, bilplatser per bostad", "bilplatser/bostad", "tal", None,
+             "Med metoden P-tal blir bilar per hushåll lika med P-talet."),
+            ("mobilitet/kmmetod", "Körsträcka per bil: metod", "", "val", "kmmetod",
+             "Skattad per DeSO kräver CRB-ytor i Malmö. Tomt: eget värde om raden Körsträcka per bil är ifylld, annars kommunens."),
+            ("mobilitet/km_per_bil", "Körsträcka per bil", "km/år", "tal", None, "Med metoden Eget värde. Tomt: kommunens värde."),
             ("mobilitet/phev_eldrift", "Laddhybridens eldriftsandel", "%", "procent", None, ""),
             ("mobilitet/bensin_fossil", "Fossil andel i bensin", "%", "procent", None, ""),
             ("mobilitet/diesel_fossil", "Fossil andel i diesel", "%", "procent", None, ""),
@@ -207,6 +251,8 @@ LISTBLAD = {
         ("År", "ar", "heltal", None, 9), ("Trädslag (ny skog)", "tradslag", "val", "tradslag", 20),
         ("Skötsel (skog)", "skotsel", "val", "skotsel", 20), ("Skogsålder (år)", "skogsalder", "heltal", None, 12),
         ("Förädlingsvinst ny skog (%)", "foradlingsvinst", "val", "foradlingsvinst", 14),
+        ("Bevarat SOC (%)", "bevarat_soc", "tal", None, 11), ("Bevarat DOM (%)", "bevarat_dom", "tal", None, 11),
+        ("Bevarat biomassa (%)", "bevarat_bio", "tal", None, 12),
     ]),
     "8a Biokol": ("negativa/biokol", [
         ("Gropar", "gropar", "tal", None, 10), ("År", "ar", "heltal", None, 9),
@@ -223,10 +269,12 @@ LISTBLAD_TEXT = {
                    "2030: 5000; 2031: 8000.",
     "2a Anläggningsytor": "En rad per yta. Kaj och bro saknar ytschablon och anges som engångsvärden.",
     "3 Markanvändning": "En rad per övergång. Trädslag, skötsel och skogsålder gäller skog (befintlig eller nyplanterad). "
-                        "Förädlingsvinst (0 % som standard) gäller bara ny planterad skog.",
+                        "Förädlingsvinst (0 % som standard) gäller bara ny planterad skog. Bevarad andel per rad (SOC, DOM och "
+                        "biomassa) går före bladet 3c när alla tre är ifyllda, som i verktyget.",
 }
 UTV_BLAD = "9 Emissionsfaktorer"
 YTOR_BLAD = "3b Ytor"
+MARKBLAD = "3c Markens kolförråd"
 # Kolumnerna i bladet Ytor: (rubrik, nyckel i ytan, typ, går att ändra, bredd). Beräknade kolumner är bara information.
 YTKOL = [("Id", "id", "text", True, 8), ("Yta", "namn", "text", True, 30), ("Bostäder", "bostader", "heltal", True, 10),
          ("Arbetsplatser", "arbetsplatser", "heltal", True, 12), ("Byggstart", "start", "heltal", True, 10),
@@ -238,7 +286,7 @@ YTKOL = [("Id", "id", "text", True, 8), ("Yta", "namn", "text", True, 30), ("Bos
          ("Skog som tas bort (%)", "skog_bort", "tal", True, 12)]
 KOMMUNVARDEN = {"mobilitet/bilar_per_hushall": "bilmetod", "mobilitet/km_per_bil": "kmmetod"}
 ORDNING = ["0 Projekt", "1 Byggnader", "2a Anläggningsytor", "2b Masshantering", "2c Betong i anläggning", "2d Ledningar",
-           "2e Engångsvärden", "3 Markanvändning", YTOR_BLAD, "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
+           "2e Engångsvärden", "3 Markanvändning", YTOR_BLAD, MARKBLAD, "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
            "8a Biokol", "8b Stadsträd", UTV_BLAD, "Egna faktorer"]
 
 
@@ -360,7 +408,10 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
         ("• Val görs med rullistor (byggnadstyp, stomme, energiklass, kommun, fjärrvärmebana …). Tal skrivs in.", None),
         ("• Blad med en rad per post (1 Byggnader, 2a–2e Anläggning, 3 Markanvändning, 8a–8b): välj scenario i första kolumnen "
          "och lägg till så många rader som behövs, till exempel en rad per byggnadstyp, stomme och energiklass.", None),
-        ("• Blad med enskilda värden (0 Projekt, 4 Mobilitet, 5 Mat, 6, 7, Egna faktorer): en kolumn per scenario.", None),
+        ("• Blad med enskilda värden (0 Projekt, 3c Markens kolförråd, 4 Mobilitet, 5 Mat, 6, 7, Egna faktorer): en kolumn per "
+         "scenario. 0 Projekt har också klimatbudgeten för den exploaterade ytan och ytornas inställningar.", None),
+        ("• Alla indata i verktyget kan anges här, utom det som kommer från CRB-filen och Malmö kolkarta: ytornas geometri, "
+         "markkolet per 10 m-ruta och kolkartans val för biomassan och skogen.", None),
         ("• 9 Emissionsfaktorer: årlig förändring i procent per period för varje faktor och scenario "
          "(elbilar och laddhybrider i procentenheter). Ta bort en rad för att använda standardkurvan.", None),
         ("• Procent skrivs som procent (35 = 35 %).", None),
@@ -418,6 +469,15 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
                 v = _hamta(s, sok) if s else None
                 if sok == "projekt/crb_fil" and s and not v:
                     v = (s.get("crb_import") or {}).get("fil")
+                if sok == "mobilitet/bilmetod" and s and not v and "kommunvarden" in (s.get("mobilitet") or {}):
+                    v = "kommun" if s["mobilitet"]["kommunvarden"] else "egen"
+                if sok == "mobilitet/kmmetod" and s and not v and "kommunvarden" in (s.get("mobilitet") or {}):
+                    v = "kommun" if s["mobilitet"]["kommunvarden"] else "egen"
+                if sok == "mark/karta/omraden/bygger" and s and v is None and (_hamta(s, "mark/karta/omraden/ytor") or []):
+                    v = True
+                if sok.startswith("budget/yta/andelar/") and s and v is None:      # äldre sparade egna andelar
+                    gammal = {"Mobilitet och transport": "andel_trafik", "Förändrad markanvändning": "andel_mark"}.get(sok.split("/")[3])
+                    v = _hamta(s, f"budget/yta/{gammal}") if gammal else None
                 if sok in KOMMUNVARDEN and s and (s["mobilitet"].get(KOMMUNVARDEN[sok]) == "kommun" or
                                                    (KOMMUNVARDEN[sok] not in s["mobilitet"] and s["mobilitet"].get("kommunvarden"))):
                     v = None                            # kommunens värde: lämnas tomt, så att det följer kommunen
@@ -551,6 +611,26 @@ def _standard(std: dict, sok: str, fb: Faktabibliotek):
         return fjv_kurva(fb, std)[sok.rsplit("/", 1)[1]]
     if sok in ("mobilitet/bilar_per_hushall", "mobilitet/km_per_bil"):
         return None                                     # kommunens värde
+    if sok == "mobilitet/bilmetod" or sok == "mobilitet/kmmetod":
+        return "kommun"
+    if sok == "mobilitet/ptal":
+        return None
+    if sok.startswith(("mark/pooler/", "mark/bevarande/")):
+        _, tab, namn, pool = sok.split("/")
+        if tab == "pooler":
+            return float(fb.markpooler.set_index("marktyp").loc[namn, f"{pool}_tc_ha"])
+        return float(fb.bevarande.set_index("till_markanvandning").loc[namn, pool])
+    if sok.startswith("budget/yta/"):
+        nyckel = sok.split("/")[2]
+        if nyckel == "metan":
+            return fb.param("budget.weber_metan")
+        if nyckel == "andelar":
+            return None
+        return BUDGET_YTA.get(nyckel)
+    if sok == "mark/karta/omraden/bygger":
+        return True
+    if sok.startswith("mark/karta/omraden/"):
+        return None
     return _hamta(std, sok)
 
 
@@ -644,7 +724,8 @@ def lasa_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
                         val.setdefault(sid, []).append(y["id"])
             if ytor:
                 for sid in set(scen_kol.values()):
-                    _satt(scen(sid), "mark/karta/omraden", {"ytor": ytor, "valda": val.get(sid, []), "fil": "Excel-mallen"})
+                    o = _hamta(scen(sid), "mark/karta/omraden") or {}
+                    _satt(scen(sid), "mark/karta/omraden", {**o, "ytor": ytor, "valda": val.get(sid, []), "fil": "Excel-mallen"})
 
     if UTV_BLAD in wb.sheetnames:
         faktorer = listor["faktor"]
@@ -658,14 +739,25 @@ def lasa_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
             vals = [_in(x, "tal", None, f"{UTV_BLAD}, rad {nr}") for x in r[2:2 + len(PERIODNAMN)]]
             _satt(scen(r[0]), f"utveckling/takt/{f}", [0.0 if x is None else x for x in vals] + [0.0] * (len(PERIODNAMN) - len(vals)))
 
+    mp = fb.markpooler.set_index("marktyp")
+    bv = fb.bevarande.set_index("till_markanvandning")
     for s in ut.values():
         s.setdefault("projekt", {})
         s.setdefault("byggnader", [])
         mob = s.get("mobilitet", {})
-        if "bilar_per_hushall" in mob or "km_per_bil" in mob:       # egna värden ersätter kommunens
-            mob["kommunvarden"] = False
-            mob["bilmetod"] = "egen" if "bilar_per_hushall" in mob else "kommun"
-            mob["kmmetod"] = "egen" if "km_per_bil" in mob else "kommun"
+        if mob.get("bilmetod") == "ptal" and mob.get("ptal") is not None:
+            mob["bilar_per_hushall"] = float(mob["ptal"])            # P-tal: lika många bilar som bilplatser
+        if {"bilar_per_hushall", "km_per_bil", "bilmetod", "kmmetod"} & set(mob):
+            # utan angiven metod: ett ifyllt värde är ett eget värde, annars kommunens
+            mob.setdefault("bilmetod", "egen" if "bilar_per_hushall" in mob else "kommun")
+            mob.setdefault("kmmetod", "egen" if "km_per_bil" in mob else "kommun")
+            mob["kommunvarden"] = mob["bilmetod"] == "kommun" and mob["kmmetod"] == "kommun"
+        mark = s.get("mark") or {}
+        for nyckel, tab, kol in (("pooler", mp, "{}_tc_ha"), ("bevarande", bv, "{}")):
+            for namn, v in (mark.get(nyckel) or {}).items():     # en ifylld pool: övriga får faktabibliotekets värde
+                if namn in tab.index:
+                    for pool in ("soc", "dom", "bio"):
+                        v.setdefault(pool, float(tab.loc[namn, kol.format(pool)]))
     return {sid: s for sid, s in ut.items() if s["projekt"] or s["byggnader"] or set(s) - {"projekt", "byggnader", "utveckling"}}
 
 
@@ -716,14 +808,24 @@ def fran_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
             ut[sid] = fran_json(json.dumps(s, ensure_ascii=False), fb)
         except ValueError as e:
             raise ValueError(f"Scenario {sid}: {e}") from e
-        mob = ut[sid]["mobilitet"]
-        k = fb.kommuner[fb.kommuner["kommun"] == ut[sid]["projekt"]["kommun"]]
-        if not k.empty:                                 # tomma celler: kommunens bilinnehav och körsträcka
-            if "bilar_per_hushall" not in s.get("mobilitet", {}):
-                mob["bilar_per_hushall"] = float(k.iloc[0]["bilar_per_hushall"])
-            if "km_per_bil" not in s.get("mobilitet", {}):
-                mob["km_per_bil"] = float(k.iloc[0]["km_per_bil"])
+        bilmetoder(ut[sid], s.get("mobilitet") or {}, fb)
     return ut
+
+
+def bilmetoder(scen: dict, ifyllt: dict, fb: Faktabibliotek) -> None:
+    """Bilar per hushåll och körsträcka efter metoderna i mallen: kommunens värde (även när cellen för värdet är tom), P-tal
+    eller eget värde. Täthet och läge och värden per DeSO kräver kartunderlaget och räknas av appen efter inläsningen
+    (gemensamt.kolkarta.uppdatera_bilmodell)."""
+    mob = scen["mobilitet"]
+    k = fb.kommuner[fb.kommuner["kommun"] == scen["projekt"]["kommun"]]
+    if mob.get("bilmetod") == "ptal" and mob.get("ptal") is not None:
+        mob["bilar_per_hushall"] = float(mob["ptal"])
+    if k.empty:
+        return
+    if mob.get("bilmetod") == "kommun" or ("bilar_per_hushall" not in ifyllt and mob.get("bilmetod") in (None, "egen")):
+        mob["bilar_per_hushall"] = float(k.iloc[0]["bilar_per_hushall"])
+    if mob.get("kmmetod") == "kommun" or ("km_per_bil" not in ifyllt and mob.get("kmmetod") in (None, "egen")):
+        mob["km_per_bil"] = float(k.iloc[0]["km_per_bil"])
 
 
 def _sla_ihop(bas: dict, ny: dict):
@@ -754,5 +856,14 @@ def ovanpa(bas: dict, ra: dict, fb: Faktabibliotek | None = None) -> tuple[dict,
     _sla_ihop(s, {k: v for k, v in ra.items() if not (k == "byggnader" and not v)})
     if ytor_excel:
         from .omraden import uppdatera_ytor
-        uppdatera_ytor(s, ytor_excel["ytor"], ytor_excel.get("valda") or [])
-    return fran_json(json.dumps(s, ensure_ascii=False), fb), varningar
+        if ytor_excel.get("ytor"):
+            uppdatera_ytor(s, ytor_excel["ytor"], ytor_excel.get("valda") or [])
+        o = ((s.get("mark") or {}).get("karta") or {}).get("omraden")
+        if o is not None:                               # ytornas inställningar (0 Projekt)
+            for f in ("bygger", "start", "slut"):
+                if f in ytor_excel:
+                    o[f] = ytor_excel[f]
+    ut = fran_json(json.dumps(s, ensure_ascii=False), fb)
+    if {"bilmetod", "kmmetod", "ptal"} & set(ra.get("mobilitet") or {}):
+        bilmetoder(ut, ra["mobilitet"], fb)
+    return ut, varningar

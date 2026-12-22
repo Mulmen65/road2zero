@@ -152,3 +152,23 @@ def test_bilmodellen_foljer_bta_efter_excelmallen():
     s["mobilitet"].update(bilmetod="egen", bilar_per_hushall=0.3)
     kolkarta.uppdatera_bilmodell(s)
     assert s["mobilitet"]["bilar_per_hushall"] == 0.3
+
+
+def test_bilmetoder_ur_excelmallen_ovanpa_crb():
+    """Metoderna i mallen (0.43.0): DeSO ger DeSO:ns bilinnehav och körsträcka, Täthet och läge bilmodellen, P-tal P-talet."""
+    from road2zero import excel_mall as em
+    from road2zero.scenario import ny_andel, tomt
+    fb = ladda()
+    s = tomt(fb)
+    s["byggnader"] = [ny_andel("flerbostadshus", "generisk", 50000, 2030)]
+    s["crb_import"] = {"fil": "test.crb",
+                       "geojson": {"type": "FeatureCollection", "features": [{"geometry": ruta(13.003, 55.612, 0.002)}]}}
+    lg = kolkarta.lage(s["crb_import"]["geojson"])
+    dv = kolkarta.deso_varden(lg["deso"])
+    for metod, km, vantat_bph in (("deso", "deso", dv["bph"]), ("modell", "kommun", kolkarta.mobilitet_fran_lage(s)["bilar_per_hushall"]),
+                                  ("ptal", "deso", 0.6)):
+        t, _ = em.ovanpa(s, {"projekt": {}, "byggnader": [], "mobilitet": {"bilmetod": metod, "kmmetod": km, "ptal": 0.6}}, fb)
+        kolkarta.uppdatera_bilmodell(t)
+        assert t["mobilitet"]["bilar_per_hushall"] == pytest.approx(vantat_bph)
+        k = fb.kommuner[fb.kommuner["kommun"] == t["projekt"]["kommun"]].iloc[0]
+        assert t["mobilitet"]["km_per_bil"] == pytest.approx(dv["km_deso"] if km == "deso" else float(k["km_per_bil"]))

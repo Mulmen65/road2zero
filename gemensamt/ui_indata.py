@@ -848,9 +848,7 @@ def mark():
 
 
 # ---------- 4 Mobilitet ----------
-BILMETOD = {"kommun": "Kommunens värde", "modell": "Täthet och läge (statistisk modell)", "deso": "Som hushållen i områdets DeSO i dag",
-            "ptal": "P-tal (bilplatser per bostad)", "egen": "Eget värde"}
-KMMETOD = {"kommun": "Kommunens värde", "deso": "Skattad per DeSO (kollektivtrafik, avstånd, inkomst)", "egen": "Eget värde"}
+from road2zero.konstanter import BILMETOD, KMMETOD  # noqa: E402  (delas med Excelmallen)
 
 
 def _hushall_full(s: dict) -> float:

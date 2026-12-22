@@ -26,6 +26,10 @@ STANDARD = {"kalla": "weber", "temperatur": "1,7", "sannolikhet": 50, "metan": N
             "andel_trafik": None, "andel_mark": None, "slutar": 2050,
             "kategorier": ["Förändrad markanvändning", "Mobilitet och transport"], "andelar": {}}
 KATEGORI = {"mark": "Förändrad markanvändning", "trafik": "Mobilitet och transport"}
+KALLOR = {"weber": "Weber m.fl. (2026)", "forster": "Forster m.fl. (2026)"}     # val för ytans budget (gränssnittet och Excelmallen)
+TEMP = ["1,5", "1,6", "1,7", "1,8", "1,9", "2,0"]
+SANNOLIKHET = [10, 17, 33, 50, 67, 83, 90]
+OMRADEN_STD = ["Malmö", "Skåne", "Sverige"]
 # Kategorier som delar samma post i fotavtrycket; posten delas lika mellan de valda (modellval). En egen andel för den ena
 # dras av från posten och den andra får det som blir kvar.
 DELAD_POST = {"Byggnad": "nybyggnad", "Förändrad markanvändning": "nybyggnad"}

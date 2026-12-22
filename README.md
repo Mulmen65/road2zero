@@ -83,6 +83,16 @@ värden har en kolumn per scenario bredvid enhet, standardvärde och förklaring
 rad per byggnadstyp, stomme och energiklass) och scenariot i första kolumnen. Val görs med rullistor, tomma celler ger
 standardvärdet. Mallen läses i samma filrutor som övriga filer (`road2zero/excel_mall.py`). `verktyg/bygg_exempel_excelmall.py`
 bygger en ifylld mall med tre exempelscenarier för standardprojektet.
+*Alla indata (0.43.0):* allt som går att ange i Plan och CityScenario går också att ange i mallen, utom det som kommer från
+CRB-filen och Malmö kolkarta (ytornas geometri, markkolet per 10 m-ruta och kolkartans val för biomassan och skogen). Utöver
+flikarna ovan har mallen klimatbudgeten för den exploaterade ytan (källa, temperatur, metan eller sannolikhet, slutår,
+standardandelar, kategorier och egna andelar) och ytornas inställningar (bygger scenariot, byggår) i *0 Projekt*, metoden för
+bilar per hushåll (kommunens värde, täthet och läge, DeSO, P-tal eller eget värde) med P-talet och metoden för körsträckan i
+*4 Mobilitet*, bevarad andel per markövergång i *3 Markanvändning*, bladet *3c Markens kolförråd* (kolförråd per marktyp och
+bevarad andel per markanvändning; en ifylld pool kompletteras med faktabibliotekets värden för de andra) och mobilitetens
+fordons- och bränslefaktorer under *Egna faktorer*. Parametrar som också är egna fält i scenariot (till exempel drivlinemixen och
+den offentliga sektorn) står bara på sin flik. Täthet och läge och värden per DeSO räknas när mallen läses in ovanpå en CRB-fil i
+Malmö. `tests/test_excel_alla_indata.py` skriver ett scenario där allt är ändrat till mallen och läser tillbaka det.
 *Karta från CRB, indata från Excel:* läs först in CRB-filen i scenariots ruta (karta, ytor, markkol), sedan mallen. Har scenariot en
 CRB-fil läggs mallen ovanpå (`excel_mall.ovanpa()`): ifyllda celler går före, tomma behåller CRB-filens värden, ett listblad med rader
 ersätter hela listan. Raden *CRB-fil som hör till scenariot* i 0 Projekt ger en varning om scenariot har en annan CRB-fil.

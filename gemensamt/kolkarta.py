@@ -465,14 +465,26 @@ def deso_varden(deso: list[dict]) -> dict | None:
 
 
 def uppdatera_bilmodell(s: dict) -> None:
-    """Räknar om bilar per hushåll med metoden Täthet och läge efter att byggnaderna ändrats (till exempel när Excel-mallen läggs
-    ovanpå en CRB-fil), så att tätheten följer scenariots BTA och inte importens. Övriga metoder lämnas orörda."""
+    """Räknar om bilar per hushåll och körsträcka per bil för metoderna som kräver kartunderlaget (Täthet och läge, DeSO och
+    Skattad per DeSO) efter att indata ändrats, till exempel när Excel-mallen läses in: tätheten följer scenariots BTA och inte
+    importens. Kommunens värde, P-tal och egna värden lämnas orörda (de sätts när mallen läses)."""
     mob = s.get("mobilitet") or {}
-    if mob.get("bilmetod") != "modell":
+    bil, km = mob.get("bilmetod"), mob.get("kmmetod")
+    if bil not in ("modell", "deso") and km != "deso":
         return
-    ny = mobilitet_fran_lage(s)
-    if ny:
-        mob["bilar_per_hushall"] = ny["bilar_per_hushall"]
+    fc = (s.get("crb_import") or {}).get("geojson")
+    lg = lage(fc) if fc and finns() else None
+    if not lg or not lg.get("i_malmo"):
+        return                                          # utanför Malmö: värdena i indata gäller
+    dv = deso_varden(lg["deso"])
+    if bil == "modell":
+        ny = mobilitet_fran_lage(s)
+        if ny:
+            mob["bilar_per_hushall"] = ny["bilar_per_hushall"]
+    elif bil == "deso" and dv:
+        mob["bilar_per_hushall"] = dv["bph"]
+    if km == "deso" and dv:
+        mob["km_per_bil"] = dv["km_deso"]
 
 
 def mobilitet_fran_lage(s: dict) -> dict | None:

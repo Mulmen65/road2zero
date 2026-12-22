@@ -8,6 +8,7 @@ import streamlit as st
 
 from road2zero import omraden, omradesbudget
 from road2zero.konstanter import KATEGORI_NAMN
+from road2zero.omradesbudget import KALLOR, OMRADEN_STD, SANNOLIKHET, TEMP
 from road2zero.scenario import till_json
 
 from . import diagram, malmo_budget
@@ -16,10 +17,7 @@ from .common import (BTA_KATEGORIER, ENHET_KORT, TRE_ENHETER, _berakna, fb, fmt,
 from .varumarke import kpi, kpi_rad
 
 VYER = {"yta": "Exploaterad yta: valda kategorier", "projekt": "Hela projektet", "kolkarta": "Malmö kolkarta (originalvy)"}
-KALLOR = {"weber": "Weber m.fl. (2026)", "forster": "Forster m.fl. (2026)"}
-TEMP = ["1,5", "1,6", "1,7", "1,8", "1,9", "2,0"]
 OMRADEN = {"Malmö": "Malmö", "Skåne": "Skåne", "Sverige": "Sverige", "egna": "Egna andelar"}
-OMRADEN_STD = ["Malmö", "Skåne", "Sverige"]
 POST = {"Byggnad": "Investeringar × nybyggnad", "Energi": "Boende", "Anläggning": "Investeringar × anläggningar, nybyggnad",
         "Förändrad markanvändning": "Investeringar × nybyggnad", "Mobilitet och transport": "Transport utan flyg",
         "Flygresor": "Flyg", "Matkonsumtion": "Livsmedel", "Övrig konsumtion": "Hushållens övriga konsumtion",
@@ -54,7 +52,7 @@ def _val_yta():
         m0 = v["metan"] if v["metan"] is not None else fb().param("budget.weber_metan")
         v["metan"] = float(c3.slider("Metan 2050 jämfört med 2020 (−%)", 0, 50, int(m0), 1, key=k("yta/metan")))
     else:
-        v["sannolikhet"] = int(c3.select_slider("Sannolikhet (%)", [10, 17, 33, 50, 67, 83, 90], value=int(v["sannolikhet"]),
+        v["sannolikhet"] = int(c3.select_slider("Sannolikhet (%)", SANNOLIKHET, value=int(v["sannolikhet"]),
                                                 key=k("yta/p")))
     v["slutar"] = int(c4.slider("Till och med år", 2030, 2100, int(v["slutar"]), 1, key=k("yta/slut")))
     c1, c2 = st.columns([1, 2.2])

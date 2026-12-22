@@ -128,3 +128,9 @@ STATUS_FARG = {
     "Modellvärde": "#5C4A8A", "Härlett": "#3E4B46",
     "Modellantagande": "#7A4E00", "Antagande": "#8E2B1E", "Modellval": "#7A4E00", "Litteraturvärde (länsvärde)": "#1F4E7A", "Användarval": "#3E4B46", "Källa ska verifieras": "#8E2B1E",
 }
+
+
+# Metoder för de boendes bilar (Indata → Mobilitet och Excelmallen)
+BILMETOD = {"kommun": "Kommunens värde", "modell": "Täthet och läge (statistisk modell)", "deso": "Som hushållen i områdets DeSO i dag",
+            "ptal": "P-tal (bilplatser per bostad)", "egen": "Eget värde"}
+KMMETOD = {"kommun": "Kommunens värde", "deso": "Skattad per DeSO (kollektivtrafik, avstånd, inkomst)", "egen": "Eget värde"}

@@ -45,7 +45,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   - `excel_indata.py` – indata som Excel (`till_excel`, `fran_excel`) för ett eller flera scenarier.
   - `excel_mall.py` – Excel-mallen för indata (0.32.0, användarens önskan): ett blad per indataflik, en kolumn per scenario,
     rullistor (dolt blad `_listor`), en rad per andel i listbladen. `fran_excel()` känner igen mallen. Nya indatafält ska
-    läggas in i `_vardeblad()` eller `LISTBLAD`. Har scenariot en CRB-fil (`crb_import`, filnamnet i `crb_import.fil`) läggs mallen
+    läggas in i `_vardeblad()` eller `LISTBLAD` (0.43.0, användarens krav: alla indata utom CRB-filens och kolkartans ska gå att
+    ange i mallen; `tests/test_excel_alla_indata.py` kontrollerar det: lägg in ett nytt fält med ett ändrat värde i testets scenario). Har scenariot en CRB-fil (`crb_import`, filnamnet i `crb_import.fil`) läggs mallen
     ovanpå med `ovanpa()` (användarens val: CRB ger kartan, Excel styr indata; ifyllda celler går före, tomma behåller CRB-värdet).
   - `jamforelse.py` – rättvis jämförelse (CityScenario och `verktyg/jamfor_stadsdelar.py`).
   - `flygunderlag.py` – härledning och korskontroller för flygets värde per invånare (`data/flyg_underlag.csv`).
