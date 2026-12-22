@@ -176,3 +176,42 @@ def test_mallen_forst_sedan_crb_filen():
     a = next(y for y in o["ytor"] if y["id"] == "a")
     assert a["bostader"] == 900 and a["egen_km"] == 7000 and a["geometry"] and a["soc_t"] == 200.0 and o["valda"] == ["a"]
     assert omraden.geojson(m) is not None
+
+
+def test_skog_som_tas_bort_per_yta():
+    """0.42.0: en egen andel skog som tas bort per yta ersätter scenariots andel för ytans förlorade skogstillväxt."""
+    from road2zero.modules.mark import TILLVAXT
+    fb, s = _scen()
+
+    def tillvaxt(sc):
+        py = berakna(sc).per_yta
+        return py[py["delpost"] == TILLVAXT].groupby("yta")["t"].sum().get("a", 0.0)
+
+    hel = tillvaxt(s)
+    assert hel > 0
+    omraden.satt_skog_bort({"A": s}, "a", 50)
+    assert tillvaxt(s) == pytest.approx(hel / 2, rel=1e-9)
+    omraden.satt_skog_bort({"A": s}, "a", 0)
+    assert tillvaxt(s) == 0.0
+    # scenariots andel gäller inte en yta med egen andel, men övriga
+    s.setdefault("parametrar", {})["mark.karta_forlust_bio"] = 40
+    omraden.satt_skog_bort({"A": s}, "a", None)
+    assert tillvaxt(s) == pytest.approx(hel * 0.4, rel=1e-9)
+    omraden.satt_skog_bort({"A": s}, "a", 100)
+    assert tillvaxt(s) == pytest.approx(hel, rel=1e-9)
+    # bladet Ytor: kolumnen fram och tillbaka, tom cell = scenariots andel
+    omraden.satt_skog_bort({"A": s}, "a", 25)
+    x = em.till_mall({"A": s}, fb)
+    wb = load_workbook(io.BytesIO(x))
+    ws = wb[em.YTOR_BLAD]
+    hdr = [c.value for c in ws[2]]
+    k = hdr.index("Skog som tas bort (%)") + 1
+    assert ws.cell(3, k).value == 25 and ws.cell(4, k).value is None
+    ws.cell(3, k).value = None
+    ws.cell(4, k).value = 0
+    b = io.BytesIO()
+    wb.save(b)
+    ut, _ = em.ovanpa(s, em.lasa_mall(b.getvalue(), fb)["A"], fb)
+    per = {y["id"]: y for y in omraden.omr(ut)["ytor"]}
+    assert "skog_bort" not in per["a"] and per["b"]["skog_bort"] == 0
+    assert omraden.omr(fran_json(till_json(ut), fb))["ytor"] == omraden.omr(ut)["ytor"]

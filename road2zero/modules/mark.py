@@ -195,15 +195,17 @@ def berakna_karta(k: Kontext, c2co2: float):
     k.tabell("skogskol_kurvbibliotek")
     k.p("mark.karta_skogsalder"); k.anvanda.add("mark.horisont")
     bort = k.p("mark.karta_forlust_bio") / 100          # andelen av träden som tas bort
-    tv, satt, skog_ha = 0.0, set(), 0.0
+    tv, satt, skog_ha, egna = 0.0, set(), 0.0, 0
     for y in ytor:
         ar = karta_ar(y)
         v0, hur = tillvaxt_yta(k.fb, k.scen, y)
         if hur == "biomassa" and (k.scen["mark"].get("karta") or {}).get("bio", "nej") != "utslapp":
             continue
         satt.add(hur)
-        skog_ha += sum(float(x) for x in (y.get("skog") or {}).values())
-        v = v0 * bort
+        andel = float(y["skog_bort"]) / 100 if y.get("skog_bort") not in (None, "") else bort   # egen andel per yta (0.42.0)
+        egna += y.get("skog_bort") not in (None, "")
+        skog_ha += sum(float(x) for x in (y.get("skog") or {}).values()) * andel
+        v = v0 * andel
         tv += v
         if v:
             for a in ar:
@@ -213,10 +215,11 @@ def berakna_karta(k: Kontext, c2co2: float):
     alder = karta_alder(k.fb, k.scen)
     if "biomassa" in satt:
         k.p("mark.skog_andel_bio")
-    text = (f"{skog_ha:.1f} ha skog (NMD) × upptag år 0–50 per trädslag, {alder} år" if satt == {"skog"} else
+    text = (f"{skog_ha:.1f} ha skog (NMD) som tas bort × upptag år 0–50 per trädslag, {alder} år" if satt == {"skog"} else
             f"biomassakol × {tillvaxt_per_t_bio(k.fb, k.scen):.2f} t CO2 per t C ({karta_skog(k.fb, k.scen)[0]}, {alder} år)")
+    andel_text = f"{bort:.0%} av träden" + (f", egen andel för {egna} {'yta' if egna == 1 else 'ytor'}" if egna else "")
     k.steg(MODUL, f"Exploaterad yta: förlorad skogstillväxt {horisont(k.fb)} år", round(tv, 1), "t CO2",
-           f"{text} × {bort:.0%} av träden, Skogskolmodellen")
+           f"{text} × {andel_text}, Skogskolmodellen")
 
 
 def berakna(k: Kontext):

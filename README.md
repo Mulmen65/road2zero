@@ -131,6 +131,10 @@ och för varje område för sig; största skillnad 0,2 %). Det som är gemensamt
   klassens trädslag (`data/nmd_skog.csv`: tallskog = tall, granskog = gran, barrblandskog = barrskog, lövblandad barrskog och
   triviallövskog = blandskog, ädellövskog = bok; ålder 40 år) × andelen träd som tas bort. Den redovisas som egen delpost och räknas
   oavsett om biomassan ingår. Ytor utan skogsklasser (äldre filer) räknas som förut, per ton biomassakol, när biomassan räknas som utsläpp.
+* **Skog som tas bort per yta** (0.42.0): en egen andel i procent per yta (tabellen i Karta & områden, kolumnen *Skog som tas bort (%)*
+  i Excelmallens blad Ytor eller fältet `skog_bort` i CRB-filen) ersätter scenariots andel för ytans förlorade skogstillväxt, så att
+  en yta kan spara en park eller ett trädbälte utan att andra ytor påverkas. Tomt = scenariots andel. Biomassan och markkolet följer
+  scenariots andelar. Malmö kolkarta 5.1 har samma val per utbyggnadsområde.
 * **Skogskurvorna** ur Skogskolmodellen 10.6 (södra Sverige, H100 24 m, förädlingsvinst 0 %), byggda med
   `node verktyg/bygg_skogskurvor.cjs <skogsmotor_10_6.js>`. Tidigare 10.4 med 20 % förädlingsvinst och bonitet 6.
 * **Förädlingsvinst** är ett tillval för nyplanterad skog (Indata → Markövergångar, och Excel-mallen): 0 % som standard, 10, 15, 20
@@ -198,8 +202,8 @@ Menysidan **Klimatbudget** har två underlag. **Aktivt projekt** följer projekt
 och budgetinställningar. **Malmö kolkarta** öppnar originalets interaktiva Malmöanalys med områdesval, etappindelning,
 markkol, biomassa, vägtrafik, temperaturmål, budgetbanor och CSV-export. Den använder Malmö ÖP:s geografiska underlag.
 
-Öppna kolkartans ZIP-arkiv i budgetvyn en gång per session. Version 5.0 stöds (revision `da17443`; samma bana för personbilarna, halvårsregel och
-förlorad skogstillväxt som Road2Zero 0.41.0), och 4.20 (Malmo_kolkarta, revision `d276815`). Road2Zero läser budgetsidans filer direkt ur arkivet. Kartunderlaget lagras i användarens Streamlit-session.
+Öppna kolkartans ZIP-arkiv i budgetvyn en gång per session. Version 5.1 stöds (revision `7defa56`; egen andel skog som tas bort per område, som Road2Zero 0.42.0),
+liksom 5.0 (revision `da17443`; samma bana för personbilarna, halvårsregel och förlorad skogstillväxt som Road2Zero 0.41.0) och 4.20 (Malmo_kolkarta, revision `d276815`). Road2Zero läser budgetsidans filer direkt ur arkivet. Kartunderlaget lagras i användarens Streamlit-session.
 För en installation där budgetunderlaget ska finnas för alla appens användare kan driftansvarig peka miljövariabeln
 `R2Z_MALMO_KOLKARTA` på en separat mapp med den versionen av kolkartan. Då öppnas fliken direkt.
 

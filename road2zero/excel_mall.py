@@ -234,7 +234,8 @@ YTKOL = [("Id", "id", "text", True, 8), ("Yta", "namn", "text", True, 30), ("Bos
          ("Bostäder per ha", "tathet", "tal", False, 11), ("Km till Malmö C", "dist_km", "tal", False, 11),
          ("Bilar per hushåll, läget", "bph", "tal", False, 13), ("Km per bil, läget", "km", "tal", False, 12),
          ("Egna bilar per hushåll", "egen_bph", "tal", True, 13), ("Egen km per bil", "egen_km", "tal", True, 12),
-         ("Markkol och DOM (t C)", "markkol", "tal", False, 12), ("Skog (ha)", "skog_ha", "tal", False, 10)]
+         ("Markkol och DOM (t C)", "markkol", "tal", False, 12), ("Skog (ha)", "skog_ha", "tal", False, 10),
+         ("Skog som tas bort (%)", "skog_bort", "tal", True, 12)]
 KOMMUNVARDEN = {"mobilitet/bilar_per_hushall": "bilmetod", "mobilitet/km_per_bil": "kmmetod"}
 ORDNING = ["0 Projekt", "1 Byggnader", "2a Anläggningsytor", "2b Masshantering", "2c Betong i anläggning", "2d Ledningar",
            "2e Engångsvärden", "3 Markanvändning", YTOR_BLAD, "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
@@ -486,7 +487,9 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
                       "vilka ytor som ingår. Ytorna bygger då scenariot: bostäder och arbetsplatser ger byggnaderna (BTA per hushåll "
                       "och per arbetsplats), varje yta byggs under sina egna år, och hushållens bilar räknas per yta. Bilar per "
                       "hushåll och km per bil efter läget är beräknade (täthet och avstånd till Malmö C, som Malmö kolkarta); skriv "
-                      "egna värden i de gula kolumnerna för att ersätta dem. Kartan och kolet i marken kommer från CRB-filen.").font = GRA
+                      "egna värden i de gula kolumnerna för att ersätta dem. Skog som tas bort (%) gäller ytans förlorade "
+                      "skogstillväxt; tom cell = scenariots andel (100 % som standard), till exempel 0 för en yta där skogen "
+                      "sparas. Kartan och kolet i marken kommer från CRB-filen.").font = GRA
         ws.cell(1, 1).alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=12)
         ws.row_dimensions[1].height = 60

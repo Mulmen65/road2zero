@@ -220,7 +220,7 @@ def test_andel_fjarrvarme_i_indata_slar_igenom_over_filens_varden():
 
 
 def test_budgetvyn_ur_kolkartan_50():
-    """Malmö kolkarta 5.0 (om repot finns bredvid): budgetsidan byggs med alla modellskript och NMD inbäddade."""
+    """Malmö kolkarta 5.0 eller 5.1 (om repot finns bredvid): budgetsidan byggs med alla modellskript och NMD inbäddade."""
     rot = Path(__file__).resolve().parents[2] / "malmo_kolkarta"
     if not (rot / "budget.html").exists():
         pytest.skip("Malmö kolkarta finns inte bredvid")

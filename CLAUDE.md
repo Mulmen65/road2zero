@@ -227,6 +227,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   i `Resultat.per_yta` (`Kontext.add(..., yta=)`) och tabellen `ui_omraden.resultat_per_yta`. Excel-mallen: bladet `3b Ytor`
   (`excel_mall.YTKOL`), läses till `mark.karta.omraden` och läggs ovanpå med `omraden.uppdatera_ytor()`; egna bilar per hushåll och km
   (`egen_bph`, `egen_km`) går före läget. Jämförelse med kolkartan 5.0: alla 36 ÖP-områden, fokus 1 och varje område inom 0,5 %.
+  Skog som tas bort per yta (0.42.0, användarens val): `skog_bort` (%) per yta (tabellen i Karta & områden, kolumnen i blad 3b Ytor,
+  CRB-fältet `skog_bort`) ersätter `mark.karta_forlust_bio` för ytans förlorade skogstillväxt; tomt = scenariots andel. Biomassan och
+  markkolet följer scenariots andelar. Kolkartan 5.1 har samma val per utbyggnadsområde (`S.skogOmr`).
 - **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
   de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland utdragets landrutor; lika steg

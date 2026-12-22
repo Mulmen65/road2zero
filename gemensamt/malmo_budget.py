@@ -6,9 +6,14 @@ import json
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-# Git-objekt för de granskade körbara sidorna i Malmö kolkarta: 5.0 (revision da17443; gemensam personbilsbana och förlorad
-# skogstillväxt) och 4.20 (revision d276815). Kör aldrig godtycklig HTML eller JavaScript från en uppladdad ZIP-fil.
+# Git-objekt för de granskade körbara sidorna i Malmö kolkarta: 5.1 (revision 7defa56; egen andel skog som tas bort per område), 5.0 (revision
+# da17443; gemensam personbilsbana och förlorad skogstillväxt) och 4.20 (revision d276815). Kör aldrig godtycklig HTML eller JavaScript från en uppladdad ZIP-fil.
 VERSIONER = {
+    "5.1": {"kod": {"budget.html": "366cadab7c966705ce3cfa0996326457507a9bc7",
+                    "modell/klimatbudget.js": "5bb17869b0449ca8bb64a92ef0880690efac23fd",
+                    "modell/personbilsbana.js": "fdc974c047346ab8e6f7b8b32a0784a83c5e933f",
+                    "modell/skogstillvaxt.js": "dfd60585b28c739e6df4f8944112fa649653e72a"},
+            "lager": ("soc", "dom", "bio", "flaggor", "tak", "nmd")},
     "5.0": {"kod": {"budget.html": "e92954e72169b3b9f11f8cef6bcf361dddab31a7",
                     "modell/klimatbudget.js": "5bb17869b0449ca8bb64a92ef0880690efac23fd",
                     "modell/personbilsbana.js": "fdc974c047346ab8e6f7b8b32a0784a83c5e933f",
@@ -18,8 +23,8 @@ VERSIONER = {
                      "modell/klimatbudget.js": "54ec884069bcc8002ead19f48ffe32346b8ae79c"},
              "lager": ("soc", "dom", "bio", "flaggor", "tak")},
 }
-KOD = VERSIONER["5.0"]["kod"]
-LAGER = VERSIONER["5.0"]["lager"]
+KOD = VERSIONER["5.1"]["kod"]
+LAGER = VERSIONER["5.1"]["lager"]
 JSONFILER = ("rutnat.json", "deso.geojson", "omraden.geojson", "vagtrafik.json")
 LEAFLET = Path(__file__).parent / "leaflet" / "leaflet.js"
 
@@ -32,12 +37,12 @@ def _bygg(las):
     sida = las("budget.html")
     version = next((v for v, d in VERSIONER.items() if d["kod"]["budget.html"] == _sha(sida)), None)
     if version is None:
-        raise ValueError("Budgetvyn har en annan kodversion. Välj Malmö kolkarta 5.0 (da17443) eller 4.20 (d276815).")
+        raise ValueError("Budgetvyn har en annan kodversion. Välj Malmö kolkarta 5.1 (7defa56), 5.0 (da17443) eller 4.20 (d276815).")
     kod = {}
     for namn, sha in VERSIONER[version]["kod"].items():
         data = las(namn)
         if _sha(data) != sha:
-            raise ValueError(f"Budgetvyn har en annan kodversion ({namn}). Välj Malmö kolkarta 5.0 (da17443) eller 4.20 (d276815).")
+            raise ValueError(f"Budgetvyn har en annan kodversion ({namn}). Välj Malmö kolkarta 5.1 (7defa56), 5.0 (da17443) eller 4.20 (d276815).")
         kod[namn] = data.decode("utf-8")
     inline = {"data/" + n: json.loads(las("data/" + n)) for n in JSONFILER}
     for k in VERSIONER[version]["lager"]:

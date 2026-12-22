@@ -2,7 +2,8 @@
 utbyggnadsområden, som scenarierna väljer bland för Förändrad markanvändning.
 
 Ytorna sparas i scenariot under `mark.karta.omraden`: {"fil", "ytor": [{id, namn, area_m2, ha, soc_t, dom_t, bio_t, skog,
-geometry, bostader, arbetsplatser, start, slut, kategori, fokus, ha_yta, tathet, dist_km, bph, km, egen_bph, egen_km}],
+geometry, bostader, arbetsplatser, start, slut, kategori, fokus, ha_yta, tathet, dist_km, bph, km, egen_bph, egen_km,
+skog_bort}],
 "valda": [id, ...], "start", "slut", "bygger"}. Har scenariot valda ytor ersätter de CRB-importens exploaterade yta
 (`mark.karta.ytor`) i beräkningen och på kartan; utan valda ytor gäller CRB-importen som förut.
 
@@ -10,6 +11,10 @@ Ytor med bostäder eller arbetsplatser bygger hela scenariot (0.41.0, användare
 vald yta ger ett flerbostadshus (bostäder × BTA per hushåll) och ett kontor (arbetsplatser × BTA per arbetsplats) med
 ytans egna byggår, och de nya hushållens bilar räknas per yta med ytans bilar per hushåll och körsträcka (läget, som i
 Malmö kolkarta). Scenariots egna byggnader används då inte.
+
+Skog som tas bort per yta (0.42.0, användarens val): `skog_bort` i procent ersätter scenariots andel av träden som tas bort
+(`mark.karta_forlust_bio`) för ytans förlorade skogstillväxt, så att en yta kan spara en park utan att andra ytor påverkas.
+Tomt = scenariots andel. Biomassan och markkolet följer scenariots andelar.
 """
 from __future__ import annotations
 
@@ -20,7 +25,8 @@ PLANERAD = ("planned", "planerad", "planerat", "nybyggnad")
 KLASS = "mark"
 # Uppgifter om ytan som CRB-filen kan ha (egenskaper eller db_fields), namn i ytan ← namn i filen
 YTFALT = {"bostader": ("bostader", "dwellings"), "arbetsplatser": ("arbetsplatser", "workplaces"),
-          "start": ("construction_start_year",), "slut": ("construction_end_year",), "kategori": ("kategori",), "fokus": ("fokus",)}
+          "start": ("construction_start_year",), "slut": ("construction_end_year",), "kategori": ("kategori",), "fokus": ("fokus",),
+          "skog_bort": ("skog_bort", "forest_removed_pct")}
 
 
 def _ytfalt(db: dict, p: dict) -> dict:
@@ -29,7 +35,7 @@ def _ytfalt(db: dict, p: dict) -> dict:
         for n in namn:
             v = db.get(n) if db.get(n) not in (None, "") else p.get(n)
             if v not in (None, ""):
-                ut[falt] = v if falt == "kategori" else int(float(v))
+                ut[falt] = v if falt == "kategori" else float(v) if falt == "skog_bort" else int(float(v))
                 break
     return ut
 
@@ -149,7 +155,8 @@ def mobilitet_per_yta(scen: dict) -> dict[str, tuple[float, float]]:
     return ut
 
 
-REDIGERBARA = ("namn", "bostader", "arbetsplatser", "start", "slut", "egen_bph", "egen_km")
+REDIGERBARA = ("namn", "bostader", "arbetsplatser", "start", "slut", "egen_bph", "egen_km", "skog_bort")
+EGNA = ("egen_bph", "egen_km", "skog_bort")                 # tomt = beräknat värde eller scenariots andel
 
 
 def uppdatera_ytor(scen: dict, rader: list[dict], valda_ids: list[str]) -> None:
@@ -168,9 +175,20 @@ def uppdatera_ytor(scen: dict, rader: list[dict], valda_ids: list[str]) -> None:
         for f in REDIGERBARA:
             if f in r:
                 y[f] = r[f]
-            elif f in ("egen_bph", "egen_km"):
-                y.pop(f, None)                       # tom cell: läget gäller
+            elif f in EGNA:
+                y.pop(f, None)                       # tom cell: läget eller scenariots andel gäller
     o["valda"] = [y["id"] for y in o["ytor"] if y["id"] in set(valda_ids)]
+
+
+def satt_skog_bort(scenarier: dict, yta_id: str, andel: float | None) -> None:
+    """Egen andel skog som tas bort (procent) för ytan i alla scenarier som har den; None = scenariots andel."""
+    for s in scenarier.values():
+        for y in omr(s).get("ytor") or []:
+            if y["id"] == yta_id:
+                if andel is None:
+                    y.pop("skog_bort", None)
+                else:
+                    y["skog_bort"] = float(andel)
 
 
 def valda(scen: dict) -> list[dict]:
@@ -194,6 +212,8 @@ def kartytor(scen: dict) -> list[dict]:
              **{f: float(y.get(f) or 0) for f in ("soc_t", "dom_t", "bio_t", "ha")}}
         if y.get("skog") is not None:
             r["skog"] = {str(kk): float(x) for kk, x in y["skog"].items()}
+        if y.get("skog_bort") not in (None, ""):
+            r["skog_bort"] = max(0.0, min(100.0, float(y["skog_bort"])))
         ut.append(r)
     return ut
 

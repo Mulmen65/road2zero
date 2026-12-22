@@ -107,7 +107,7 @@ ALGORITMER = [
                 "(markkol, förna och död ved, biomassa) och den förlorade tillväxten som egen delpost; de överlappar inte, eftersom förlusten är förrådet år 0 "
                 "och tillväxten ökningen år 0–50. I kartans exploaterade yta (0.41.0) är skogen NMD 2023:s skogsklasser på fastmark per 10 m-ruta; "
                 "den förlorade tillväxten är hektar skog per klass × Skogskolmodellens upptag år 0–50 per hektar för klassens trädslag × andelen träd "
-                "som tas bort, redovisas för sig och räknas oavsett biomassans val, som i Malmö kolkarta och Road2Zero-OP. Ytor utan skogsklasser "
+                "som tas bort (0.42.0: en egen andel per yta ersätter scenariots andel för den ytan), redovisas för sig och räknas oavsett biomassans val, som i Malmö kolkarta och Road2Zero-OP. Ytor utan skogsklasser "
                 "(äldre filer) räknas per ton biomassakol när biomassan räknas som utsläpp. Förädlingsvinst för ny skog är ett tillval (0 % som standard). Öppen mark har förifyllda kolförråd per pool med källa: åker enligt Mark- och grödoinventeringen, gräsmark och urban grönyta enligt SLU. Användaren kan ändra alla värden.",
         "formler": [
             r"E_{\mathrm{förlust}} = \mathrm{ha} \cdot \sum_{p \in \{SOC, DOM, bio\}} C_p \cdot (1 - b_p) \cdot \tfrac{44}{12}",

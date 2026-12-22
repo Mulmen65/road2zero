@@ -175,6 +175,7 @@ def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str]) -> None
     df = pd.DataFrame([{"Yta": y["namn"], "Land (ha)": round(y["ha"], 2),
                         "Markkol och DOM (t C)": round(y["soc_t"] + y["dom_t"]), "Biomassa (t C)": round(y["bio_t"]),
                         "Skog (ha)": round(sum((y.get("skog") or {}).values()), 2),
+                        "Skog som tas bort (%)": float(y["skog_bort"]) if y.get("skog_bort") not in (None, "") else None,
                         **({"Bostäder": int(y.get("bostader") or 0), "Arbetsplatser": int(y.get("arbetsplatser") or 0),
                             "Byggår": f"{y['start']}–{y['slut']}" if y.get("start") and y.get("slut") else "",
                             "Bostäder per ha": round(y["tathet"], 1) if y.get("tathet") is not None else None,
@@ -184,12 +185,23 @@ def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str]) -> None
                            if har_bost else {}),
                         **{n: y["id"] in valda[n] for n in scenarier}} for y in alla])
     ny = st.data_editor(df, hide_index=True, width="stretch", key=k("omr_tabell"), disabled=info,
-                        column_config={n: st.column_config.CheckboxColumn(f"Scenario {n}") for n in scenarier})
+                        column_config={**{n: st.column_config.CheckboxColumn(f"Scenario {n}") for n in scenarier},
+                                       "Skog som tas bort (%)": st.column_config.NumberColumn(
+                                           min_value=0, max_value=100, step=5, format="%.0f",
+                                           help="Andel av ytans skog som tas bort, för förlorad skogstillväxt. Tomt = "
+                                                "scenariots andel (Förändrad markanvändning, 100 % som standard); 0 = skogen sparas.")})
+    for y, v in zip(alla, ny["Skog som tas bort (%)"]):          # egen andel skog per yta, samma i alla scenarier
+        v = None if v is None or pd.isna(v) else max(0.0, min(100.0, float(v)))
+        if v != (float(y["skog_bort"]) if y.get("skog_bort") not in (None, "") else None):
+            omraden.satt_skog_bort(scenarier, y["id"], v)
     if har_bost:
         st.caption("Bilar per hushåll ur täthet och läge (statistisk modell över Malmös DeSO) och körsträcka per bil skattad per DeSO "
                    "(Vägvis), som Malmö kolkarta räknar ett utbyggnadsområde: täthet = bostäder per hektar av ytan, avstånd och "
                    "DeSO som medel över ytans hektarrutor. Egna värden per yta läggs in i Excelmallens blad Ytor. Skog = NMD:s "
                    "skogsklasser på fastmark; den ger förlorad skogstillväxt under Förändrad markanvändning.")
+    st.caption("Skog som tas bort (%): skriv en egen andel för en yta där skogen helt eller delvis sparas, till exempel en park "
+               "(0 = all skog sparas). Tom cell (None) = scenariots andel av träden som tas bort. Andelen gäller den förlorade "
+               "skogstillväxten; biomassan och markkolet följer scenariots andelar.")
     for n, s in scenarier.items():
         ids = [y["id"] for y, r in zip(alla, ny[n]) if bool(r)]
         if set(ids) != valda[n]:
