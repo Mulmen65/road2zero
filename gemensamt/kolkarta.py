@@ -126,6 +126,8 @@ def ladda(mapp: Path = MAPP) -> dict:
     m["tak"] = las("tak", "u1")
     m["land"] = np.unpackbits(np.frombuffer(gzip.decompress((mapp / "land.bin.gz").read_bytes()), "u1"))[:H * W] \
         .reshape(H, W).astype(bool)
+    # NMD:s skogsklasser på fastmark (0.41.0, förlorad skogstillväxt); utdrag utan skikt räknar som förut
+    m["skog"] = las("skog", "u1") if (mapp / "skog.bin.gz").is_file() else None
     return m
 
 
@@ -139,8 +141,9 @@ def _ringar(geom: dict) -> list[list[list]]:
     return []
 
 
-def rutor(geom: dict, m: dict) -> np.ndarray:
-    """Platta index (rad·bredd + kolumn) för landrutor vars mittpunkt ligger i ytan (jämn–udda-regeln, hål räknas bort)."""
+def rutor(geom: dict, m: dict, bara_land: bool = True) -> np.ndarray:
+    """Platta index (rad·bredd + kolumn) för landrutor vars mittpunkt ligger i ytan (jämn–udda-regeln, hål räknas bort).
+    Med bara_land=False alla rutor i ytan, också vatten (ytans area som i kolkartans utbyggnadsområden)."""
     ringar = []
     for r in _ringar(geom):
         a = np.asarray(r, dtype=float)
@@ -171,7 +174,7 @@ def rutor(geom: dict, m: dict) -> np.ndarray:
                 inne ^= kors
             j = i
     idx = (rr * m["bredd"] + kk)[inne]
-    return idx[m["land"].ravel()[idx]]
+    return idx[m["land"].ravel()[idx]] if bara_land else idx
 
 
 def pooler(idx: np.ndarray, m: dict) -> dict:
@@ -180,7 +183,11 @@ def pooler(idx: np.ndarray, m: dict) -> dict:
     dom = int(m["dom"].ravel()[idx].astype(np.int64).sum())
     bio = int((m["bio"].ravel()[idx].astype(np.int64) * (100 - m["tak"].ravel()[idx].astype(np.int64))).sum())
     # pixel = 0,01 ha; värden i 0,1 t C/ha → t C = värde / 1000; biomassan också × takandel / 100
-    return {"soc_t": soc / 1000, "dom_t": dom / 1000, "bio_t": bio / 1e5, "ha": len(idx) / 100}
+    ut = {"soc_t": soc / 1000, "dom_t": dom / 1000, "bio_t": bio / 1e5, "ha": len(idx) / 100}
+    if m.get("skog") is not None:
+        k, n = np.unique(m["skog"].ravel()[idx], return_counts=True)
+        ut["skog"] = {str(int(a)): int(b) / 100 for a, b in zip(k, n) if a}
+    return ut
 
 
 def ytor(objekt: list[tuple[str, dict]], m: dict) -> tuple[dict[str, dict], np.ndarray]:
@@ -222,11 +229,13 @@ def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict |
                 continue
             mm = ladda(pm)
             per, alla = ytor(del_, mm)
-            if not len(alla):
-                continue
             for k_, v in per.items():
                 if v["ha"]:
                     per_tot[k_] = _summa(per_tot.get(k_), v)
+                elif "skog" in v and k_ not in per_tot:
+                    per_tot[k_] = dict(v)      # ytan ligger i ett utdrag med skogsskikt men saknar land: ingen skog
+            if not len(alla):
+                continue
             tot = _summa(tot, pooler(alla, mm))
     for r in rader:
         r.update(per_tot.get(r["id"], noll))
@@ -234,8 +243,17 @@ def berika(rader: list[dict], geometrier: list[tuple[str, str, dict]], m: dict |
 
 
 def _summa(a: dict | None, b: dict) -> dict:
-    """Summan av två kolförråd; med bara ett blir det oförändrat (samma tal som med ett enda utdrag)."""
-    return dict(b) if a is None else {k_: a[k_] + b[k_] for k_ in b}
+    """Summan av två kolförråd; med bara ett blir det oförändrat (samma tal som med ett enda utdrag). Skogen (ha per
+    NMD-klass) summeras per klass; finns den bara i det ena utdraget följer den med."""
+    if a is None:
+        return dict(b)
+    ut = {k_: a[k_] + b[k_] for k_ in b if k_ != "skog"}
+    if "skog" in a or "skog" in b:
+        s = dict(a.get("skog") or {})
+        for k_, v in (b.get("skog") or {}).items():
+            s[k_] = s.get(k_, 0.0) + v
+        ut["skog"] = s
+    return ut
 
 
 # ---------- kartlager ----------
@@ -476,3 +494,154 @@ def mobilitet_fran_lage(s: dict) -> dict | None:
     if dv:
         ut.update(kmmetod="deso", km_per_bil=dv["km_deso"])
     return ut
+
+
+# ---------- läge per yta, exakt som kolkartans utbyggnadsområden (0.41.0) ----------
+@lru_cache(maxsize=1)
+def _hektar() -> dict:
+    """Kolkartans hektarrutor: rutor (100 m) med minst 50 landrutor (10 m), deras mittpunkt (SWEREF 99 TM och lat/lon),
+    DeSO (mittpunkten i kolkartans landklippta DeSO, annars närmaste ruta inom sex rutor) och avstånd till Malmö C."""
+    m = ladda()
+    H, W = m["hojd"], m["bredd"]
+    HB, HH = W // 10, H // 10
+    n = m["land"][:HH * 10, :HB * 10].reshape(HH, 10, HB, 10).sum(axis=(1, 3))
+    rr, cc = np.nonzero(n >= 50)
+    E = m["x0"] + cc * 100 + 50.0
+    N = m["y0"] - rr * 100 - 50.0
+    la, lo = bak(N, E)
+    mcN, mcE = fram(*m["malmo_c"])
+    dist = np.hypot(E - mcE, N - mcN) / 1000
+    fil = MAPP / "hektar_deso.json"
+    if fil.is_file():                       # förberäknat med full precision (verktyg/hamta_kolkarta.py)
+        hd = json.loads(fil.read_text(encoding="utf-8"))
+        koder = sorted({k_ for k_ in hd["deso"] if k_})
+        pos = {int(q): (koder.index(k_) if k_ else -1) for q, k_ in zip(hd["h"], hd["deso"])}
+        deso = np.array([pos.get(int(r_) * HB + int(c_), -1) for r_, c_ in zip(rr, cc)], dtype=np.int32)
+        return {"la": la, "lo": lo, "dist": dist, "deso": deso, "koder": koder}
+    ringar = json.loads((MAPP / "deso_land.json").read_text(encoding="utf-8"))
+    koder = list(ringar)
+    deso = np.full(len(E), -1, dtype=np.int32)
+    for j, kod in enumerate(koder):
+        inne = np.zeros(len(E), dtype=bool)
+        for r in ringar[kod]:
+            a = np.asarray(r, dtype=float)
+            if len(a) < 3:
+                continue
+            x0, x1, y0, y1 = a[:, 0].min(), a[:, 0].max(), a[:, 1].min(), a[:, 1].max()
+            kand = (lo >= x0) & (lo <= x1) & (la >= y0) & (la <= y1)
+            if not kand.any():
+                continue
+            px, py = lo[kand], la[kand]
+            k_ = np.zeros(len(px), dtype=bool)
+            jj = len(a) - 1
+            for i in range(len(a)):
+                xi, yi, xj, yj = a[i, 0], a[i, 1], a[jj, 0], a[jj, 1]
+                if yi != yj:
+                    k_ ^= ((yi > py) != (yj > py)) & (px < (xj - xi) * (py - yi) / (yj - yi) + xi)
+                jj = i
+            inne[np.flatnonzero(kand)[k_]] ^= True
+        deso[(deso < 0) & inne] = j
+    # rutor vid kusten utan DeSO får närmaste rutas DeSO (sex rutor åt varje håll), som kolkartan
+    pos = {(int(r), int(c)): i for i, (r, c) in enumerate(zip(rr, cc))}
+    for i in np.flatnonzero(deso < 0):
+        r0, c0 = int(rr[i]), int(cc[i])
+        hittad = -1
+        for d in range(1, 7):
+            for dr in range(-d, d + 1):
+                for dc in range(-d, d + 1):
+                    q = pos.get((r0 + dr, c0 + dc))
+                    if q is not None and deso[q] >= 0:
+                        hittad = deso[q]
+                        break
+                if hittad >= 0:
+                    break
+            if hittad >= 0:
+                break
+        deso[i] = hittad
+    return {"la": la, "lo": lo, "dist": dist, "deso": deso, "koder": koder}
+
+
+def _i_ytan(lo: np.ndarray, la: np.ndarray, geom: dict) -> np.ndarray:
+    """Punkter (lon, lat) i ytan, jämn–udda-regeln över ytans ringar (som kolkartans iPolygon)."""
+    inne = np.zeros(len(lo), dtype=bool)
+    polys = [geom["coordinates"]] if geom.get("type") == "Polygon" else geom.get("coordinates", []) if geom.get("type") == "MultiPolygon" else []
+    for p in polys:
+        ip = np.zeros(len(lo), dtype=bool)
+        for k_, r in enumerate(p):
+            a = np.asarray(r, dtype=float)
+            if len(a) < 3:
+                continue
+            x = np.zeros(len(lo), dtype=bool)
+            jj = len(a) - 1
+            for i in range(len(a)):
+                xi, yi, xj, yj = a[i, 0], a[i, 1], a[jj, 0], a[jj, 1]
+                if yi != yj:
+                    x ^= ((yi > la) != (yj > la)) & (lo < (xj - xi) * (la - yi) / (yj - yi) + xi)
+                jj = i
+            ip = x if k_ == 0 else ip & ~x
+        inne |= ip
+    return inne
+
+
+def _deso_vid(lo: float, la: float) -> str | None:
+    ringar = json.loads((MAPP / "deso_land.json").read_text(encoding="utf-8"))
+    for kod, rr in ringar.items():
+        inne = False
+        for r in rr:
+            a = np.asarray(r, dtype=float)
+            jj = len(a) - 1
+            for i in range(len(a)):
+                xi, yi, xj, yj = a[i, 0], a[i, 1], a[jj, 0], a[jj, 1]
+                if yi != yj and ((yi > la) != (yj > la)) and lo < (xj - xi) * (la - yi) / (yj - yi) + xi:
+                    inne = not inne
+                jj = i
+        if inne:
+            return kod
+    return None
+
+
+def lage_yta(geom: dict, bostader: float = 0.0) -> dict | None:
+    """Läget för en yta i Malmö som kolkartan räknar ett utbyggnadsområde: ytans area (alla 10 m-rutor med mittpunkten i
+    ytan, också vatten), täthet = bostäder per hektar av den arean, avstånd till Malmö C och DeSO-värden som medel över
+    ytans hektarrutor, bilar per hushåll ur bilmodellen och körsträcka per bil ur Vägvis B_gtfs. None utanför Malmö."""
+    m = ladda()
+    ha_yta = len(rutor(geom, m, bara_land=False)) / 100
+    h = _hektar()
+    inne = _i_ytan(h["lo"], h["la"], geom)
+    per = {d["kod"]: d for d in m["deso"]}
+    rad = []
+    if inne.any():
+        for i in np.flatnonzero(inne):
+            d = per.get(h["koder"][h["deso"][i]]) if h["deso"][i] >= 0 else None
+            if d is not None:
+                rad.append((float(h["dist"][i]), d))
+    if not rad:
+        # inga hektarrutor: mitten av ytans utbredning i lat/lon och DeSO där, annars Malmös värden (som kolkartan)
+        pts = np.asarray([p for r in _ringar(geom) for p in r], dtype=float)
+        if not len(pts):
+            return None
+        lo, la = (pts[:, 0].min() + pts[:, 0].max()) / 2, (pts[:, 1].min() + pts[:, 1].max()) / 2
+        N, E = fram(la, lo)
+        mcN, mcE = fram(*m["malmo_c"])
+        d = per.get(_deso_vid(float(lo), float(la)))
+        bm = bilmodell()
+        d = d or {"km_per_bil_deso": bm["malmo_km"], "bilar": bm["malmo_bph"], "hushall": 1.0}
+        rad = [(float(math.hypot(E - mcE, N - mcN)) / 1000, d)]
+    dist = sum(x for x, _ in rad) / len(rad)
+    km = sum(d["km_per_bil_deso"] for _, d in rad) / len(rad)
+    bph_deso = sum(d["bilar"] / d["hushall"] for _, d in rad if d["hushall"] > 0) / max(1, sum(1 for _, d in rad if d["hushall"] > 0))
+    tathet = bostader / ha_yta if ha_yta and bostader else 0.0
+    return {"ha_yta": ha_yta, "tathet": tathet, "dist_km": dist, "km": km, "bph_deso": bph_deso,
+            "bph": bilar_per_hushall(tathet, dist) if bostader else None, "hektarrutor": int(inne.sum())}
+
+
+def uppdatera_lage(scen: dict) -> None:
+    """Räknar om täthet och bilar per hushåll för ytorna i Karta & områden efter att bostäderna ändrats (till exempel i
+    Excelmallens blad Ytor). Ytans area och läge ändras inte."""
+    o = ((scen.get("mark") or {}).get("karta") or {}).get("omraden") or {}
+    for y in o.get("ytor") or []:
+        if not y.get("ha_yta") or y.get("dist_km") is None:
+            continue
+        b = float(y.get("bostader") or 0)
+        y["tathet"] = b / float(y["ha_yta"]) if b else 0.0
+        y["bph"] = bilar_per_hushall(y["tathet"], float(y["dist_km"])) if b else None

@@ -393,7 +393,7 @@ def visa(fore=None):
                 ss.malmo_budget_html = malmo_budget.fran_mapp(mapp)
             else:
                 fil = st.file_uploader("Öppna Malmö kolkartas ZIP-fil", type=["zip"], key="malmo_budget_zip",
-                                       help="Använd modellarkivet med Klimatbudget 4.20. Underlaget används i din session.")
+                                       help="Använd modellarkivet med Klimatbudget 5.0 (eller 4.20). Underlaget används i din session.")
                 if fil is None:
                     return
                 ss.malmo_budget_html = malmo_budget.fran_zip(fil.getvalue())

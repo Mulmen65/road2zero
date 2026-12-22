@@ -122,7 +122,7 @@
       const elKwh = elByggKwh * eff + nyElKwh + ovrigElKwh * kf('ovrigEl', y);
       const s2 = {stat: elKwh * f.el / 1000, jvg: elJvgKwh * f.el / 1000};
       const s2kat = Object.fromEntries(Object.keys(ELKAT).map(k => [k, s2.stat * elAndel[k]]));
-      const mark = summa(R.comp.mark[yi]), bygg = summa(R.comp.bygg[yi]), mobS3 = mobWtt + mobFordon;
+      const mark = summa(R.comp.mark[yi]), skog = summa(R.comp.skog[yi]), bygg = summa(R.comp.bygg[yi]), mobS3 = mobWtt + mobFordon;
       const gpc = {
         I: {s1: sek.energi + sek.industri, s2: s2.stat, s3: 0},
         II: {s1: sek.vagtrafik + sek.sjofart + sek.arbetsmaskiner, s2: s2.jvg, s3: mobS3},
@@ -131,11 +131,11 @@
         V: {s1: sek.jordbruk + mark, s2: 0, s3: 0}};
       const basic = gpc.I.s1 + gpc.I.s2 + gpc.II.s1 + gpc.II.s2 + gpc.III.s1;
       // Road2Zero-OP:s eget klimatavtryck samma år (sidan Resultat & klimatbudget, perspektiv A)
-      const op = {energi: summa(R.comp.energi[yi]) + summa(R.comp.nydrift[yi]), mobilitet: mobTot, bygg, mark};
-      op.total = op.energi + op.mobilitet + op.bygg + op.mark;
+      const op = {energi: summa(R.comp.energi[yi]) + summa(R.comp.nydrift[yi]), mobilitet: mobTot, bygg, mark, skog};
+      op.total = op.energi + op.mobilitet + op.bygg + op.mark + op.skog;
       // energin uppdelad på använd el och fjärrvärme: befintliga byggnader ur energyBase, nya byggnader med elandelen
       const opEl = summa(R.energyBase.tEl) * f.iEl * eff + (efMix > 0 ? summa(R.comp.nydrift[yi]) * P.elandelNy * f.el / efMix : 0);
-      return {ar: y, inv: summa(R.pop[yi]), sek, terr, s2, s2kat, mark, bygg, mobS3, mobWtt, mobFordon, elKwh, gpc, basic, basicPlus: basic + gpc.IV.s1 + gpc.V.s1, scope3: mobS3 + bygg, op,
+      return {ar: y, inv: summa(R.pop[yi]), sek, terr, s2, s2kat, mark, skog, bygg, mobS3, mobWtt, mobFordon, elKwh, gpc, basic, basicPlus: basic + gpc.IV.s1 + gpc.V.s1, scope3: mobS3 + bygg, op,
         opEl, opFv: op.energi - opEl, detalj: detalj({sek, s2, s2kat, mark, bygg, mobS3})};
     });
     const rad = y => rader.find(x => x.ar === y);
@@ -174,7 +174,7 @@
       {text: 'Mobilitet: bränslets produktion och transport och elbilarnas laddel (Vägvis, uppströms; laddelen med vald elfaktor)', t: -r0.mobWtt},
       {text: 'Mobilitet: fordonstillverkning (Vägvis)', t: -r0.mobFordon},
       {text: 'Energi i befintliga och nya byggnader med faktorerna för använd el och fjärrvärme', t: -r0.op.energi},
-      {text: 'Nybyggnation A1–A5 och förändrad markanvändning', t: -(r0.bygg + r0.mark)},
+      {text: 'Nybyggnation A1–A5, förändrad markanvändning och förlorad skogstillväxt', t: -(r0.bygg + r0.mark + r0.skog)},
       {text: 'Miljöbarometerns Energi: utsläppen vid el- och värmeproduktionen i Malmö och egen uppvärmning', t: r0.sek.energi},
       {text: 'Miljöbarometerns Industri, Jordbruk, Sjöfart/järnväg/flyg, Arbetsmaskiner, Produktanvändning och Avfall och avlopp', t: ovriga},
       {text: 'Stadens klimatbokföring, territoriellt (scope 1)', t: r0.terr, summa: true},
@@ -248,7 +248,10 @@
       ute: {terr: 'Utanför gränsen: materialen tillverkas i regel utanför staden.', gpc: 'Scope 3, utanför summan.'},
       op: 'Stor: hur mycket, var och hur det byggs, och om befintliga byggnader kan användas i stället.'},
     {id: 'mark', del: 'mark', namn: 'Förändrad markanvändning: kolförråd i mark och växtlighet', v: x => x.mark, med: {op: true, terr: false, gpc: 'plus'}, gpcKod: 'V.2',
-      ute: {terr: 'Ingår inte i Miljöbarometern.', gpc: 'Ingår inte i BASIC.'}, op: 'Stor: var det byggs och hur mycket åker och grönyta som bevaras.'}];
+      ute: {terr: 'Ingår inte i Miljöbarometern.', gpc: 'Ingår inte i BASIC.'}, op: 'Stor: var det byggs och hur mycket åker och grönyta som bevaras.'},
+    {id: 'skog', del: 'mark', namn: 'Förlorad skogstillväxt: framtida upptag i skog som tas bort (50 år)', v: x => x.skog, med: {op: true, terr: false, gpc: false},
+      ute: {terr: 'Ingår inte: ett förlorat framtida upptag, inget utsläpp i inventeringen.', gpc: 'Ingår inte: ett förlorat framtida upptag redovisas inte.'},
+      op: 'Stor: om skogen i utbyggnadsområdena sparas.'}];
   const NIVAER = {plus: 'BASIC+', basic: 'BASIC'};
   /* Underlag för GHG Protocol for Cities när varje räknesätt har sin egen datakälla. */
   const GPC_KALLOR = {mb: 'Miljöbarometern (ENVIMAN)', smed: 'Klimatkontraktets transport (SMED)', ccc: 'Hela klimatkontraktet (CIRIS och SMED)'};
@@ -438,7 +441,7 @@
     const P = ctx.P, ar = ctx.R.years, opt = (v, l, val) => '<option value="' + v + '"' + (v === val ? ' selected' : '') + '>' + l + '</option>';
     const takter = TAKTER.filter(([k]) => vy !== 'bokforing' || k !== 'ovrigEl').map(([k, l]) =>
       '<label class="field">' + esc(l) + ', % per år<input class="input" type="number" step="0.1" min="-50" max="50" data-r2zs-takt="' + k + '" value="' + st.r[k] + '"></label>').join('');
-    const fl = P.flottaVal === 'nv2026' ? 'beslutade styrmedel (Naturvårdsverket 2026)' : P.flottaVal === 'oforandrad' ? 'oförändrad' : 'egen, ' + [P.flotta2030, P.flotta2040, P.flotta2050].map(v => nf(v, 2)).join(' / ');
+    const fl = P.flottaVal === 'nv2026' ? 'gemensam bana, beslutade styrmedel (Naturvårdsverket 2026)' : P.flottaVal === 'senare' ? 'gemensam bana, elektrifiering fem år senare' : P.flottaVal === 'oforandrad' ? 'oförändrad' : 'egen, ' + [P.flotta2030, P.flotta2040, P.flotta2050].map(v => nf(v, 2)).join(' / ');
     let forsta;
     if (vy === 'jamfor') {
       const j = st.j, val = (k, a) => '<select data-r2zs-j="' + k + '">' + a.map(y => opt(y, y, j[k])).join('') + '</select>';

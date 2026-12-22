@@ -159,6 +159,14 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   är kommunens värden som standard; användaren kan föra över värdena för planens DeSO från Vägvis 2.3.1 (sidan Trafik & geodata).
   Under Mobilitet (0.30.0) finns bilinnehavets och körsträckans förändring i % per år för alla perioder (som kolkartans Bilinnehavet
   minskar; standard 0 %, kolkartan 1 % minskning) och året då bilarnas ackumulerade utsläpp når markens kolförlust (kolkartans jämvikt).
+  0.41.0 (användarens val): **personbilarnas gemensamma bana** för Plan, CityScenario, OP och Malmö kolkarta. Strukturen är
+  livscykelfaktorn per drivlina; elbilarnas takt (raden `bev` i `utveckling.csv`) är kalibrerad av `verktyg/bygg_personbilsbana.py`
+  så att bränsledelen per fordonskm följer Naturvårdsverkets KR2026 (tabell 4, `nv_inrikes_transporter.csv`, delat med trafikarbetet
+  `mob.trafikokning` 0,87 %/år) vart femte år till 2050; 100 % elbilar 2060. Reduktionsplikten 10 % (`mob.bensin.fossil` 0,87,
+  `mob.diesel.fossil` 0,88). Laddhybrider +1,7 pe/år till 2030, sedan ut till 2050 (Morfeldt m.fl. 2021). Skriptet skriver
+  `personbil_bana.csv` (referens och senare = fem år senare) och OP:s block PERSONBIL i `op/app/model.js`; kolkartan bygger
+  `modell/personbilsbana.js` ur csv:n. Ändras mobilitetens data: kör skriptet, sedan kolkartans `verktyg/personbilsbana.py`.
+  Ytor (Karta & områden) räknas per yta i `mobilitet.py` med `omraden.mobilitet_per_yta()` och `k.inv_yta` (halvårsregel).
 - **Geografi:** planen beskrivs med SCB:s DeSO 2025 (`geografi.kommunkod`, `geografi.deso`). Valet styr kartorna och påverkar
   beräkningen först när bilinnehavet förs över till mobiliteten. DeSO-underlaget finns för Malmö, Helsingborg och Gävle.
 - **Mat:** kostprofiler med andelar och avtryck ur EPIC-Oxford-kohorten (Scarborough m.fl. 2023), redovisade som en delpost per
@@ -176,15 +184,19 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Metod & källor. Ett test kräver att härledningen ger `flyg.per_inv`: ändra underlaget och parametern tillsammans.
 - **Offentlig sektor:** offentlig konsumtion plus bara den offentliga andelen av investeringarna; följer EU:s klimatmål
   (−55 % 2030, −90 % 2040 jämfört med 1990).
-- **Mark:** Skogskolmodellen 10.4 för skog; åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
+- **Mark:** Skogskolmodellen 10.6 för skog (0.41.0: `verktyg/bygg_skogskurvor.cjs`, H100 24, förädlingsvinst 0 %; ny skog också med
+  10, 15, 20 och 25 % förädlingsvinst som tillval per markövergång, `foradlingsvinst`, `konstanter.FORADLINGSVINST`); åker, gräsmark och urban grönyta med kolförråd per pool som användaren kan ändra.
   Våtmark och befintlig bebyggelse ingår inte.
   0.38.0 (användarens val): förlorad skogstillväxt räknas alltid över 50 år (`mark.horisont` låst; egna värden tas bort i
   `fran_json()` och används inte). Posten Förändrad markanvändning är korrekt för både marken och skogen: kolförlusten (förrådet år 0)
   redovisas per pool (Markkol (SOC), Förna och död ved (DOM), Biomassa), också för markövergångar, och delposten Förlorad skogstillväxt
   (ekosystemets ökning år 0–50 enligt Skogskolmodellen, för den andel av träden som tas bort) bredvid; de två överlappar inte.
-  Kartans exploaterade yta får förlorad tillväxt per ton biomassakol (`mark.tillvaxt_per_t_bio`, skogstyp `mark.karta.skog`, förval
-  Blandskog, ålder `mark.karta.skogsalder`/`mark.karta_skogsalder` 40) när biomassan räknas; den följer biomassans val (utsläpp eller
-  avdrag från budgeten) och bokförs under byggåren. Tallskog finns som marktyp (Skogskolmodellens tallkurva); Barrskog är granskog.
+  Kartans exploaterade yta (0.41.0, användarens val): skog = NMD:s skogsklasser 111–117 per yta (`y["skog"]` {kod: ha} ur
+  `kolkarta.berika`, skiktet `skog.bin.gz`), förlorad tillväxt = ha × `tillvaxt_per_ha` (trädslag ur `nmd_skog.csv`, ålder
+  `mark.karta.skogsalder` 40) × `mark.karta_forlust_bio`, alltid, oavsett biomassans val, och då dras den aldrig från budgeten
+  (`omradesbudget.biomassa_avdrag` tar bara biomassans kol). Ytor utan `skog` (äldre filer, Gävle) som före 0.41.0: per ton
+  biomassakol (`mark.tillvaxt_per_t_bio`, skogstyp `mark.karta.skog`) och bara när biomassan räknas som utsläpp (med avdrag följer den
+  med i avdraget). Bokförs under byggåren, per yta i `res.per_yta`. Tallskog finns som marktyp (Skogskolmodellens tallkurva); Barrskog är granskog.
   Användarens önskan: kol som försvinner momentant och framtida förlorat upptag ska gå att skilja åt. Delposterna börjar med gruppen
   (`mark.MOMENTAN` "Momentan kolförlust: …", `mark.FRAMTIDA` "Framtida förlorat upptag: …"); `mark.grupp()` och `mark.uppdelning()`
   (delsummor) används i Resultat (tabell under Delposter, kolumnen Grupp, en extra nivå i trädkartan), Indata (modulens bidrag) och
@@ -206,7 +218,15 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   tabell (kryss per scenario) eller med klick i kartan (lagret `val` i `karta.karta`, klick ger `yta:<id>`). Har scenariot valda
   ytor ersätter de `mark.karta.ytor` överallt via `omraden.kartytor()` (beräkning, budgetavdrag, Indata, kartans ruta) och
   `omraden.geojson()` på kartan; utan valda gäller CRB-importen. Läs alltid den exploaterade ytan med `kartytor()`.
-  Byggår förval `omraden.standard_ar()` (byggnadernas och anläggningarnas år). BTA per yta finns inte (förslag till användaren).
+  Byggår förval `omraden.standard_ar()` (byggnadernas och anläggningarnas år).
+  Ytor som bygger scenariot (0.41.0, användarens val): ytorna får `bostader`, `arbetsplatser`, `start`, `slut`, `kategori` och `fokus`
+  ur CRB-filen (`omraden.YTFALT`) och läget ur `kolkarta.lage_yta()` (`ha_yta`, `tathet`, `dist_km`, `km`, `bph_deso`, `bph`; exakt som
+  kolkartan, `hektar_deso.json`). När `omraden.bygger(scen)` (kryssrutan, `o["bygger"]`, och någon vald yta har bostäder eller
+  arbetsplatser) ger `omraden.byggbestand()` scenariots byggnader (flerbostadshus och kontor per yta, nyckeln `yta`) med ytans egna år;
+  läs byggbeståndet med `byggbestand()`, aldrig `scen["byggnader"]` direkt. `materialisera()` för Rättvis jämförelse. Resultat per yta
+  i `Resultat.per_yta` (`Kontext.add(..., yta=)`) och tabellen `ui_omraden.resultat_per_yta`. Excel-mallen: bladet `3b Ytor`
+  (`excel_mall.YTKOL`), läses till `mark.karta.omraden` och läggs ovanpå med `omraden.uppdatera_ytor()`; egna bilar per hushåll och km
+  (`egen_bph`, `egen_km`) går före läget. Jämförelse med kolkartan 5.0: alla 36 ÖP-områden, fokus 1 och varje område inom 0,5 %.
 - **Karta & områden (0.19.0):** OpenStreetMap i bakgrunden, DeSO-gränserna släckta som standard (tänds med en knapp),
   de exploaterade CRB-ytorna (valt scenario eller alla tre i CityScenario), rutan med kolförråd och förlust, och kolet i marken
   per 10 m-ruta som valbart lager (`kolkarta.rasterbild`, kolkartans gröna skala, percentiler bland utdragets landrutor; lika steg
@@ -279,10 +299,14 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   Energi i byggnader valbar (0.16.0, `energiVal` 'med' (standard) | 'utan'): `aktiva(P)` i `model.js` styr vilka komponenter som ingår i
   `view().total`, `exploatering` och `cityByYear().total`; `totalAlla` tar alltid med alla. Komponenterna beräknas alltid. Lokaliseringskartan
   visas utan energi (användarens förslag till Malmö stad); laddelen ligger kvar i mobiliteten; sidorna 03–05 tar alltid med energin.
-  Fordonsflottan (0.16.1, `flottaVal` 'nv2026' (standard) | 'oforandrad' | 'egen'): mobiliteten delas i bränslekedja (ttw + wtt − el),
-  laddel och tillverkning ur Vägvis underlag. Bränslekedjan följer `UTV.flotta_nv2026` (Naturvårdsverket 2026, tabell 4, inrikes transporter
-  med beslutade styrmedel, delat med trafikarbetet +0,87 %/år enligt Trafikverket 2026; 2046–2050 som 2041–2045), laddelen elvalet och
-  tillverkningen `UTV.bilprod` (global el, IEA). 'oforandrad' och 'egen' skalar hela livscykelfaktorn som i 1.3. Standard 2050: 180,0 kt (A).
+  Fordonsflottan (0.16.1, 0.41.0: `flottaVal` 'nv2026' (standard) | 'senare' | 'oforandrad' | 'egen'): mobiliteten delas i bränslekedja
+  (ttw + wtt − el), laddel och tillverkning ur Vägvis underlag. 'nv2026' och 'senare' följer personbilarnas gemensamma bana som index
+  mot 2026 (`PERSONBIL` i `model.js`, byggt av `verktyg/bygg_personbilsbana.py`, testas mot `personbil_bana.csv`): bränslekedjan,
+  laddelen (kWh per fordonskm × elvalet) och fordonen. 'oforandrad' och 'egen' skalar hela livscykelfaktorn som i 1.3.
+  Standard 2050: 192,2 kt (A), 'senare' 217,4 kt.
+  Förlorad skogstillväxt (0.41.0, komponent `skog`): NMD:s skog per utbyggnadsområde (`skog` i `exploatering_op2023.json`,
+  `skogstillvaxt.t_co2_ha`, byggt av `op/tools/build_exploatering.py --skog` med Road2Zeros kolutdrag) × `skogBort` (standard 1),
+  fördelad på områdets DeSO som marken och bokförd under byggåren; delposten Förlorad skogstillväxt 50 år under Förändrad markanvändning.
   Lokaliseringskartan (0.16.2, `R.tillkommande`, `tillkommande()` i `model.js`): per DeSO klimatpåverkan per ny bostad och arbetsplats
   2030–2050 (trafik, bygg, mark, energi; energin i summan bara med `energiVal` 'med'); kartans nyckeltal `ny_bostad` och `ny_arbetsplats`
   (alltid per enhet, enhetsvalet avstängt), flaggor T och M (`flaggor()`, `FLAGG_T` 1,25). Parametrar `nyTyp`, `btaSmahus`, `byggSmahusFaktor`,

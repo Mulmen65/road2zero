@@ -63,6 +63,8 @@ def bygg(rot: Path, ut: Path = UT) -> dict:
     for namn, a in (("soc", soc), ("dom", dom), ("bio", bio), ("tak", tak)):
         (ut / f"{namn}.bin.gz").write_bytes(gzip.compress(a.tobytes(), compresslevel=9, mtime=0))
     (ut / "land.bin.gz").write_bytes(gzip.compress(np.packbits(land).tobytes(), compresslevel=9, mtime=0))
+    skog_lager(rot, ut, r)
+    hektar_deso(rot, ut, r)
 
     # DeSO: hushåll, invånare, bilar och körsträcka ur Vägvis modell B, hushållsviktad mittpunkt ur hektarrutorna
     v = json.loads((rot / "data" / "vagtrafik.json").read_text(encoding="utf-8"))
@@ -113,6 +115,59 @@ def bygg(rot: Path, ut: Path = UT) -> dict:
     (ut / "kolkarta.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (ut / "deso_land.json").write_text(json.dumps(deso_land(rot), separators=(",", ":")), encoding="utf-8")
     return meta
+
+
+SKOG_KODER = range(111, 118)   # NMD 2023: skog på fastmark utom temporärt ej skog (118); skog på våtmark (121–128) tas inte med
+
+
+def skog_lager(rot: Path, ut: Path = UT, r: dict | None = None) -> None:
+    """NMD 2023:s skogsklasser på fastmark per 10 m-ruta (uint8 = NMD-koden 111–117, annars 0) till skog.bin.gz.
+    Används för förlorad skogstillväxt; trädslaget per klass står i road2zero/data/nmd_skog.csv."""
+    r = r or json.loads((rot / "data" / "rutnat.json").read_text(encoding="utf-8"))
+    nmd = las_pixlar(rot, r, "nmd")
+    skog = np.where(np.isin(nmd, list(SKOG_KODER)), nmd, 0).astype("u1")
+    (ut / "skog.bin.gz").write_bytes(gzip.compress(skog.tobytes(), compresslevel=9, mtime=0))
+
+
+def hektar_deso(rot: Path, ut: Path = UT, r: dict | None = None) -> None:
+    """DeSO för kolkartans hektarrutor (minst 50 landrutor): mittpunkten i kolkartans DeSO (full precision, som desoVid i
+    samlad.html), annars närmaste ruta inom sex rutor (byggLage). Till hektar_deso.json: {"HB", "h": [rutindex], "deso": [kod]}.
+    Används för läget per yta (bilar per hushåll och körsträcka), så att Road2Zero och kolkartan får samma värden."""
+    r = r or json.loads((rot / "data" / "rutnat.json").read_text(encoding="utf-8"))
+    fl = las_pixlar(rot, r, "flaggor")
+    land = (fl & r["flaggor"]["land"]) > 0
+    H, W = r["hojd"], r["bredd"]
+    HB, HH = W // 10, H // 10
+    n = land[:HH * 10, :HB * 10].reshape(HH, 10, HB, 10).sum(axis=(1, 3))
+    rr, cc = np.nonzero(n >= 50)
+    deso = json.loads((rot / "data" / "deso.geojson").read_text(encoding="utf-8"))
+    geo = [(f["properties"]["id"], prep(shape(f["geometry"]))) for f in deso["features"]]
+    kod = {}
+    for r0, c0 in zip(rr, cc):
+        E = r["x0"] + c0 * 100 + 50
+        N = r["y0"] - r0 * 100 - 50
+        lat, lon = bak(N, E)
+        p = Point(lon, lat)
+        kod[(int(r0), int(c0))] = next((k for k, g in geo if g.contains(p)), None)
+    for (r0, c0), k in list(kod.items()):
+        if k is not None:
+            continue
+        hittad = None
+        for d in range(1, 7):
+            for dr in range(-d, d + 1):
+                for dc in range(-d, d + 1):
+                    x = kod.get((r0 + dr, c0 + dc))
+                    if x is not None:
+                        hittad = x
+                        break
+                if hittad:
+                    break
+            if hittad:
+                break
+        kod[(r0, c0)] = hittad
+    h = [int(r0 * HB + c0) for r0, c0 in zip(rr, cc)]
+    (ut / "hektar_deso.json").write_text(json.dumps({"HB": HB, "h": h, "deso": [kod[(int(a), int(b))] for a, b in zip(rr, cc)]},
+                                                    separators=(",", ":")), encoding="utf-8")
 
 
 def deso_land(rot: Path) -> dict:

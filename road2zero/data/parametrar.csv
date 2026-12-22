@@ -54,11 +54,11 @@ mob.laddverkningsgrad;Mobilitet och transport;Laddverkningsgrad;0.9;andel;Litter
 mob.ovrigt;Mobilitet och transport;Övriga direktutsläpp (smörjmedel m.m.);1;g CO2e/km;Modellantagande;MODELLVAL;
 mob.bensin.ttw;Mobilitet och transport;Bensin, förbränning;73.4;g CO2e/MJ;Lagstiftning;FQD2015;
 mob.bensin.wtt;Mobilitet och transport;Bensin, tidigare led;19.9;g CO2e/MJ;Lagstiftning;FQD2015;
-mob.bensin.fossil;Mobilitet och transport;Bensinblandning, fossil andel;0.92;andel;Modellantagande;MODELLVAL;Låginblandning av förnybart 2024
+mob.bensin.fossil;Mobilitet och transport;Bensinblandning, fossil andel;0.87;andel;Härlett;REDUKTIONSPLIKT2025;Reduktionsplikt 10 % från 1 juli 2025: 0,87 × 93,3 + 0,13 × 20 = 0,9 × 93,3 g CO2e/MJ (fossil och förnybar bensin enligt mob.bensin.*)
 mob.bensin.bio;Mobilitet och transport;Biobensin, livscykel;20;g CO2e/MJ;Modellantagande;MODELLVAL;Förnybar bensinkomponent, livscykel
 mob.diesel.ttw;Mobilitet och transport;Diesel, förbränning;73.2;g CO2e/MJ;Lagstiftning;FQD2015;
 mob.diesel.wtt;Mobilitet och transport;Diesel, tidigare led;21.9;g CO2e/MJ;Lagstiftning;FQD2015;
-mob.diesel.fossil;Mobilitet och transport;Dieselblandning, fossil andel;0.93;andel;Modellantagande;MODELLVAL;Låginblandning av förnybart 2024
+mob.diesel.fossil;Mobilitet och transport;Dieselblandning, fossil andel;0.88;andel;Härlett;REDUKTIONSPLIKT2025;Reduktionsplikt 10 % från 1 juli 2025: 0,88 × 95,1 + 0,12 × 16 = 0,9 × 95,1 g CO2e/MJ (fossil diesel och HVO enligt mob.diesel.*)
 mob.diesel.bio;Mobilitet och transport;Biodiesel, livscykel;16;g CO2e/MJ;Officiell statistik;NV_KLIMATKLIVET_2025;HVO 59,0 g/kWh
 mob.biogas.ttw;Mobilitet och transport;Biogas, förbränning (fossil del);56.2;g CO2e/MJ;Modellantagande;MODELLVAL;Används bara för fossil gas
 mob.biogas.bio;Mobilitet och transport;Biogas, livscykel;1.3;g CO2e/MJ;Officiell statistik;NV_KLIMATKLIVET_2025;Biogas 4,7 g/kWh
@@ -83,3 +83,4 @@ budget.weber_lutning;Klimatbudget;Weber m.fl.: ökad budget per procentenhet lä
 budget.weber_metan;Klimatbudget;Metanminskning till 2050 jämfört med 2020, förval;30;%;Antagande;WEBER2026;IPCC AR6 och Lamboll m.fl. 2023 antar −27 till −35 %
 ritning.vaningar;Byggnader;Våningar per ritad byggnadsyta vid import från ritning (förval);1;våningar;Modellval;MODELLVAL;"BTA = ritad yta × våningar; ange planens antal våningar per lager vid importen"
 mark.karta_skogsalder;Förändrad markanvändning;Ålder på träden i den exploaterade ytan, för förlorad skogstillväxt;40;år;Modellval;MODELLVAL;Skogskolmodellens kurvor finns för 40 och 80 år (60 år och äldre räknas som 80). Samma förval som markövergångarna
+mob.trafikokning;Mobilitet och transport;Lätta fordons trafikarbete, ökning;0.87;% per år;Officiellt scenario;TV_UTSLAPP_2025;Trafikverket: lätta fordon +20 % 2024–2045 i referensscenariot (bilaga 3). Används bara för att räkna om Naturvårdsverkets utsläpp till utsläpp per fordonskm

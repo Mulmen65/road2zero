@@ -122,14 +122,18 @@ def weber_gt(fb: Faktabibliotek, scen: dict, T: float, metan: float) -> float:
 
 def biomassa_avdrag(scen: dict, fb: Faktabibliotek) -> dict[int, float]:
     """Kolkartans val att dra biomassan från markens del av budgeten (scen.mark.karta.bio = budget), i samma takt som marken
-    bebyggs. Budgeten kan då bli negativ. Trädens förlorade tillväxt under 50 år följer med biomassan."""
+    bebyggs. Budgeten kan då bli negativ. Ytor med NMD:s skogsklasser (0.41.0): bara biomassans kol, eftersom den förlorade
+    skogstillväxten alltid redovisas som utsläpp (egen delpost). Ytor utan skogsklasser: trädens förlorade tillväxt under
+    50 år följer med biomassan, som före 0.41.0."""
     from .modules.mark import tillvaxt_per_t_bio
     km = scen.get("mark", {}).get("karta", {})
     if km.get("bio") != "budget":
         return {}
-    f = _p(fb, scen, "mark.karta_forlust_bio") / 100 * (fb.param("allm.c_till_co2") + tillvaxt_per_t_bio(fb, scen))
+    bort = _p(fb, scen, "mark.karta_forlust_bio") / 100
+    c2, tv = fb.param("allm.c_till_co2"), tillvaxt_per_t_bio(fb, scen)
     ut: dict[int, float] = {}
     for y in kartytor(scen):
+        f = bort * (c2 + (0.0 if y.get("skog") is not None else tv))
         ar = list(range(int(y["start"]), max(int(y["start"]), int(y["slut"])) + 1))
         for a in ar:
             ut[a] = ut.get(a, 0.0) + float(y.get("bio_t") or 0) * f / len(ar)

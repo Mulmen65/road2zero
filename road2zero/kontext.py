@@ -18,6 +18,8 @@ class Kontext:
     anvanda: set = field(default_factory=set)             # parameter-id som använts
     anvanda_tabeller: set = field(default_factory=set)
     bta_i_drift_bostad: dict = field(default_factory=dict)
+    per_yta: list[dict] = field(default_factory=list)      # resultat per yta (Karta & områden): yta, ar, kategori, t
+    inv_yta: dict = field(default_factory=dict)            # invånare per yta och år, när ytorna bygger scenariot
 
     def __post_init__(self):
         p = self.scen["projekt"]
@@ -66,9 +68,12 @@ class Kontext:
         return self.utv.index(faktor, y)
 
     # ---------- resultat ----------
-    def add(self, kategori: str, delpost: str, modul: str, y: int, t: float):
+    def add(self, kategori: str, delpost: str, modul: str, y: int, t: float, yta: str | None = None):
+        """Ett resultat för år y. Med yta (id för en yta i Karta & områden) räknas det också till ytans resultat."""
         if t and self.ar[0] <= y <= self.ar[-1]:
             self.rader.append({"ar": int(y), "kategori": kategori, "delpost": delpost, "modul": modul, "t": float(t)})
+            if yta is not None:
+                self.per_yta.append({"yta": str(yta), "ar": int(y), "kategori": kategori, "delpost": delpost, "t": float(t)})
 
     def add_utanfor(self, delpost: str, modul: str, y: int, t: float):
         if t and self.ar[0] <= y <= self.ar[-1]:

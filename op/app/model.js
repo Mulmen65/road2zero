@@ -6,11 +6,11 @@
   else root.MalmoOP = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSION = '1.5.1';
+  const VERSION = '1.6.0';
   const BASE_YEAR = 2024, END_YEAR = 2050;
   const YEARS = [2024, 2030, 2035, 2040, 2045, 2050];
   const ACK = [2030, 2050];
-  const COMPONENTS = ['energi', 'mobilitet', 'bygg', 'mark', 'nydrift', 'nymob'];
+  const COMPONENTS = ['energi', 'mobilitet', 'bygg', 'mark', 'skog', 'nydrift', 'nymob'];
   /* Energi i byggnader (befintliga och nya) kan väljas bort ur summan och kartan (energiVal 'utan', lokaliseringskartan):
      utsläppen från el och fjärrvärme beror på byggnadsbeståndet och energisystemet, inte på var i staden man bygger.
      Komponenterna beräknas och visas ändå var för sig. Elbilarnas laddel ligger kvar i mobiliteten (bilens drivmedel). */
@@ -18,10 +18,10 @@
   const aktiva = P => P.energiVal === 'utan' ? COMPONENTS.filter(c => !ENERGI.includes(c)) : COMPONENTS.slice();
   const LABELS = {
     energi: 'Energi i befintliga byggnader', mobilitet: 'Mobilitet i befintlig stad',
-    bygg: 'Nybyggnation (A1–A5)', mark: 'Förändrad markanvändning',
+    bygg: 'Nybyggnation (A1–A5)', mark: 'Förändrad markanvändning', skog: 'Förlorad skogstillväxt (50 år)',
     nydrift: 'Nya byggnaders energi', nymob: 'Nya invånares mobilitet'
   };
-  const SHORT = {energi: 'Energi befintliga', mobilitet: 'Mobilitet', bygg: 'Nybyggnation', mark: 'Markanvändning', nydrift: 'Nya byggnaders energi', nymob: 'Ny mobilitet'};
+  const SHORT = {energi: 'Energi befintliga', mobilitet: 'Mobilitet', bygg: 'Nybyggnation', mark: 'Markanvändning', skog: 'Förlorad skogstillväxt', nydrift: 'Nya byggnaders energi', nymob: 'Ny mobilitet'};
   const C_TO_CO2 = 44 / 12;
 
   /* Klimatpåverkan vid uppförande, modul A1–A5, kg CO2e per m² BTA.
@@ -45,13 +45,29 @@
     fv: [-1.63, -1.75, -1.92, -2.13, -2.38],
     insteg: [-5.71, -5.98, -1.44, -1.53, -1.23],
     fardplan: [-9.24, -5.92, -1.65, -1.8, -0.97],
-    /* Fordonsflottan: bränslekedjans utsläpp (avgaser och bränslets produktion) per fordonskilometer. Sveriges scenario med
-       beslutade styrmedel för inrikes transporter (Naturvårdsverket, 2026, tabell 4: 16,7 Mt 2025, 13,8 år 2030, 10,6 år 2035,
-       6,2 år 2040 och 4,4 år 2045) delat med trafikarbetet (Trafikverket, 2026: lätta fordon +20 % 2024–2045, 0,87 % per år);
-       2046–2050 fortsätter takten 2041–2045 (härlett). Hela sektorns bana används för personbilarna (modellval). */
-    flotta_nv2026: [-4.58, -5.96, -10.95, -7.44, -7.44],
-    bilprod: [-3.7, -3.7, -3.7, -3.7, -3.7]      // fordonens tillverkning följer den globala elens klimatfaktor (IEA, 2026), som i Road2Zero-Plan
   };
+  /* PERSONBIL-BÖRJAN: byggd av verktyg/bygg_personbilsbana.py ur road2zero/data/personbil_bana.csv. Ändra inte för hand.
+     Index mot 2026 per år 2026–2050 för bränslekedjan, elbilarnas laddel (kWh per fordonskm) och fordonen. */
+  const PERSONBIL = {
+    referens: {bransle: [1, 0.957314, 0.914629, 0.871943, 0.829257, 0.7854, 0.741542, 0.697684, 0.653826, 0.609968, 0.556306, 0.502645, 0.448983, 0.395322, 0.34166, 0.319759, 0.297857, 0.275956, 0.254054, 0.232153, 0.217283, 0.202414, 0.187544, 0.172675, 0.157805],
+      el: [1, 1.2618, 1.52363, 1.78543, 2.04723, 2.29785, 2.5485, 2.79912, 3.04975, 3.30037, 3.59524, 3.89012, 4.18502, 4.4799, 4.77477, 4.88816, 5.00154, 5.11492, 5.2283, 5.34168, 5.41486, 5.48807, 5.56125, 5.63446, 5.70764],
+      fordon: [1, 0.980489, 0.961104, 0.94186, 0.922769, 0.902948, 0.883381, 0.864074, 0.84503, 0.826255, 0.808769, 0.79146, 0.774337, 0.757405, 0.740672, 0.720044, 0.70003, 0.680613, 0.661774, 0.643496, 0.625064, 0.607234, 0.589986, 0.573301, 0.55716]},
+    senare: {bransle: [1, 0.964674, 0.929348, 0.894022, 0.858696, 0.823208, 0.786912, 0.750616, 0.714319, 0.678023, 0.641727, 0.604417, 0.560007, 0.515597, 0.471188, 0.426778, 0.382369, 0.34015, 0.322024, 0.303899, 0.285773, 0.267648, 0.249523, 0.23164, 0.219334],
+      el: [1, 1.21666, 1.43336, 1.65002, 1.86668, 2.08181, 2.28922, 2.49663, 2.70405, 2.91146, 3.1189, 3.33089, 3.57491, 3.81896, 4.06298, 4.30703, 4.55105, 4.78259, 4.87642, 4.97026, 5.06409, 5.1579, 5.25173, 5.3442, 5.40476],
+      fordon: [1, 0.978422, 0.957148, 0.936184, 0.915534, 0.895077, 0.874359, 0.854023, 0.834066, 0.814487, 0.795283, 0.776551, 0.758843, 0.741426, 0.724299, 0.707461, 0.690913, 0.674399, 0.655533, 0.637253, 0.61954, 0.602377, 0.585745, 0.569607, 0.553529]},
+  };
+  /* PERSONBIL-SLUT */
+  /* Fordonsflottan (0.41.0): personbilarnas gemensamma bana för Road2Zero och Malmö kolkarta (road2zero/personbilsbana.py).
+     Livscykelfaktor per drivlina (ICCT 2025) där elbilarnas andel av körsträckan är kalibrerad så att bränslekedjan per
+     fordonskilometer följer Sveriges scenario med beslutade styrmedel för inrikes transporter (Naturvårdsverket 2026,
+     tabell 4, delat med trafikarbetet +0,87 % per år enligt Trafikverket 2026), med reduktionsplikten 10 %. 'senare': elbilarna
+     når 2050 års andel fem år senare. Laddelen följer elbilarnas kWh per fordonskilometer och elens klimatfaktor för året,
+     fordonen drivlinemixen och den globala elens klimatfaktor (IEA). */
+  function banaIndex(variant, del, y) {
+    const v = PERSONBIL[variant][del], k = Math.max(0, Math.min(v.length - 1, y - 2026));
+    return y <= 2026 ? 1 : v[k];
+  }
+  const BANA = {nv2026: 'referens', senare: 'senare'};
   const TAKT = {el: 'elR', fv: 'fvR', bygg: 'byggR'};   // parameternamn elR1…elR5 osv., ett per period
   /* Elens klimatfaktor, tre val som i Road2Zero-Plan (road2zero/data/parametrar.csv och utveckling.csv; test_model.js kontrollerar):
        boverket  37 g CO2e/kWh, svensk elmix (Boverkets klimatdatabas), takt enligt EU:s referensscenario 2020
@@ -95,7 +111,7 @@
     beccsAr: BECCS.ar, beccsMinskning: BECCS.minskning,
     // Mobilitet
     trafikForandring2050: 0,    // % förändrat trafikarbete i befintlig stad till 2050 (linjärt)
-    flottaVal: 'nv2026',        // bränslekedjans klimatfaktor per fordonskilometer: 'nv2026' (beslutade styrmedel, standard) | 'oforandrad' | 'egen'
+    flottaVal: 'nv2026',        // personbilarnas bana: 'nv2026' (gemensam bana, beslutade styrmedel, standard) | 'senare' (elektrifiering fem år senare) | 'oforandrad' | 'egen'
     flotta2030: 1, flotta2040: 1, flotta2050: 1, // 'egen': bränslekedjans klimatfaktor relativt 2024, linjärt mellan åren
     // Exploatering 2030–2050 (ÖP 2023)
     exploatering: true,
@@ -113,6 +129,7 @@
     bilFaktor: 1,               // bilar per nytt hushåll relativt värd-DeSO 2024
     andelKmInomMalmo: 0.5,      // andel av nya bilars körsträcka på Malmös vägar (modell A; antagande)
     hardgorandel: 0.7,          // andel av utbyggnadsytan som bebyggs/hårdgörs (antagande)
+    skogBort: 1,                // andel av skogen (NMD) i utbyggnadsområdena som tas bort; ger förlorad tillväxt under 50 år (0.41.0, som Road2Zero och kolkartan)
     markOkand: 'bebyggd',       // mark utan OSM-klass antas vara: 'bebyggd' | 'oppen' | 'aker'
     kolAker: 121, kolOppen: 103, kolSkog: 146, kolBebyggd: 22, // t C/ha, Länsstyrelsen i Uppsala län (2025)
     /* Lokaliseringskartan (1.5): klimatpåverkan per tillkommande bostad eller arbetsplats i varje DeSO, summa 2030–2050,
@@ -137,9 +154,9 @@
     btaBostad: [10, 1000], btaArbBlandad: [1, 2000], btaArbVerks: [1, 5000], btaSkolplats: [0, 200],
     atempNy: [0.3, 1.2], energiNy: [0, 500], elandelNy: [0, 1], personerPerBostad: [0, 10], bilFaktor: [0, 5],
     btaSmahus: [10, 1000], byggSmahusFaktor: [0, 5], tathetFbh: [1, 1000], tathetSmahus: [0.1, 200], tathetArb: [1, 5000],
-    andelKmInomMalmo: [0, 1], hardgorandel: [0, 1], kolAker: [0, 1000], kolOppen: [0, 1000], kolSkog: [0, 1000], kolBebyggd: [0, 1000]
+    andelKmInomMalmo: [0, 1], hardgorandel: [0, 1], skogBort: [0, 1], kolAker: [0, 1000], kolOppen: [0, 1000], kolSkog: [0, 1000], kolBebyggd: [0, 1000]
   };
-  const ENUMS = {elVal: ['boverket', 'iea', 'egen'], perspektiv: ['A', 'B'], energiVal: ['med', 'utan'], flottaVal: ['nv2026', 'oforandrad', 'egen'], bLage: ['local', 'gtfs'], atempLage: ['osm', 'fast'], elLage: ['kvot', 'fast'],
+  const ENUMS = {elVal: ['boverket', 'iea', 'egen'], perspektiv: ['A', 'B'], energiVal: ['med', 'utan'], flottaVal: ['nv2026', 'senare', 'oforandrad', 'egen'], bLage: ['local', 'gtfs'], atempLage: ['osm', 'fast'], elLage: ['kvot', 'fast'],
     bestand: ['hela', 'deklarerade'], kalibrering: ['sektor', 'total', 'ingen'],
     klimatBygg: ['referens', 'gransvarde2030', 'bana', 'trappa', 'insteg', 'fardplan', 'egen'], markOkand: ['bebyggd', 'oppen', 'aker'],
     beccs: ['nej', 'ja'], nyTyp: ['flerbostadshus', 'smahus'], nyArbTyp: ['kontor', 'annan'], nyMark: ['op', 'bebyggd', 'oppen', 'aker']};
@@ -192,12 +209,12 @@
     return I;
   }
   const takter = (P, namn) => [1, 2, 3, 4, 5].map(k => P[TAKT[namn] + k]);
-  /* Fordonsflottans index relativt 2024. Bränslekedjan (avgaser och bränslets produktion): 'nv2026' följer Sveriges scenario
-     med beslutade styrmedel per fordonskilometer, 'oforandrad' är 1 och 'egen' användarens tre punkter. Fordonens tillverkning
-     följer bilproduktionens kurva i 'nv2026' och samma index som bränslekedjan i de andra två (hela livscykelfaktorn skalas,
-     som i MalmoOP 1.3, då även laddelen). Laddelen följer alltid elens klimatfaktor för året. */
-  const flottaIndex = (P, y) => P.flottaVal === 'oforandrad' ? 1 : P.flottaVal === 'egen' ? fleet(P, y) : indexAr(UTV.flotta_nv2026, y);
-  const bilprodIndex = (P, y) => P.flottaVal === 'nv2026' ? indexAr(UTV.bilprod, y) : flottaIndex(P, y);
+  /* Fordonsflottans index relativt 2024 (1 till och med 2026). 'nv2026' och 'senare' följer den gemensamma banan per del:
+     bränslekedjan (avgaser och bränslets produktion), laddelen (kWh per fordonskilometer; därtill elens klimatfaktor för året)
+     och fordonen. 'oforandrad' är 1 och 'egen' användarens tre punkter för hela livscykelfaktorn, även laddelen (som MalmoOP 1.3). */
+  const flottaIndex = (P, y) => P.flottaVal === 'oforandrad' ? 1 : P.flottaVal === 'egen' ? fleet(P, y) : banaIndex(BANA[P.flottaVal], 'bransle', y);
+  const bilprodIndex = (P, y) => BANA[P.flottaVal] ? banaIndex(BANA[P.flottaVal], 'fordon', y) : flottaIndex(P, y);
+  const laddelIndex = (P, y) => BANA[P.flottaVal] ? banaIndex(BANA[P.flottaVal], 'el', y) : flottaIndex(P, y);
   /* Emissionsfaktorer för el och fjärrvärme ett visst år (kg CO2e/kWh) och deras index mot 2024. */
   function faktorer(P, y) {
     const iEl = indexAr(takter(P, 'el'), y), beccs = P.beccs === 'ja' && y >= P.beccsAr ? 1 - P.beccsMinskning / 100 : 1;
@@ -243,7 +260,8 @@
     const KL = (D.energi.koder && D.energi.koder.kl) || ['smahus', 'flerbostadshus', 'lokal', 'industri', 'okand'];
     const IND = KL.indexOf('industri');
     const GRP = Int8Array.from(KL, k => k === 'smahus' ? 0 : k === 'flerbostadshus' ? 1 : 2); // kalibreringsgrupp per byggnadsklass
-    return {ids, index, n, landHa, hh, cityCph, cityKm, cityEpv, btaMedian, areas, D, B, KL, IND, GRP, kal: D.energi.kalibrering || null};
+    const skogHa = (D.expl.skogstillvaxt && D.expl.skogstillvaxt.t_co2_ha) || {};   // t CO2 per ha skog och NMD-klass, år 0–50
+    return {ids, index, n, landHa, hh, cityCph, cityKm, cityEpv, btaMedian, areas, skogHa, D, B, KL, IND, GRP, kal: D.energi.kalibrering || null};
   }
 
   /* Osäkerhetsmodell för energidelen. Slumpfel per byggnad/deklaration och gemensamma (systematiska) fel. */
@@ -426,16 +444,19 @@
         [lokTyp]: a.arbetsplatser * (lokTyp === 'hall' ? P.btaArbVerks : P.btaArbBlandad),
         skola: (a.forskola + a.grundskola + a.gymnasie) * P.btaSkolplats};
       const btaSum = Object.values(bta).reduce((x, y) => x + y, 0);
+      /* Förlorad skogstillväxt (0.41.0): NMD:s skog i området (ha per klass) × Skogskolmodellens upptag år 0–50 per hektar för
+         klassens trädslag × andelen skog som tas bort. Fördelas på områdets DeSO som marken och bokförs under byggåren. */
+      let skogT = 0; for (const [k, ha] of Object.entries(a.skog || {})) skogT += ha * ((S.skogHa || {})[k] || 0) * P.skogBort;
       const delar = a.delar.map(d => {
         const m = {...d.mark}; const ok = m.okand || 0; delete m.okand; m[P.markOkand] = (m[P.markOkand] || 0) + ok;
         let luc = 0; for (const [k, ha] of Object.entries(m)) luc += ha * P.hardgorandel * Math.max(0, (kol[k] || 0) - kol.bebyggd) * C_TO_CO2;
-        return {i: d.i, w: d.andel, ha: d.ha, luc, mark: m};
+        return {i: d.i, w: d.andel, ha: d.ha, luc, mark: m, skog: d.andel * skogT};
       });
-      return {a, s, e, bta, btaSum, delar, luc: delar.reduce((x, d) => x + d.luc, 0)};
+      return {a, s, e, bta, btaSum, delar, luc: delar.reduce((x, d) => x + d.luc, 0), skog: skogT};
     });
     const comp = {}; for (const c of COMPONENTS) comp[c] = years.map(() => new Float64Array(n));
     const pop = years.map(() => new Float64Array(n)), newPop = years.map(() => new Float64Array(n));
-    const areaRes = areas.map(x => ({id: x.a.id, namn: x.a.namn, bygg: 0, mark: 0, nydrift2050: 0, nymob2050: 0, btaSum: x.btaSum, s: x.s, e: x.e}));
+    const areaRes = areas.map(x => ({id: x.a.id, namn: x.a.namn, bygg: 0, mark: 0, skog: 0, skogHa: Object.values(x.a.skog || {}).reduce((p, q) => p + q, 0), nydrift2050: 0, nymob2050: 0, btaSum: x.btaSum, s: x.s, e: x.e}));
     const mobDelar = [], flotta = [];
     /* Lokaliseringskartan: trafik per ny bostad (t, 2030–2050) och nya byggnaders energi per m² BTA (t, 2030–2050) ackumuleras år för år. */
     const tillTrafik = new Float64Array(n); let tillEnergiBta = 0;
@@ -444,7 +465,7 @@
       const fk = faktorer(P, y), effScale = 1 - P.effektivisering2050 / 100 * f;
       const efMixNy = P.elandelNy * fk.el + (1 - P.elandelNy) * fk.fv;
       const kA = efV.A > 0 ? fk.el * 1000 / efV.A : 1, kB = efV.B > 0 ? fk.el * 1000 / efV.B : 1;
-      const elFl = P.flottaVal === 'nv2026' ? 1 : fl;   // 'oforandrad' och 'egen' skalar hela livscykelfaktorn, även laddelen (som MalmoOP 1.3)
+      const elFl = laddelIndex(P, y);   // banan: elbilarnas kWh per fordonskm; 'oforandrad' och 'egen' skalar hela livscykelfaktorn (som MalmoOP 1.3)
       const kAy = kA * elFl, kBy = kB * elFl, dM = P.perspektiv === 'A' ? dA : dB, kM = P.perspektiv === 'A' ? kAy : kBy;
       const md = {ttw: 0, wtt: 0, fordon: 0, tot: 0};   // stadens mobilitet per del, inklusive nya invånare
       let newVkmCity = 0;
@@ -468,6 +489,7 @@
           let bygg = 0; for (const [typ, m2] of Object.entries(x.bta)) bygg += m2 * byggFaktor(P, typ, y) / 1000;
           comp.bygg[yi][d.i] += d.w * build * bygg;
           comp.mark[yi][d.i] += build * d.luc;
+          comp.skog[yi][d.i] += build * d.skog;
           const drift = d.w * done * x.btaSum * P.atempNy * P.energiNy * efMixNy / 1000;
           comp.nydrift[yi][d.i] += drift;
           const hhNew = x.a.bostader * d.w * done, vkm = hhNew * perDeso.cph[d.i] * P.bilFaktor * perDeso.km[d.i];
@@ -475,7 +497,7 @@
           newVkmCity += vkm;
           newPop[yi][d.i] += hhNew * P.personerPerBostad;
           pop[yi][d.i] += hhNew * P.personerPerBostad;
-          if (y >= 2030 && y <= 2050) { areaRes[k].bygg += d.w * build * bygg; areaRes[k].mark += build * d.luc; }
+          if (y >= 2030 && y <= 2050) { areaRes[k].bygg += d.w * build * bygg; areaRes[k].mark += build * d.luc; areaRes[k].skog += build * d.skog; }
           if (y === 2050) { areaRes[k].nydrift2050 += drift; areaRes[k].nymob2050 += vkm * epvAr(d.i); }
         }
       });
@@ -535,7 +557,7 @@
       const r = {id: S.ids[i], i, land_ha: S.landHa[i]};
       let tot = 0;
       for (const c of COMPONENTS) { let v = 0; for (const yi of sel) v += R.comp[c][yi][i]; r[c] = v; if (akt.includes(c)) tot += v; }
-      r.total = tot; r.exploatering = r.bygg + r.mark + r.nymob + (medEnergi ? r.nydrift : 0);
+      r.total = tot; r.exploatering = r.bygg + r.mark + r.skog + r.nymob + (medEnergi ? r.nydrift : 0);
       const yi = sel[sel.length - 1]; r.bef = R.pop[yi][i]; r.nyaInv = R.newPop[yi][i];
       const T = R.tillkommande; r.ny_bostad = T.bostad.total[i]; r.ny_arbetsplats = T.arbetsplats.total[i];
       rows.push(r);
@@ -580,6 +602,6 @@
 
   return {VERSION, BASE_YEAR, END_YEAR, YEARS, ACK, COMPONENTS, ENERGI, aktiva, LABELS, SHORT, DEFAULTS, LIMITS, ENUMS, BYGG, P75_PROXY, SIG_LV, SYS_LV, UNC,
     PERIODER, UTV, EL_ALT, BECCS, TAKT, indexAr, faktorer,
-    params, prepare, compute, view, cityByYear, metric, fleet, flaggor, FLAGG_T, flottaIndex, bilprodIndex, byggFaktor, energyBase, energyItems, simulateEnergy, uncertaintyKey, ramp,
+    params, prepare, compute, view, cityByYear, metric, fleet, flaggor, FLAGG_T, flottaIndex, bilprodIndex, laddelIndex, PERSONBIL, byggFaktor, energyBase, energyItems, simulateEnergy, uncertaintyKey, ramp,
     calibration, GROUP_NAMES, energyYearFactor, energyInterval};
 });

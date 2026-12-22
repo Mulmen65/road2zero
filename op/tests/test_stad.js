@@ -159,7 +159,7 @@ test('jämförelse med samma trafikmodell, ackumulerat 2027–2050: samma summor
   near(J.gemensamt.t, sel.reduce((a, x) => a + x.sek.vagtrafik, 0), 1e-4, 'gemensamt = vägtrafikens avgaser');
   for (const m of J.metoder) { near(m.delar.avgaser, J.gemensamt.t, 1e-6, m.id); near(m.perAr.reduce((a, v, i) => a + (res.rader[i].ar >= 2027 ? v : 0), 0), m.total, 1e-4); }
   near(op.perPerson, sel.reduce((a, x) => a + x.op.total / x.inv, 0) / sel.length, 1e-9, 'snitt per invånare');
-  near(op.total / 1000, 14766.0, 0.5, 'klimatavtryck 2027–2050'); near(terr.total / 1000, 19150.1, 0.5); near(gpc.total / 1000, 20658.3, 0.5);
+  near(op.total / 1000, 14801.6, 0.5, 'klimatavtryck 2027–2050 (med förlorad skogstillväxt, 0.41.0)'); near(terr.total / 1000, 19150.1, 0.5); near(gpc.total / 1000, 20658.3, 0.5);
 });
 
 test('jämförelse: bryggan går från klimatavtrycket via territoriellt till GPC', () => {
@@ -226,7 +226,7 @@ test('egen datakälla (förval): territoriellt 2024 = Miljöbarometerns sektorer
 test('egen datakälla: klimatavtrycket med B = Resultat med B, och bryggan går ihop i alla lägen', () => {
   const RB = M.compute(S, {...BAS, perspektiv: 'B'}), opMob = Z.mobDelar(S, RB);
   const JB = Z.jamforelse(res, {}, opMob), rowsB = M.cityByYear(RB).filter(r => r.year >= 2027 && r.year <= 2050);
-  near(JB.metoder[0].total, sum(rowsB, r => r.total), 1e-4, 'klimatavtrycket med B'); near(JB.metoder[0].total / 1000, 11341, 1);
+  near(JB.metoder[0].total, sum(rowsB, r => r.total), 1e-4, 'klimatavtrycket med B'); near(JB.metoder[0].total / 1000, 11376, 1);
   assert.ok(JB.brygga.some(x => x.typ === 'kalla' && x.text.includes('hushållens bilar')));
   for (const j of [{}, {gpcKalla: 'mb'}, {gpcKalla: 'ccc'}, {niva: 'basic'}, {gpcKalla: 'ccc', niva: 'basic'}, {lage: 'ar', ar: 2040}, {trafik: 'samma'}]) for (const om of [null, opMob]) {
     const J = Z.jamforelse(res, j, om), b = J.brygga, iT = b.findIndex(x => x.metod === 'terr');
@@ -237,7 +237,7 @@ test('egen datakälla: klimatavtrycket med B = Resultat med B, och bryggan går 
   }
 });
 
-test('Standardflottan 1.4 (beslutade styrmedel): avgaserna faller mot 2050, delarna summerar, territoriellt lägre än med oförändrad flotta', () => {
+test('Standardflottan (gemensam personbilsbana, beslutade styrmedel): avgaserna faller mot 2050, delarna summerar, territoriellt lägre än med oförändrad flotta', () => {
   const Rn = M.compute(S, {}), rn = Z.berakna(M, S, Rn, B);
   assert.strictEqual(Rn.P.flottaVal, 'nv2026');
   near(rad(rn, 2024).terr, rad(res, 2024).terr, 1e-6, '2024 lika');
@@ -245,7 +245,7 @@ test('Standardflottan 1.4 (beslutade styrmedel): avgaserna faller mot 2050, dela
   assert.ok(rad(rn, 2050).sek.vagtrafik < 0.3 * rad(res, 2050).sek.vagtrafik, 'vägtrafiken 2050 under 30 % av oförändrad flotta');
   const md = Z.mobDelar(S, Rn), yi = Rn.years.indexOf(2050);
   near(md[yi].ttw, Rn.mobDelar[yi].ttw, 1e-9); assert.ok(md[yi].ttw < 0.3 * md[0].ttw, 'avgaserna 2050 under 30 % av 2024');
-  near(M.cityByYear(Rn).find(r => r.year === 2050).total / 1000, 180.0, 0.05, 'OP 2050');
+  near(M.cityByYear(Rn).find(r => r.year === 2050).total / 1000, 192.2, 0.05, 'OP 2050 (gemensam personbilsbana, 0.41.0)');
 });
 
 console.log('\n' + passed + ' tester för stadens redovisning godkända.');

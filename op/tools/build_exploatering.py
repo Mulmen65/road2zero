@@ -16,6 +16,11 @@ kommer att börja detaljplaneras innan år 2030 och fokus 2 är efter det."
 
 Marktäcke: OSM-polygoner målas från minsta till största yta (den mest specifika vinner).
 Ytor utan OSM-polygon redovisas som "okand".
+
+Skog (Road2Zero 0.41.0, `--skog`): NMD 2023:s skogsklasser på fastmark (111–117) per område i hektar, ur Malmö kolkartas
+rutnät i Road2Zeros kolutdrag (gemensamt/data/kolkarta, 10 m-rutor på land med mittpunkten i området, som Road2Zero och
+kolkartan), och Skogskolmodellen 10.6:s förlorade tillväxt år 0–50 per hektar och trädslag (road2zero/data/nmd_skog.csv,
+ålder 40 år). `--skog` lägger bara till de fälten i den befintliga filen; resten byggs inte om.
 """
 from __future__ import annotations
 
@@ -158,5 +163,34 @@ def main() -> None:
           "ha", round(sum(a["ha"] for a in areas), 1))
 
 
+def lagg_till_skog() -> None:
+    """Skog per område (NMD:s skogsklasser, ha) och förlorad tillväxt per hektar och klass i data/exploatering_op2023.json."""
+    import sys
+    repo = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(repo))
+    from gemensamt import kolkarta
+    from road2zero.factlib import ladda
+    from road2zero.modules.mark import horisont, tillvaxt_per_ha
+
+    fb = ladda()
+    p = ROOT / "data/exploatering_op2023.json"
+    out = json.loads(p.read_text(encoding="utf-8"))
+    raw = json.loads((K / "op2023_utbyggnadsomraden_raw.json").read_text(encoding="utf-8"))["a"]["features"]
+    for n, (a, f) in enumerate(zip(out["omraden"], raw)):
+        assert a["id"] == n + 1 and a["namn"] == f["properties"]["namn"], a["namn"]
+        rad = [{"id": str(a["id"])}]
+        kolkarta.berika(rad, [(str(a["id"]), "mark", f["geometry"])])
+        a["skog"] = {k: round(float(v), 2) for k, v in sorted((rad[0].get("skog") or {}).items()) if v > 0}
+    tm, alder = fb.nmd_tradslag(), 40
+    out["skogstillvaxt"] = {
+        "kalla": f"NMD 2023 basskikt v2.1 (Naturvårdsverket, CC0), skogsklasser på fastmark; förlorad tillväxt år 0–{horisont(fb)} "
+                 f"enligt Skogskolmodellen 10.6 (H100 24, förädlingsvinst 0 %, ålder {alder} år) per trädslag, road2zero/data/nmd_skog.csv",
+        "alder": alder, "horisont": horisont(fb),
+        "t_co2_ha": {k: round(tillvaxt_per_ha(fb, art, alder), 3) for k, art in sorted(tm.items())}}
+    p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("skog", round(sum(sum(a["skog"].values()) for a in out["omraden"]), 2), "ha;", out["skogstillvaxt"]["t_co2_ha"])
+
+
 if __name__ == "__main__":
-    main()
+    import sys as _sys
+    lagg_till_skog() if "--skog" in _sys.argv else main()

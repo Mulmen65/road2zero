@@ -197,7 +197,8 @@ def skapa(d, rader, bort, kommun, lager, fb, geometrier: list | None = None, nyc
                                                 yta_m2=mangd, forsta_ar=r["start"], sista_ar=r["slut"]))
         if r.get("ha"):
             s["mark"]["karta"]["ytor"].append(dict(id=r["id"], grupp=r["grupp"], klass=r["klass"], start=r["start"],
-                                                   slut=r["slut"], **{f: float(r[f]) for f in KARTFALT}))
+                                                   slut=r["slut"], **{f: float(r[f]) for f in KARTFALT},
+                                                   **({"skog": dict(r["skog"])} if r.get("skog") is not None else {})))
     anvanda = s["byggnader"] + s["anlaggning"]["ytor"]
     if not anvanda:
         raise ValueError("Inga klassade ytor med positiv BTA eller anläggningsarea har valts.")

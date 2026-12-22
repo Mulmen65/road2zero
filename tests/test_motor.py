@@ -16,9 +16,11 @@ from road2zero.utveckling import PERIODER, Utveckling
 ROT = Path(__file__).resolve().parents[1]
 
 FORVANTAT = {  # ton CO2e 2026–2076 för testfallet i scenario.exempel(), med standardtakterna i data/utveckling.csv
+    # 0.41.0: Mobilitet följer den gemensamma personbilsbanan (reduktionsplikt 10 %, elbilar kalibrerade mot KR2026) och
+    # Negativa utsläpp Skogskolmodellen 10.6 utan förädlingsvinst (tidigare 10.4 med 20 %).
     "Byggnad": 17967, "Energi": 10268, "Anläggning": 2607, "Förändrad markanvändning": 2112,
-    "Mobilitet och transport": 17682, "Flygresor": 17920, "Matkonsumtion": 61460, "Övrig konsumtion": 36639,
-    "Offentliga investeringar": 9539, "Negativa utsläpp": -8547,
+    "Mobilitet och transport": 16700, "Flygresor": 17920, "Matkonsumtion": 61460, "Övrig konsumtion": 36639,
+    "Offentliga investeringar": 9539, "Negativa utsläpp": -8409,
 }
 
 
@@ -47,9 +49,9 @@ def test_flyg_delas_i_bransle_och_hoghojdseffekt(res):
 
 
 def test_niva1_och_nyckeltal(res):
-    assert abs(res.netto(1) - 24407) <= 3
+    assert abs(res.netto(1) - 24545) <= 3
     nk = res.nyckeltal()
-    assert abs(nk["per_m2_niva1"] - 301.3) < 0.5
+    assert abs(nk["per_m2_niva1"] - 303.0) < 0.5
     assert abs(nk["personar"] - 54409.1) < 0.5
 
 
@@ -64,7 +66,7 @@ def test_budget(res):
 def test_budget_2_grader():
     s = exempel(); s["budget"].update(temperatur="2,0", sannolikhet=50)
     b = berakna(s).budget
-    assert b["slutar"][1] is None and b["slutar"][3] == 2056
+    assert b["slutar"][1] is None and b["slutar"][3] == 2057
 
 
 def test_halvarsregel(res):

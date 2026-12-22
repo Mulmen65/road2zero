@@ -16,6 +16,7 @@
     {c: 'energi', kat: 'Energi', del: 'Befintliga byggnader', grupp: 'befintlig'},
     {c: 'nydrift', kat: 'Energi', del: 'Nya byggnader', grupp: 'ny'},
     {c: 'mark', kat: 'Förändrad markanvändning', del: 'Hårdgjord mark', grupp: 'ny'},
+    {c: 'skog', kat: 'Förändrad markanvändning', del: 'Förlorad skogstillväxt 50 år', grupp: 'ny'},
     {c: 'mobilitet', kat: 'Mobilitet och transport', del: 'Befintlig stad', grupp: 'befintlig'},
     {c: 'nymob', kat: 'Mobilitet och transport', del: 'Nya invånare', grupp: 'ny'},
   ];

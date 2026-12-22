@@ -1,0 +1,8 @@
+kod;nmd_klass;tradslag;kalla;kommentar
+111;Tallskog på fastmark;pine;NMD2023;Skogskolmodellens tall
+112;Granskog på fastmark;spruce;NMD2023;Skogskolmodellens gran
+113;Barrblandskog på fastmark;conifers;NMD2023;Skogskolmodellens barrskog (gran och tall)
+114;Lövblandad barrskog på fastmark;mixed;NMD2023;Skogskolmodellens blandskog (gran och bok)
+115;Triviallövskog på fastmark;mixed;MODELLVAL;"Skogskolmodellen saknar björk, al och asp: blandskogen används (användarens val 0.41.0)"
+116;Ädellövskog på fastmark;beech;MODELLVAL;Skogskolmodellens bok för ädellövskog (användarens val 0.41.0)
+117;Triviallövskog med ädellövinslag på fastmark;mixed;MODELLVAL;Som triviallövskog

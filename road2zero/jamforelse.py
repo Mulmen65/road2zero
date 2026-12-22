@@ -23,6 +23,7 @@ from .factlib import Faktabibliotek, ladda
 from .konstanter import BYGGNADSTYPER
 from .scenario import takt
 from .utveckling import BASAR, EL_RAD, PERIODER, fjv_arsfaktor, fjv_kurva, fjv_val
+from .omraden import materialisera
 
 NARSERVICE_TYPER = {"skola"}                               # närservice räknas till boendefunktionen
 PARKERING_TYPER = {"mobilitetshus", "underjordisk_parkering"}
@@ -82,6 +83,7 @@ def analys(s: dict, fb: Faktabibliotek | None = None, livslangd: float | None = 
     fb = fb or ladda()
     livslangd = float(livslangd or fb.param("jmf.livslangd"))
     m2_arb = float(m2_per_arbetsplats or fb.param("jmf.m2_per_arbetsplats"))
+    s = materialisera(s, fb)
     s = lika_forutsattningar(s, fb) if lika else copy.deepcopy(s)
     slut = int(s["projekt"]["slutar"])
     klar = [max(t) for t in (takt(b) for b in s["byggnader"]) if t]

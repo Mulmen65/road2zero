@@ -109,6 +109,9 @@ KARTA_SKOG = "Blandskog"  # förvald skogstyp för träden i kartans exploaterad
 TILL_MARK = ["Bebyggd kvartersmark", "Gata och torg", "Kvartersmark gård", "Park", "Bevarad", "Nyplanterad skog", "Avhårdgjord yta"]
 TRADSLAG = {"Gran": "spruce", "Tall": "pine", "Blandskog (gran/bok)": "mixed", "Bok": "beech"}
 SKOTSEL = {"Fri utveckling": "natural", "Kontinuitetsskogsbruk": "continuous"}
+# Förädlingsvinst för ny planterad skog i procent (0.41.0, användarens val: inte med som standard, men går att lägga till).
+# Nivåerna följer Skogforsk: äldre fröplantager cirka 10 %, dagens 15–25 % (Högberg och Uggla 2021). Kurvorna är förberäknade.
+FORADLINGSVINST = (0, 10, 15, 20, 25)
 TIDIGARE_MARK_FOR_SKOG = {"Åkermark": "cropland", "Betes- och gräsmark": "grassland", "Urban grönyta": "grassland",
                           "Hårdgjord mark": "sealed", "Barrskog": "grassland", "Tallskog": "grassland", "Lövskog": "grassland",
                           "Blandskog": "grassland"}

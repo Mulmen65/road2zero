@@ -61,6 +61,7 @@ class Faktabibliotek:
     fjarrvarmebanor: dict
     utveckling: pd.DataFrame
     flyg_underlag: pd.DataFrame
+    nmd_skog: pd.DataFrame
     _kurvcache: dict = field(default_factory=dict, repr=False)
 
     # ---------- skalära parametrar ----------
@@ -91,6 +92,10 @@ class Faktabibliotek:
             d = self.reduktion[(self.reduktion["kategori"] == kategori) & (self.reduktion["stomme"] == stomme)]
             self._kurvcache[key] = Kurva({float(a): float(v) for a, v in zip(d["ar"], d["faktor"])}) if not d.empty else Kurva({2025.0: 1.0})
         return self._kurvcache[key]
+
+    def nmd_tradslag(self) -> dict[str, str]:
+        """NMD:s skogsklass (kod som text) → Skogskolmodellens trädslag (data/nmd_skog.csv)."""
+        return {str(int(k)): v for k, v in zip(self.nmd_skog["kod"], self.nmd_skog["tradslag"])}
 
     def skogskurva(self, namn: str) -> pd.DataFrame:
         d = self.skog[self.skog["kurva"] == namn]
@@ -162,4 +167,5 @@ def ladda() -> Faktabibliotek:
         fjarrvarmebanor=json.loads((DATA / "fjarrvarmebanor.json").read_text(encoding="utf-8")),
         utveckling=_csv("utveckling.csv"),
         flyg_underlag=_csv("flyg_underlag.csv"),
+        nmd_skog=_csv("nmd_skog.csv"),
     )

@@ -27,6 +27,7 @@ class Resultat:
     anvanda: set
     anvanda_tabeller: set
     kontroller: list = field(default_factory=list)
+    per_yta: pd.DataFrame = field(default_factory=pd.DataFrame)   # yta, ar, kategori, delpost, t (valda ytor i Karta & områden)
 
     # ---------- sammanställningar ----------
     def per_ar_och_kategori(self) -> pd.DataFrame:
@@ -57,8 +58,9 @@ class Resultat:
         return float(sum(t[c] for c in KATEGORI_NAMN if NIVA[c] == 1 and c != "Negativa utsläpp"))
 
     def bta_totalt(self) -> float:
+        from .omraden import byggbestand
         from .scenario import takt
-        return float(sum(sum(takt(b).values()) for b in self.scen["byggnader"]))
+        return float(sum(sum(takt(b).values()) for b in byggbestand(self.scen, ladda())))
 
     def personar(self) -> float:
         return float(sum(self.invanare.values()))
@@ -105,6 +107,7 @@ def berakna(scen: dict, fb: Faktabibliotek | None = None) -> Resultat:
     res = Resultat(scen=scen, lang=lang, utanfor=pd.DataFrame(k.utanfor, columns=["ar", "delpost", "modul", "t"]),
                    invanare=inv, budget={}, spar=pd.DataFrame(), anvanda=k.anvanda, anvanda_tabeller=k.anvanda_tabeller,
                    kontroller=validera(scen, fb))
+    res.per_yta = pd.DataFrame(k.per_yta, columns=["yta", "ar", "kategori", "delpost", "t"])
     res.budget = budget.berakna(k, inv, res.netto_per_niva())
     res.spar = pd.DataFrame(k.spar, columns=["modul", "rubrik", "varde", "enhet", "kommentar"])
     res.anvanda = k.anvanda

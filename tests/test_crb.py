@@ -1,6 +1,7 @@
 """Regressionsfall för CRB-import, projektbudget och den privata budgetvyn."""
 import io
 import json
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
@@ -216,3 +217,15 @@ def test_andel_fjarrvarme_i_indata_slar_igenom_over_filens_varden():
     b2 = dict(g, fjv_andel=0.0, egen_fjv_kwh=0.0)              # eget värde ändrat i samma redigering behålls
     _byt_bort_egna(b2, g)
     assert b2["egen_fjv_kwh"] == 0.0 and b2["egen_el_kwh"] is None
+
+
+def test_budgetvyn_ur_kolkartan_50():
+    """Malmö kolkarta 5.0 (om repot finns bredvid): budgetsidan byggs med alla modellskript och NMD inbäddade."""
+    rot = Path(__file__).resolve().parents[2] / "malmo_kolkarta"
+    if not (rot / "budget.html").exists():
+        pytest.skip("Malmö kolkarta finns inte bredvid")
+    try:
+        html = malmo_budget.fran_mapp(rot)
+    except ValueError:
+        pytest.skip("kolkartan har en annan version än den granskade")
+    assert '<script src="modell/' not in html and "PERSONBILSBANA" in html and "SKOGSTILLVAXT" in html and '"data/nmd.bin.gz"' in html

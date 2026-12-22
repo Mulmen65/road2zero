@@ -1,5 +1,5 @@
 {
-  "modellversion": "0.36.1",
+  "modellversion": "0.41.0",
   "projekt": {
     "namn": "Varvsstaden, Malmö",
     "kommun": "Malmö",
@@ -144,24 +144,24 @@
         0.0
       ],
       "bev": [
-        3.0,
-        3.0,
-        3.0,
-        3.0,
-        3.0,
-        3.0,
-        3.0,
-        3.0
+        3.259,
+        3.792,
+        4.924,
+        2.178,
+        1.57,
+        1.364,
+        0.0,
+        0.0
       ],
       "phev": [
         1.7,
-        1.7,
-        1.7,
-        1.7,
-        1.7,
-        1.7,
-        1.7,
-        1.7
+        0.0,
+        -1.12,
+        -1.12,
+        -1.12,
+        0.0,
+        0.0,
+        0.0
       ],
       "bilar_hh": [
         0.0,
@@ -785,8 +785,8 @@
       "biogas": 0.01
     },
     "phev_eldrift": 0.35,
-    "bensin_fossil": 0.92,
-    "diesel_fossil": 0.93
+    "bensin_fossil": 0.87,
+    "diesel_fossil": 0.88
   },
   "mat": {
     "andelar": {
@@ -1152,7 +1152,7 @@
       }
     ],
     "nyckeltal": {
-      "modellversion": "0.36.1",
+      "modellversion": "0.41.0",
       "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
       "bta_m2": 382688,
       "invanare_2050": 4250,
@@ -1160,21 +1160,21 @@
       "2020_2050": {
         "netto_t": {
           "niva1": 148564,
-          "niva2": 383945,
-          "niva3": 407267
+          "niva2": 381943,
+          "niva3": 405265
         },
         "personar": 77856,
         "t_per_personar": {
           "niva1": 1.91,
-          "niva2": 4.93,
-          "niva3": 5.23
+          "niva2": 4.91,
+          "niva3": 5.21
         },
         "per_kategori_t": {
           "Byggnad": 88546,
           "Energi": 38015,
           "Anläggning": 23132,
           "Förändrad markanvändning": 0,
-          "Mobilitet och transport": 21331,
+          "Mobilitet och transport": 19329,
           "Flygresor": 32685,
           "Matkonsumtion": 106363,
           "Övrig konsumtion": 75002,
@@ -1185,21 +1185,21 @@
       "2030_2050": {
         "netto_t": {
           "niva1": 94405,
-          "niva2": 307399,
-          "niva3": 324976
+          "niva2": 305498,
+          "niva3": 323075
         },
         "personar": 72711,
         "t_per_personar": {
           "niva1": 1.3,
-          "niva2": 4.23,
-          "niva3": 4.47
+          "niva2": 4.2,
+          "niva3": 4.44
         },
         "per_kategori_t": {
           "Byggnad": 50147,
           "Energi": 35514,
           "Anläggning": 8901,
           "Förändrad markanvändning": 0,
-          "Mobilitet och transport": 18669,
+          "Mobilitet och transport": 16768,
           "Flygresor": 29676,
           "Matkonsumtion": 97567,
           "Övrig konsumtion": 67083,

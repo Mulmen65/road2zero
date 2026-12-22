@@ -1,11 +1,11 @@
 {
   "typ": "road2zero-scenarier",
   "namn": "Malmöfallen: Västra hamnen, Varvsstaden och Jägersro SMT",
-  "modellversion": "0.36.1",
+  "modellversion": "0.41.0",
   "aktiv": "A",
   "scenarier": {
     "A": {
-      "modellversion": "0.36.1",
+      "modellversion": "0.41.0",
       "projekt": {
         "namn": "Västra hamnen väster om Stora Varvsgatan, Malmö",
         "kommun": "Malmö",
@@ -150,24 +150,24 @@
             0.0
           ],
           "bev": [
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0
+            3.259,
+            3.792,
+            4.924,
+            2.178,
+            1.57,
+            1.364,
+            0.0,
+            0.0
           ],
           "phev": [
             1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7
+            0.0,
+            -1.12,
+            -1.12,
+            -1.12,
+            0.0,
+            0.0,
+            0.0
           ],
           "bilar_hh": [
             0.0,
@@ -1013,8 +1013,8 @@
           "biogas": 0.01
         },
         "phev_eldrift": 0.35,
-        "bensin_fossil": 0.92,
-        "diesel_fossil": 0.93
+        "bensin_fossil": 0.87,
+        "diesel_fossil": 0.88
       },
       "mat": {
         "andelar": {
@@ -1490,7 +1490,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.1",
+          "modellversion": "0.41.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 1689553,
           "invanare_2050": 18358,
@@ -1498,21 +1498,21 @@
           "2000_2050": {
             "netto_t": {
               "niva1": 1030330,
-              "niva2": 3266093,
-              "niva3": 3641328
+              "niva2": 3245814,
+              "niva3": 3621050
             },
             "personar": 598721,
             "t_per_personar": {
               "niva1": 1.72,
-              "niva2": 5.46,
-              "niva3": 6.08
+              "niva2": 5.42,
+              "niva3": 6.05
             },
             "per_kategori_t": {
               "Byggnad": 583808,
               "Energi": 378077,
               "Anläggning": 70110,
               "Förändrad markanvändning": 0,
-              "Mobilitet och transport": 320485,
+              "Mobilitet och transport": 300206,
               "Flygresor": 291951,
               "Matkonsumtion": 903299,
               "Övrig konsumtion": 720028,
@@ -1523,21 +1523,21 @@
           "2030_2050": {
             "netto_t": {
               "niva1": 291177,
-              "niva2": 1484588,
-              "niva3": 1597898
+              "niva2": 1470425,
+              "niva3": 1583735
             },
             "personar": 376541,
             "t_per_personar": {
               "niva1": 0.77,
-              "niva2": 3.94,
-              "niva3": 4.24
+              "niva2": 3.91,
+              "niva3": 4.21
             },
             "per_kategori_t": {
               "Byggnad": 66303,
               "Energi": 217162,
               "Anläggning": 8783,
               "Förändrad markanvändning": 0,
-              "Mobilitet och transport": 150601,
+              "Mobilitet och transport": 136438,
               "Flygresor": 159674,
               "Matkonsumtion": 517210,
               "Övrig konsumtion": 365926,
@@ -1549,7 +1549,7 @@
       }
     },
     "B": {
-      "modellversion": "0.36.1",
+      "modellversion": "0.41.0",
       "projekt": {
         "namn": "Varvsstaden, Malmö",
         "kommun": "Malmö",
@@ -1694,24 +1694,24 @@
             0.0
           ],
           "bev": [
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0
+            3.259,
+            3.792,
+            4.924,
+            2.178,
+            1.57,
+            1.364,
+            0.0,
+            0.0
           ],
           "phev": [
             1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7
+            0.0,
+            -1.12,
+            -1.12,
+            -1.12,
+            0.0,
+            0.0,
+            0.0
           ],
           "bilar_hh": [
             0.0,
@@ -2335,8 +2335,8 @@
           "biogas": 0.01
         },
         "phev_eldrift": 0.35,
-        "bensin_fossil": 0.92,
-        "diesel_fossil": 0.93
+        "bensin_fossil": 0.87,
+        "diesel_fossil": 0.88
       },
       "mat": {
         "andelar": {
@@ -2702,7 +2702,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.1",
+          "modellversion": "0.41.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 382688,
           "invanare_2050": 4250,
@@ -2710,21 +2710,21 @@
           "2020_2050": {
             "netto_t": {
               "niva1": 148564,
-              "niva2": 383945,
-              "niva3": 407267
+              "niva2": 381943,
+              "niva3": 405265
             },
             "personar": 77856,
             "t_per_personar": {
               "niva1": 1.91,
-              "niva2": 4.93,
-              "niva3": 5.23
+              "niva2": 4.91,
+              "niva3": 5.21
             },
             "per_kategori_t": {
               "Byggnad": 88546,
               "Energi": 38015,
               "Anläggning": 23132,
               "Förändrad markanvändning": 0,
-              "Mobilitet och transport": 21331,
+              "Mobilitet och transport": 19329,
               "Flygresor": 32685,
               "Matkonsumtion": 106363,
               "Övrig konsumtion": 75002,
@@ -2735,21 +2735,21 @@
           "2030_2050": {
             "netto_t": {
               "niva1": 94405,
-              "niva2": 307399,
-              "niva3": 324976
+              "niva2": 305498,
+              "niva3": 323075
             },
             "personar": 72711,
             "t_per_personar": {
               "niva1": 1.3,
-              "niva2": 4.23,
-              "niva3": 4.47
+              "niva2": 4.2,
+              "niva3": 4.44
             },
             "per_kategori_t": {
               "Byggnad": 50147,
               "Energi": 35514,
               "Anläggning": 8901,
               "Förändrad markanvändning": 0,
-              "Mobilitet och transport": 18669,
+              "Mobilitet och transport": 16768,
               "Flygresor": 29676,
               "Matkonsumtion": 97567,
               "Övrig konsumtion": 67083,
@@ -2761,7 +2761,7 @@
       }
     },
     "C": {
-      "modellversion": "0.36.1",
+      "modellversion": "0.41.0",
       "projekt": {
         "namn": "Jägersro SMT, Malmö",
         "kommun": "Malmö",
@@ -2906,24 +2906,24 @@
             0.0
           ],
           "bev": [
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0,
-            3.0
+            3.259,
+            3.792,
+            4.924,
+            2.178,
+            1.57,
+            1.364,
+            0.0,
+            0.0
           ],
           "phev": [
             1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7,
-            1.7
+            0.0,
+            -1.12,
+            -1.12,
+            -1.12,
+            0.0,
+            0.0,
+            0.0
           ],
           "bilar_hh": [
             0.0,
@@ -3667,8 +3667,8 @@
           "biogas": 0.01
         },
         "phev_eldrift": 0.35,
-        "bensin_fossil": 0.92,
-        "diesel_fossil": 0.93
+        "bensin_fossil": 0.87,
+        "diesel_fossil": 0.88
       },
       "mat": {
         "andelar": {
@@ -4031,7 +4031,7 @@
           }
         ],
         "nyckeltal": {
-          "modellversion": "0.36.1",
+          "modellversion": "0.41.0",
           "kommentar": "Beräknat när filen skapades; ändras när indata eller faktabibliotek ändras.",
           "bta_m2": 509703,
           "invanare_2050": 8073,
@@ -4039,21 +4039,21 @@
           "2030_2050": {
             "netto_t": {
               "niva1": 132512,
-              "niva2": 360459,
-              "niva3": 372760
+              "niva2": 357897,
+              "niva3": 370198
             },
             "personar": 81765,
             "t_per_personar": {
               "niva1": 1.62,
-              "niva2": 4.41,
-              "niva3": 4.56
+              "niva2": 4.38,
+              "niva3": 4.53
             },
             "per_kategori_t": {
               "Byggnad": 100343,
               "Energi": 26618,
               "Anläggning": 3615,
               "Förändrad markanvändning": 2042,
-              "Mobilitet och transport": 23916,
+              "Mobilitet och transport": 21354,
               "Flygresor": 30908,
               "Matkonsumtion": 104910,
               "Övrig konsumtion": 68213,

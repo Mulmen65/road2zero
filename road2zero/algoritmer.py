@@ -102,15 +102,17 @@ ALGORITMER = [
     {
         "modul": "3 Förändrad markanvändning",
         "kod": "road2zero/modules/mark.py",
-        "text": "Kolförlust per pool när mark tas i anspråk. Skog räknas med Skogskolmodellen 10.4: kolförråd i befintlig skog per trädslag och ålder, "
+        "text": "Kolförlust per pool när mark tas i anspråk. Skog räknas med Skogskolmodellen 10.6 (H100 24, förädlingsvinst 0 % om inget annat väljs): kolförråd i befintlig skog per trädslag och ålder, "
                 "förlorad skogstillväxt (upptaget som skogen hade gjort under 50 år, låst horisont) och upptag i ny skog. Kolförlusten redovisas per pool "
                 "(markkol, förna och död ved, biomassa) och den förlorade tillväxten som egen delpost; de överlappar inte, eftersom förlusten är förrådet år 0 "
-                "och tillväxten ökningen år 0–50. I kartans exploaterade yta räknas den förlorade tillväxten per ton biomassakol som tas bort, "
-                "med Skogskolmodellens kurva för vald skogstyp och ålder, och följer biomassans val (utsläpp eller avdrag från budgeten). Öppen mark har förifyllda kolförråd per pool med källa: åker enligt Mark- och grödoinventeringen, gräsmark och urban grönyta enligt SLU. Användaren kan ändra alla värden.",
+                "och tillväxten ökningen år 0–50. I kartans exploaterade yta (0.41.0) är skogen NMD 2023:s skogsklasser på fastmark per 10 m-ruta; "
+                "den förlorade tillväxten är hektar skog per klass × Skogskolmodellens upptag år 0–50 per hektar för klassens trädslag × andelen träd "
+                "som tas bort, redovisas för sig och räknas oavsett biomassans val, som i Malmö kolkarta och Road2Zero-OP. Ytor utan skogsklasser "
+                "(äldre filer) räknas per ton biomassakol när biomassan räknas som utsläpp. Förädlingsvinst för ny skog är ett tillval (0 % som standard). Öppen mark har förifyllda kolförråd per pool med källa: åker enligt Mark- och grödoinventeringen, gräsmark och urban grönyta enligt SLU. Användaren kan ändra alla värden.",
         "formler": [
             r"E_{\mathrm{förlust}} = \mathrm{ha} \cdot \sum_{p \in \{SOC, DOM, bio\}} C_p \cdot (1 - b_p) \cdot \tfrac{44}{12}",
             r"E_{\mathrm{tillväxt}} = \mathrm{ha} \cdot (1-b_{\mathrm{bio}}) \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}}",
-            r"E_{\mathrm{tillväxt}}^{\mathrm{karta}} = C_{\mathrm{bio}} \cdot f_{\mathrm{bio}} \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}} / (C^{\mathrm{Skogskol}}_{0} \cdot a_{\mathrm{bio}})",
+            r"E_{\mathrm{tillväxt}}^{\mathrm{karta}} = f_{\mathrm{bort}} \cdot \sum_{k \in \mathrm{NMD\,111–117}} \mathrm{ha}_k \cdot \Delta C^{\mathrm{Skogskol}}_{50\,\mathrm{år}}(\mathrm{trädslag}_k)",
             r"U_{\mathrm{ny\,skog}}(t) = -\mathrm{ha} \cdot u^{\mathrm{Skogskol}}(t - t_0 + 1)",
             r"U_{\mathrm{förgröning}}(t) = -A \cdot 0{,}07 \cdot \left(1 - 0{,}9 \cdot \tfrac{\min(t-t_0, 40)}{40}\right) / 1000",
         ],
@@ -119,7 +121,7 @@ ALGORITMER = [
         "parametrar": ["allm.c_till_co2", "mark.horisont", "mark.skog_andel_soc", "mark.skog_andel_dom", "mark.skog_andel_bio",
                        "mark.karta_skogsalder",
                        "mark.forgroning_start", "mark.forgroning_mattnad", "mark.forgroning_ar"],
-        "tabeller": ["markpooler", "bevarande", "skogskol_kurvbibliotek"],
+        "tabeller": ["markpooler", "bevarande", "skogskol_kurvbibliotek", "nmd_skog"],
     },
     {
         "modul": "4 Mobilitet och transport",
@@ -128,7 +130,10 @@ ALGORITMER = [
                 "Livscykelfaktorn per drivlina består av förbränning, bränslets tidigare led, el till laddning, tillverkning av fordon och batteri "
                 "fördelad på livslängden samt underhåll (ICCT 2025). Fordon och batteri följer bilproduktionens index (globalt elsnitt), "
                 "bränsledelen förbränningsbilarnas index och el till laddning den svenska elens index. Elbilar och laddhybrider ökar med "
-                "procentenheter per år; andra drivlinor minskar proportionellt. Bilar per hushåll och körsträcka har egna index.",
+                "procentenheter per år; andra drivlinor minskar proportionellt. Elbilarnas takt är kalibrerad så att bränsledelen per fordonskm följer "
+                "Naturvårdsverkets scenario med beslutade styrmedel (KR2026), med reduktionsplikten 10 %: samma bana som Road2Zero-OP och Malmö kolkarta "
+                "(personbilsbana.py, personbil_bana.csv). Bilar per hushåll och körsträcka har egna index. Ytor i Karta & områden räknas var för sig "
+                "med sina hushåll (halvårsregel), sina bilar per hushåll efter läget (kolkartans modell) och körsträckan för sin DeSO.",
         "formler": [
             r"\mathrm{fkm}(t) = \frac{N(t)}{\mathrm{pers/hh}} \cdot \mathrm{bilar/hh} \cdot I_{\mathrm{bilar}}(t) \cdot \mathrm{km/bil} \cdot I_{\mathrm{km}}(t)",
             r"f_d = \underbrace{\left(MJ_d \cdot (\phi\, e_{\mathrm{ttw}} + \phi\, e_{\mathrm{wtt}} + (1-\phi)\, e_{\mathrm{bio}}) + o\right) I_{\mathrm{förbr}}(t)}_{\text{bränsle}} + \underbrace{\epsilon_d \frac{kWh_d}{0{,}9} f_{\mathrm{el}}(t)}_{\text{el}} + \underbrace{\frac{(K_d + B_d \cdot 72{,}8) \cdot 1000}{240\,000} I_{\mathrm{bilprod}}(t)}_{\text{fordon och batteri}} + u_d",
@@ -140,7 +145,7 @@ ALGORITMER = [
                        "mob.batteri_ef", "mob.underhall", "mob.bensin.ttw", "mob.bensin.wtt", "mob.bensin.fossil", "mob.bensin.bio", "mob.diesel.ttw",
                        "mob.diesel.wtt", "mob.diesel.fossil", "mob.diesel.bio", "mob.biogas.ttw", "mob.biogas.bio", "mob.phev_eldrift",
                        "mob.km_riket"],
-        "tabeller": ["kommuner", "utveckling", "personbil_livscykel"],
+        "tabeller": ["kommuner", "utveckling", "personbil_livscykel", "nv_inrikes_transporter", "personbil_bana"],
     },
     {
         "modul": "5 Matkonsumtion",
@@ -232,10 +237,10 @@ TABELLKALLOR = {
     "energiklasser": ("Energiklasser per byggnadstyp", "BOVERKET_BBR,MODELLVAL"),
     "ytschabloner": ("Ytschabloner per anläggningstyp", "SBUF_SCHABLON"),
     "kurvor": ("Tidskurvor: el och fjärrvärme (underlag för standardtakten) och trädtillväxt", "EU_REF2020,ITREE"),
-    "utveckling": ("Emissionsfaktorer över tid: årlig förändring per period", "TABELL_A_UTOKAD,EU_REF2020,IEA_EL2026,TRAFA_KM_2025,NV_KONSUMTION,REFUELEU2023,IATA_EFF2024,EU_KLIMATLAG2026,EEA_TP2025"),
+    "utveckling": ("Emissionsfaktorer över tid: årlig förändring per period", "TABELL_A_UTOKAD,EU_REF2020,IEA_EL2026,TRAFA_KM_2025,NV_KR2026_T4,MORFELDT2021,NV_KONSUMTION,REFUELEU2023,IATA_EFF2024,EU_KLIMATLAG2026,EEA_TP2025"),
     "markpooler": ("Kolförråd per marktyp och pool", "KSLA2025,SLU2025"),
     "bevarande": ("Bevarad andel per markanvändning", "MODELLVAL"),
-    "skogskol_kurvbibliotek": ("Skogskolmodellens kurvbibliotek per hektar", "SKOGSKOL104"),
+    "skogskol_kurvbibliotek": ("Skogskolmodellens kurvbibliotek per hektar", "SKOGSKOL106"),
     "kommuner": ("Bilar per hushåll och körsträcka per kommun", "SCB_TAB6589,SCB_TAB6568,RUS_KORSTRACKA,TRAFA_KM_2024"),
     "kostprofiler": ("Kostprofiler: andelar och klimatavtryck", "SCARBOROUGH2023"),
     "ovrig_konsumtion": ("Övrig konsumtion per hushållskategori", "SEI2026"),
@@ -243,4 +248,7 @@ TABELLKALLOR = {
     "flyg_underlag": ("Flygets värde per invånare: härledning, korskontroller och klimatmått", "AKERMAN2022,LEE2021,KAMB2018,CHALMERS2024,TRAFA_LUFT2017,TRAFA_LUFT2025,TS_LUFT2026,SCB_BEF2026,SCB_FOLK2025,SEI2026,NV_UTRIKESFLYG2025,OECD_FLYG2024,EASA2025,IATA_GLOBAL2026,TEOH2026,MODELLVAL"),
     "befolkning_unwpp2024": ("Världsbefolkning, medelvariant", "UNWPP2024"),
     "personbil_livscykel": ("Personbil: fordon, batteri, förbrukning och bränslen", "ICCT2025,FQD2015,PHEV_ICCT2022,TRAFA_KM_2025"),
+    "nv_inrikes_transporter": ("Inrikes transporter utom flyg, beslutade styrmedel", "NV_KR2026_T4"),
+    "personbil_bana": ("Personbilarnas gemensamma bana: g CO₂e per fordonskm år för år", "ICCT2025,NV_KR2026_T4,TV_UTSLAPP_2025,TRAFA_KM_2025,MORFELDT2021,REDUKTIONSPLIKT2025"),
+    "nmd_skog": ("NMD:s skogsklasser och Skogskolmodellens trädslag", "NMD2023,SKOGSKOL106"),
 }

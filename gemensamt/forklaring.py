@@ -229,7 +229,8 @@ def _sa_raknas_steg(res):
     s = res.scen
     nk = res.nyckeltal()
     pph = float(s["hushall"]["personer_per_hushall"]); bph_bta = float(s["hushall"]["bta_per_hushall"])
-    bta_bo = sum(sum(takt(b).values()) for b in s["byggnader"] if BYGGNADSTYPER.get(b.get("typ"), ("", False))[1])
+    from road2zero.omraden import byggbestand
+    bta_bo = sum(sum(takt(b).values()) for b in byggbestand(s, fb()) if BYGGNADSTYPER.get(b.get("typ"), ("", False))[1])
     kx = Kontext(fb(), s)
     ar = res.ar()
     y_ex = 2040 if 2040 in ar else ar[min(len(ar) - 1, 14)]
@@ -456,7 +457,7 @@ budgetutrymmet per person för valfri temperatur (1,5–2,0 °C) och sannolikhet
 #### Kopplade modeller och underlag
 - **Vägvis 2.3.1** (öppen källkod): hushåll, invånare och personbilar per DeSO 2024 ur SCB:s register, körsträcka per bil per kommun
   och DeSO-gränser. Används för kartorna och, om du väljer det, för bilinnehavet i mobiliteten.
-- **Skogskolmodellen 10.4:** kolförråd och förlorat upptag för skog i Förändrad markanvändning.
+- **Skogskolmodellen 10.6:** kolförråd och förlorat upptag för skog i Förändrad markanvändning (H100 24, förädlingsvinst 0 % om inget annat väljs).
 - **OpenStreetMap:** bakgrundskarta.
 
 #### Kända osäkerheter

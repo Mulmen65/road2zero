@@ -39,7 +39,10 @@ def test_malmo_samma_kol_som_tidigare():
     g = ruta(13.06, 55.57, 0.01)
     rader = [{"id": "a"}]
     tot = kolkarta.berika(rader, [("a", "anläggning", g)])
-    assert tot == MALMO_RUTA and {k: rader[0][k] for k in MALMO_RUTA} == MALMO_RUTA
+    assert {k: tot[k] for k in MALMO_RUTA} == MALMO_RUTA and {k: rader[0][k] for k in MALMO_RUTA} == MALMO_RUTA
+    # NMD:s skogsklasser (0.41.0): hektar per klass, aldrig mer än ytans land
+    assert set(tot["skog"]) <= {"111", "112", "113", "114", "115", "116", "117"}
+    assert 0 < sum(tot["skog"].values()) <= tot["ha"]
     # samma som den gamla vägen med bara Malmös rutnät
     m = kolkarta.ladda()
     assert kolkarta.berika([{"id": "a"}], [("a", "anläggning", g)], m=m) == tot

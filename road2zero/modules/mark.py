@@ -1,6 +1,6 @@
 """Modul 3 Förändrad markanvändning: kolförlust per pool, förlorad skogstillväxt, ny skog och förgröning.
 
-Skog räknas med Skogskolmodellen 10.4 (förberäknat kurvbibliotek). Öppen mark kompletteras med
+Skog räknas med Skogskolmodellen 10.6 (förberäknat kurvbibliotek, H100 24, förädlingsvinst 0 % om inget annat väljs). Öppen mark kompletteras med
 kolförråd per pool (SOC, DOM, biomassa) där riksgenomsnittet är standard och användaren kan ange egna värden.
 
 Två delar som inte överlappar redovisas var för sig:
@@ -13,8 +13,8 @@ from __future__ import annotations
 from ..kontext import Kontext
 from ..omraden import kartytor
 from ..factlib import Faktabibliotek
-from ..konstanter import (FORGRONING_FRAN, FORGRONING_TILL, KARTA_SKOG, SKOGSTYPER, SKOTSEL, TIDIGARE_MARK_FOR_SKOG,
-                          TRADSLAG)
+from ..konstanter import (FORADLINGSVINST, FORGRONING_FRAN, FORGRONING_TILL, KARTA_SKOG, SKOGSTYPER, SKOTSEL,
+                          TIDIGARE_MARK_FOR_SKOG, TRADSLAG)
 
 MODUL = "3 Förändrad markanvändning"
 # Två grupper som går att skilja åt i alla tabeller, diagram och exporter (användarens önskan): kol som försvinner direkt när
@@ -29,18 +29,34 @@ def _p(fb: Faktabibliotek, scen: dict, pid: str) -> float:
     return float(egna[pid]) if egna.get(pid) not in (None, "") else fb.param(pid)
 
 
+def foradlingsvinst(o: dict) -> int:
+    """Förädlingsvinst i procent för ny skog: 0 som standard, annars närmaste förberäknade nivå (FORADLINGSVINST)."""
+    try:
+        v = float(o.get("foradlingsvinst") or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return min(FORADLINGSVINST, key=lambda x: abs(x - v))
+
+
+def nyskog_kurva(prior: str, sp: str, mg: str, fv: int = 0) -> str:
+    return f"nybeskogning|{prior}|{sp}|{mg}|{'fv' + str(fv) if fv else ''}"
+
+
 def horisont(fb: Faktabibliotek) -> int:
     """Tidshorisonten för förlorad skogstillväxt. Låst (användarens val): egna värden i indata används inte."""
     return int(fb.param("mark.horisont"))
 
 
 def skogskurva(fb: Faktabibliotek, skog: str, alder) -> "object":
+    """Befintlig skog som växer fritt, för en marktyp (Barrskog, Tallskog …) eller ett trädslag (spruce, pine …)."""
     alder = 80 if int(alder or 40) >= 60 else 40
-    return fb.skogskurva(f"befintlig_skog|forest|{SKOGSTYPER[skog]}|natural|{alder}")
+    art = SKOGSTYPER.get(skog, skog)
+    return fb.skogskurva(f"befintlig_skog|forest|{art}|natural|{alder}")
 
 
 def tillvaxt_per_ha(fb: Faktabibliotek, skog: str, alder) -> float:
-    """Förlorad skogstillväxt i t CO2/ha: ekosystemets nettoupptag år 0–50 i befintlig skog (Skogskolmodellen)."""
+    """Förlorad skogstillväxt i t CO2/ha: ekosystemets nettoupptag år 0–50 i befintlig skog (Skogskolmodellen), för en
+    marktyp eller ett trädslag."""
     d = skogskurva(fb, skog, alder)
     return float(d.loc[d["ar"] == horisont(fb), "netto_kumulativt_tCO2_ha"].iloc[0])
 
@@ -130,14 +146,35 @@ def karta_forlust(k: Kontext) -> dict[str, float]:
             "bio": k.p("mark.karta_forlust_bio") / 100 if bio == "utslapp" else 0.0}
 
 
+def karta_alder(fb: Faktabibliotek, scen: dict) -> int:
+    return karta_skog(fb, scen)[1]
+
+
+def tillvaxt_yta(fb: Faktabibliotek, scen: dict, y: dict) -> tuple[float, str]:
+    """Förlorad skogstillväxt i t CO2 om all skog i en exploaterad yta tas bort, och hur den räknats.
+
+    Med NMD:s skogsklasser för ytan (0.41.0): hektar skog per klass × Skogskolmodellens upptag år 0–50 per hektar för
+    klassens trädslag (data/nmd_skog.csv). Ytor utan skogsklasser (äldre sparade filer, utdrag utan NMD-skikt): ytans
+    biomassakol × upptaget per ton biomassakol för kartans skogstyp (som före 0.41.0)."""
+    alder = karta_alder(fb, scen)
+    skog = y.get("skog")
+    if skog is not None:
+        tm = fb.nmd_tradslag()
+        return sum(float(ha) * tillvaxt_per_ha(fb, tm[kod], alder) for kod, ha in skog.items() if kod in tm), "skog"
+    return float(y.get("bio_t") or 0) * tillvaxt_per_t_bio(fb, scen), "biomassa"
+
+
 def karta_ar(y: dict) -> list[int]:
     a0, a1 = int(y["start"]), int(y["slut"])
     return list(range(a0, max(a0, a1) + 1))
 
 
 def berakna_karta(k: Kontext, c2co2: float):
-    """Kolet i den exploaterade ytan (per 10 m-ruta) förloras i jämn takt under ytans byggår. När biomassan räknas som
-    utsläpp förloras också trädens tillväxt under 50 år, bokförd i samma takt (ett åtagande när träden tas bort)."""
+    """Kolet i den exploaterade ytan (per 10 m-ruta) förloras i jämn takt under ytans byggår. Skog som tas bort ger också
+    förlorad tillväxt under 50 år, bokförd i samma takt (ett åtagande när träden tas bort). Den redovisas för sig och
+    räknas oavsett om biomassan ingår (0.41.0, användarens val). Ytor utan NMD:s skogsklasser (äldre filer, utdrag utan
+    NMD-skikt) räknas som före 0.41.0: ur biomassakolet, som utsläpp bara när biomassan räknas som utsläpp (med avdrag från
+    budgeten följer tillväxten med i avdraget, omradesbudget.biomassa_avdrag)."""
     ytor = kartytor(k.scen)
     if not ytor:
         return
@@ -149,28 +186,37 @@ def berakna_karta(k: Kontext, c2co2: float):
             v = float(y.get(f"{p}_t") or 0) * andel[p] * c2co2
             tot[p] += v
             for a in ar:
-                k.add("Förändrad markanvändning", namn, MODUL, a, v / len(ar))
+                k.add("Förändrad markanvändning", namn, MODUL, a, v / len(ar), yta=y.get("yta"))
     ha = sum(float(y.get("ha") or 0) for y in ytor)
     for p, namn in POOLER_KARTA.items():
         lager = sum(float(y.get(f"{p}_t") or 0) for y in ytor)
         k.steg(MODUL, f"Exploaterad yta: {namn}", round(tot[p], 1), "t CO2",
                f"{lager:.1f} t C i {ha:.1f} ha × {andel[p]:.0%} × 44/12")
-    if andel["bio"] <= 0:
-        return
     k.tabell("skogskol_kurvbibliotek")
-    k.p("mark.skog_andel_bio"); k.p("mark.karta_skogsalder"); k.anvanda.add("mark.horisont")
-    f = tillvaxt_per_t_bio(k.fb, k.scen)
-    skog, alder = karta_skog(k.fb, k.scen)
-    tv = 0.0
+    k.p("mark.karta_skogsalder"); k.anvanda.add("mark.horisont")
+    bort = k.p("mark.karta_forlust_bio") / 100          # andelen av träden som tas bort
+    tv, satt, skog_ha = 0.0, set(), 0.0
     for y in ytor:
         ar = karta_ar(y)
-        v = float(y.get("bio_t") or 0) * andel["bio"] * f
+        v0, hur = tillvaxt_yta(k.fb, k.scen, y)
+        if hur == "biomassa" and (k.scen["mark"].get("karta") or {}).get("bio", "nej") != "utslapp":
+            continue
+        satt.add(hur)
+        skog_ha += sum(float(x) for x in (y.get("skog") or {}).values())
+        v = v0 * bort
         tv += v
-        for a in ar:
-            k.add("Förändrad markanvändning", TILLVAXT, MODUL, a, v / len(ar))
-    lager = sum(float(y.get("bio_t") or 0) for y in ytor)
+        if v:
+            for a in ar:
+                k.add("Förändrad markanvändning", TILLVAXT, MODUL, a, v / len(ar), yta=y.get("yta"))
+    if not satt:
+        return
+    alder = karta_alder(k.fb, k.scen)
+    if "biomassa" in satt:
+        k.p("mark.skog_andel_bio")
+    text = (f"{skog_ha:.1f} ha skog (NMD) × upptag år 0–50 per trädslag, {alder} år" if satt == {"skog"} else
+            f"biomassakol × {tillvaxt_per_t_bio(k.fb, k.scen):.2f} t CO2 per t C ({karta_skog(k.fb, k.scen)[0]}, {alder} år)")
     k.steg(MODUL, f"Exploaterad yta: förlorad skogstillväxt {horisont(k.fb)} år", round(tv, 1), "t CO2",
-           f"{lager:.1f} t C biomassa × {andel['bio']:.0%} × {f:.2f} t CO2 per t C ({skog}, {alder} år, Skogskolmodellen)")
+           f"{text} × {bort:.0%} av träden, Skogskolmodellen")
 
 
 def berakna(k: Kontext):
@@ -212,7 +258,8 @@ def berakna(k: Kontext):
             sp = TRADSLAG.get(o.get("tradslag") or "Blandskog (gran/bok)", "mixed")
             mg = SKOTSEL.get(o.get("skotsel") or "Fri utveckling", "natural")
             prior = TIDIGARE_MARK_FOR_SKOG.get(o["fran"], "grassland")
-            d = k.fb.skogskurva(f"nybeskogning|{prior}|{sp}|{mg}|")
+            fv = foradlingsvinst(o)
+            d = k.fb.skogskurva(nyskog_kurva(prior, sp, mg, fv))
             serie = dict(zip(d["ar"].astype(int), d["netto_arligt_tCO2_ha"].astype(float)))
             tot = 0.0
             for y in k.ar:
@@ -222,7 +269,7 @@ def berakna(k: Kontext):
                     k.add("Negativa utsläpp", "Ny skog", MODUL, y, -v)
                     tot += v
             k.steg(MODUL, f"{rubrik}: upptag i ny skog", round(-tot, 1), "t CO2",
-                   f"kurva {prior}, {o.get('tradslag')}, {o.get('skotsel')}, från {ar}")
+                   f"kurva {prior}, {o.get('tradslag')}, {o.get('skotsel')}, förädlingsvinst {fv} %, från {ar}")
         # förgröning av hårdgjord mark
         if o["fran"] in FORGRONING_FRAN and o["till"] in FORGRONING_TILL:
             g0 = k.p("mark.forgroning_start"); m = k.p("mark.forgroning_mattnad"); n = int(k.p("mark.forgroning_ar"))

@@ -11,6 +11,7 @@ import zlib
 import streamlit as st
 
 from road2zero import __version__
+from road2zero import omraden
 from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_excel
 from road2zero.excel_mall import ar_mall, lasa_mall, ovanpa, till_mall
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
@@ -166,9 +167,10 @@ def _oppna_mall(data: bytes, mal: str) -> str:
                {sid: sid for sid in fran} if all(sid in NAMN for sid in fran) else dict(zip(fran, NAMN)))
     delar, varningar = [], []
     for sid, n in mal_for.items():
-        if ss.scenarier[n].get("crb_import"):
+        if ss.scenarier[n].get("crb_import") or omraden.omr(ss.scenarier[n]).get("ytor"):
             s, v = ovanpa(ss.scenarier[n], ra[sid], fb())
             kolkarta.uppdatera_bilmodell(s)
+            kolkarta.uppdatera_lage(s)
             delar.append(f"{n}: mallen ovanpå CRB-filen")
             varningar += [f"Scenario {n}: {x}" for x in v]
         else:
@@ -177,6 +179,9 @@ def _oppna_mall(data: bytes, mal: str) -> str:
             if s["projekt"].get("crb_fil"):
                 varningar.append(f"Scenario {n}: mallen anger CRB-filen {s['projekt']['crb_fil']}, men scenariot hade ingen CRB-fil. "
                                  "Läs in CRB-filen och sedan mallen igen för att få kartan och markkolet.")
+            elif omraden.omr(s).get("ytor") and not any(y.get("geometry") for y in omraden.omr(s)["ytor"]):
+                varningar.append(f"Scenario {n}: mallens ytor saknar karta och kol. Läs in CRB-filen med ytorna under Karta & "
+                                 "områden; mallens bostäder, år, egna bilar och urval behålls.")
         satt(n, s)
     if len(mal_for) == 1:
         aktivera(next(iter(mal_for.values())))
@@ -208,7 +213,8 @@ def etikett(n: str) -> str:
 
 def medtagna(krav_byggnader=False) -> list[str]:
     """Ordinarie jämförelse omfattar också planer med enbart anläggningsytor."""
-    return [n for n in NAMN if ss.scenarier[n]["byggnader"] or
+    from road2zero import omraden
+    return [n for n in NAMN if ss.scenarier[n]["byggnader"] or omraden.bygger(ss.scenarier[n]) or
             (not krav_byggnader and ss.scenarier[n]["anlaggning"]["ytor"])]
 
 

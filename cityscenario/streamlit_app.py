@@ -202,7 +202,8 @@ def rattvis(res: dict):
     ui_jamforelse.rattvis()
 
 
-EFTER = {"oversikt": oversikt, "jamforelse": jamforelse, "rattvis": rattvis}
+EFTER = {"oversikt": oversikt, "jamforelse": jamforelse, "rattvis": rattvis,
+         "karta": lambda res: ui_omraden.resultat_per_yta(ss.scenarier, res)}
 
 INGRESS = {
     "oversikt": "Tre planer eller scenarier med samma motor: bygg, energi, mark, mobilitet och konsumtion år för år mot en klimatbudget.",

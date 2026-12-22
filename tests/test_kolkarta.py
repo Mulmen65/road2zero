@@ -60,13 +60,18 @@ def test_crb_ger_markkol_i_markkategorin():
     res = berakna(s)
     mark = res.lang[res.lang["kategori"] == "Förändrad markanvändning"]
     c2 = fb.param("allm.c_till_co2")
-    assert mark["t"].sum() == pytest.approx((tot["soc_t"] + tot["dom_t"]) * c2)
+    from road2zero.modules.mark import TILLVAXT, tillvaxt_yta
+    momentan = mark[mark["delpost"] != TILLVAXT]["t"].sum()
+    assert momentan == pytest.approx((tot["soc_t"] + tot["dom_t"]) * c2)
+    # skog enligt NMD ger förlorad tillväxt även när biomassan inte räknas (0.41.0)
+    assert tot["skog"] and mark[mark["delpost"] == TILLVAXT]["t"].sum() == pytest.approx(
+        tillvaxt_yta(fb, s, {"skog": tot["skog"]})[0], rel=1e-9)
     assert set(mark["ar"]) == {2030, 2031}
     # biomassan som utsläpp och lägre andel markkol
     s["mark"]["karta"]["bio"] = "utslapp"
     s["parametrar"]["mark.karta_forlust_soc"] = 50.0
     mark = berakna(s).lang.query("kategori == 'Förändrad markanvändning'")
-    tillvaxt = tot["bio_t"] * mark_modul.tillvaxt_per_t_bio(fb, s)
+    tillvaxt = tillvaxt_yta(fb, s, {"skog": tot["skog"]})[0]       # NMD:s skog, inte biomassan per ton
     assert tillvaxt > 0
     assert mark["t"].sum() == pytest.approx((tot["soc_t"] * 0.5 + tot["dom_t"] + tot["bio_t"]) * c2 + tillvaxt)
     assert mark[mark["delpost"] == mark_modul.TILLVAXT]["t"].sum() == pytest.approx(tillvaxt)

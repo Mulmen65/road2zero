@@ -635,7 +635,8 @@ def indata_rader(text: str, max_tecken: int = 30000) -> list[tuple[str, int]]:
 
 
 def visa(res):
-    if not ss.scen["byggnader"]:
+    from road2zero.omraden import bygger
+    if not ss.scen["byggnader"] and not bygger(ss.scen):
         st.info("Inga byggnader ännu. Lägg till byggbeståndet under Indata → 1 Byggnader; invånarna och deras utsläpp följer av bostäderna.")
     u = valj(res)
     if not u.kat:

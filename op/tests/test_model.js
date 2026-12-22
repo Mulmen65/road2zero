@@ -213,16 +213,50 @@ test('Varje utbyggnadsområde fördelas fullt ut på DeSO', () => {
   for (const a of D.expl.omraden) near(a.delar.reduce((s, d) => s + d.andel, 0), 1, 1e-4, a.namn);
 });
 
-test('Kontrollsiffror (perspektiv A, el Boverket): 560,1 kt 2024; 2050 566,6 kt med oförändrad flotta (1.3) och 180,0 kt med beslutade styrmedel', () => {
-  const R = M.compute(S, {}), R1 = M.compute(S, {flottaVal: 'oforandrad'});
+test('Kontrollsiffror (perspektiv A, el Boverket): 560,1 kt 2024; 2050 566,6 kt med oförändrad flotta (1.3), 192,2 kt med den gemensamma banan och 217,4 kt med elektrifiering fem år senare (0.41.0)', () => {
+  const R = M.compute(S, {}), R1 = M.compute(S, {flottaVal: 'oforandrad'}), R2 = M.compute(S, {flottaVal: 'senare'});
   near(M.view(S, R, 2024).city.total / 1000, 560.1, 2e-4); near(M.view(S, R1, 2024).city.total / 1000, 560.1, 2e-4);
-  near(M.view(S, R1, 2050).city.total / 1000, 566.6, 2e-4); near(M.view(S, R, 2050).city.total / 1000, 180.0, 1e-3);
+  near(M.view(S, R1, 2050).city.total / 1000, 566.6, 2e-4); near(M.view(S, R, 2050).city.total / 1000, 192.2, 1e-3);
+  near(M.view(S, R2, 2050).city.total / 1000, 217.4, 1e-3);
 });
 
-test('Fordonsflottan: index 1 till 2026; bränslekedjan följer beslutade styrmedel, tillverkningen bilproduktionens kurva; delarna summerar', () => {
+test('Förlorad skogstillväxt (0.41.0): NMD:s skog per område × upptag år 0–50, bokförd under byggåren, andelen som tas bort', () => {
+  const R = M.compute(S, {}), tv = D.expl.skogstillvaxt.t_co2_ha;
+  let vantat = 0; for (const a of D.expl.omraden) for (const [k, ha] of Object.entries(a.skog || {})) vantat += ha * tv[k];
+  const summa = R.years.reduce((s, y, yi) => s + R.comp.skog[yi].reduce((x, v) => x + v, 0), 0);
+  near(summa, vantat, 1e-9, 'hela skogen tas bort');
+  near(vantat / 1000, 35.6, 0.01, 'kt');
+  assert.ok(Math.abs(R.areas.reduce((s, a) => s + a.skogHa, 0) - 107.79) < 0.02, 'ha skog');
+  const Rh = M.compute(S, {skogBort: 0.5});
+  near(Rh.years.reduce((s, y, yi) => s + Rh.comp.skog[yi].reduce((x, v) => x + v, 0), 0), vantat / 2, 1e-9, 'halva skogen');
+  // ingen skog före byggstart
+  const a = R.areas.find(x => x.skog > 0), yi = R.years.indexOf(a.s - 1);
+  assert.ok(yi < 0 || R.comp.skog[yi].every(v => v === 0) || R.areas.some(x => x.skog > 0 && x.s <= a.s - 1));
+});
+
+test('Personbilsbanan är densamma som Road2Zeros tabell (road2zero/data/personbil_bana.csv)', () => {
+  const rader = fs.readFileSync(path.resolve(OP, '..', 'road2zero', 'data', 'personbil_bana.csv'), 'utf8').trim().split('\n');
+  const h = rader[0].split(';'), t = rader.slice(1).map(r => Object.fromEntries(r.split(';').map((v, i) => [h[i], h[i] === 'variant' ? v : +v])));
+  for (const v of ['referens', 'senare']) {
+    const d = Object.fromEntries(t.filter(r => r.variant === v).map(r => [r.ar, r])), b = d[2026];
+    for (let y = 2026; y <= 2050; y++) {
+      near(M.PERSONBIL[v].bransle[y - 2026], d[y].bransle_g / b.bransle_g, 1e-5, v + ' bränsle ' + y);
+      near(M.PERSONBIL[v].el[y - 2026], d[y].el_kwh / b.el_kwh, 1e-5, v + ' el ' + y);
+      near(M.PERSONBIL[v].fordon[y - 2026], (d[y].fordon_g + d[y].underhall_g) / (b.fordon_g + b.underhall_g), 1e-5, v + ' fordon ' + y);
+    }
+  }
+});
+
+test('Fordonsflottan: index 1 till 2026; bränslekedjan följer beslutade styrmedel, laddelen och fordonen banan; delarna summerar', () => {
   const P = M.params({});
-  for (const y of [2024, 2025, 2026]) { near(M.flottaIndex(P, y), 1, 1e-12); near(M.bilprodIndex(P, y), 1, 1e-12); }
-  near(M.flottaIndex(P, 2030), Math.pow(1 - 0.0458, 4), 1e-12); near(M.bilprodIndex(P, 2030), Math.pow(1 - 0.037, 4), 1e-12);
+  for (const y of [2024, 2025, 2026]) { near(M.flottaIndex(P, y), 1, 1e-12); near(M.bilprodIndex(P, y), 1, 1e-12); near(M.laddelIndex(P, y), 1, 1e-12); }
+  // Naturvårdsverket 2026, tabell 4: 16,7 Mt 2025, 13,8 år 2030, 10,6 år 2035, 6,2 år 2040 och 4,4 år 2045; trafikarbetet +0,87 % per år
+  const nv = (a, b, n) => Math.pow(b / a, n / 5) / Math.pow(1.0087, n);
+  near(M.flottaIndex(P, 2030), nv(16.7, 13.8, 4), 2e-3); near(M.flottaIndex(P, 2035), nv(16.7, 13.8, 4) * nv(13.8, 10.6, 5), 2e-3);
+  near(M.flottaIndex(P, 2045), nv(16.7, 13.8, 4) * nv(13.8, 10.6, 5) * nv(10.6, 6.2, 5) * nv(6.2, 4.4, 5), 2e-3);
+  near(M.bilprodIndex(P, 2030), M.PERSONBIL.referens.fordon[4], 1e-12); near(M.laddelIndex(P, 2030), M.PERSONBIL.referens.el[4], 1e-12);
+  const Ps = M.params({flottaVal: 'senare'});
+  assert.ok(M.flottaIndex(Ps, 2040) > M.flottaIndex(P, 2040) && M.laddelIndex(Ps, 2040) < M.laddelIndex(P, 2040));
   const R = M.compute(S, {});
   R.years.forEach((y, yi) => {
     const m = R.comp.mobilitet[yi].reduce((a, b) => a + b, 0) + R.comp.nymob[yi].reduce((a, b) => a + b, 0), d = R.mobDelar[yi];
@@ -274,13 +308,13 @@ test('Lokaliseringskartan: delarna summerar, energin bara när den är vald, typ
 
 test('Energi i byggnader valbar: utan energi = summan minus energi och nya byggnaders energi; komponenterna oförändrade', () => {
   const Rm = M.compute(S, {}), Ru = M.compute(S, {energiVal: 'utan'});
-  assert.deepStrictEqual(M.aktiva(Ru.P), ['mobilitet', 'bygg', 'mark', 'nymob']); assert.deepStrictEqual(M.aktiva(Rm.P), M.COMPONENTS);
+  assert.deepStrictEqual(M.aktiva(Ru.P), ['mobilitet', 'bygg', 'mark', 'skog', 'nymob']); assert.deepStrictEqual(M.aktiva(Rm.P), M.COMPONENTS);
   for (const ar of [...M.YEARS, 'ack']) {
     const vm = M.view(S, Rm, ar), vu = M.view(S, Ru, ar);
     for (const c of M.COMPONENTS) near(vu.city[c], vm.city[c], 1e-9, ar + ' ' + c);
     near(vu.city.total, vm.city.total - vm.city.energi - vm.city.nydrift, 1e-9, 'total ' + ar);
     near(vu.city.exploatering, vm.city.exploatering - vm.city.nydrift, 1e-9, 'exploatering ' + ar);
-    for (let i = 0; i < S.n; i += 17) near(vu.rows[i].total, vu.rows[i].mobilitet + vu.rows[i].bygg + vu.rows[i].mark + vu.rows[i].nymob, 1e-9, 'rad ' + i);
+    for (let i = 0; i < S.n; i += 17) near(vu.rows[i].total, vu.rows[i].mobilitet + vu.rows[i].bygg + vu.rows[i].mark + vu.rows[i].skog + vu.rows[i].nymob, 1e-9, 'rad ' + i);
   }
   const bm = M.cityByYear(Rm), bu = M.cityByYear(Ru);
   bu.forEach((r, k) => { near(r.total, bm[k].total - bm[k].energi - bm[k].nydrift, 1e-9, 'år ' + r.year); near(r.totalAlla, bm[k].total, 1e-9); });

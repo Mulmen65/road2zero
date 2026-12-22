@@ -24,7 +24,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from .factlib import Faktabibliotek, ladda
-from .konstanter import (ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, MARKTYPER, NIVA_NAMN, SCHABLON_PRODUKT, SKOTSEL, STOMMAR,
+from .konstanter import (ANLAGGNINGSTYPER, BYGGNADSTYPER, DRIVLINOR, FORADLINGSVINST, MARKTYPER, NIVA_NAMN, SCHABLON_PRODUKT, SKOTSEL, STOMMAR,
                          TILL_MARK, TRADSLAG, VIRKESPRODUKTER)
 from .scenario import fran_json, ny_andel, tomt
 from .utveckling import EL_ETIKETT, FJV_FORMER, PERIODNAMN, fjv_kurva
@@ -78,6 +78,7 @@ def _listor(fb: Faktabibliotek, scenarier: list[str]) -> dict[str, dict]:
         "till_mark": {m: m for m in TILL_MARK},
         "tradslag": {t: t for t in TRADSLAG},
         "skotsel": {t: t for t in SKOTSEL},
+        "foradlingsvinst": {v: f"{v} %" for v in FORADLINGSVINST},
         "faktor": {r["faktor"]: r["namn"] for _, r in fb.utveckling.iterrows()},
     }
 
@@ -205,6 +206,7 @@ LISTBLAD = {
         ("Från", "fran", "val", "fran_mark", 20), ("Till", "till", "val", "till_mark", 22), ("Hektar", "ha", "tal", None, 10),
         ("År", "ar", "heltal", None, 9), ("Trädslag (ny skog)", "tradslag", "val", "tradslag", 20),
         ("Skötsel (skog)", "skotsel", "val", "skotsel", 20), ("Skogsålder (år)", "skogsalder", "heltal", None, 12),
+        ("Förädlingsvinst ny skog (%)", "foradlingsvinst", "val", "foradlingsvinst", 14),
     ]),
     "8a Biokol": ("negativa/biokol", [
         ("Gropar", "gropar", "tal", None, 10), ("År", "ar", "heltal", None, 9),
@@ -220,12 +222,22 @@ LISTBLAD_TEXT = {
                    "köpt fjärrvärme per m² BTA ersätter energiklassens värden (valfritt). Egen fördelning: skriv BTA per år som "
                    "2030: 5000; 2031: 8000.",
     "2a Anläggningsytor": "En rad per yta. Kaj och bro saknar ytschablon och anges som engångsvärden.",
-    "3 Markanvändning": "En rad per övergång. Trädslag, skötsel och skogsålder gäller skog (befintlig eller nyplanterad).",
+    "3 Markanvändning": "En rad per övergång. Trädslag, skötsel och skogsålder gäller skog (befintlig eller nyplanterad). "
+                        "Förädlingsvinst (0 % som standard) gäller bara ny planterad skog.",
 }
 UTV_BLAD = "9 Emissionsfaktorer"
+YTOR_BLAD = "3b Ytor"
+# Kolumnerna i bladet Ytor: (rubrik, nyckel i ytan, typ, går att ändra, bredd). Beräknade kolumner är bara information.
+YTKOL = [("Id", "id", "text", True, 8), ("Yta", "namn", "text", True, 30), ("Bostäder", "bostader", "heltal", True, 10),
+         ("Arbetsplatser", "arbetsplatser", "heltal", True, 12), ("Byggstart", "start", "heltal", True, 10),
+         ("Klart", "slut", "heltal", True, 9), ("Ytans area (ha)", "ha_yta", "tal", False, 11),
+         ("Bostäder per ha", "tathet", "tal", False, 11), ("Km till Malmö C", "dist_km", "tal", False, 11),
+         ("Bilar per hushåll, läget", "bph", "tal", False, 13), ("Km per bil, läget", "km", "tal", False, 12),
+         ("Egna bilar per hushåll", "egen_bph", "tal", True, 13), ("Egen km per bil", "egen_km", "tal", True, 12),
+         ("Markkol och DOM (t C)", "markkol", "tal", False, 12), ("Skog (ha)", "skog_ha", "tal", False, 10)]
 KOMMUNVARDEN = {"mobilitet/bilar_per_hushall": "bilmetod", "mobilitet/km_per_bil": "kmmetod"}
 ORDNING = ["0 Projekt", "1 Byggnader", "2a Anläggningsytor", "2b Masshantering", "2c Betong i anläggning", "2d Ledningar",
-           "2e Engångsvärden", "3 Markanvändning", "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
+           "2e Engångsvärden", "3 Markanvändning", YTOR_BLAD, "4 Mobilitet", "5 Mat", "6 Konsumtion och flyg", "7 Offentlig sektor",
            "8a Biokol", "8b Stadsträd", UTV_BLAD, "Egna faktorer"]
 
 
@@ -468,12 +480,55 @@ def till_mall(scenarier: dict[str, dict] | None = None, fb: Faktabibliotek | Non
         _rullista(ws, f"A3:A{r + RADER}", "scenario", ref)
         _rullista(ws, f"B3:B{r + RADER}", "faktor", ref)
 
+    def skriv_ytor():
+        ws = wb.create_sheet(YTOR_BLAD)
+        ws.cell(1, 1, "En rad per yta (till exempel översiktsplanens utbyggnadsområden). Kryssa med x i kolumnerna Scenario A–C "
+                      "vilka ytor som ingår. Ytorna bygger då scenariot: bostäder och arbetsplatser ger byggnaderna (BTA per hushåll "
+                      "och per arbetsplats), varje yta byggs under sina egna år, och hushållens bilar räknas per yta. Bilar per "
+                      "hushåll och km per bil efter läget är beräknade (täthet och avstånd till Malmö C, som Malmö kolkarta); skriv "
+                      "egna värden i de gula kolumnerna för att ersätta dem. Kartan och kolet i marken kommer från CRB-filen.").font = GRA
+        ws.cell(1, 1).alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=12)
+        ws.row_dimensions[1].height = 60
+        _rubrikrad(ws, 2, [k[0] for k in YTKOL] + [f"Scenario {sid}" for sid in ids], [k[4] for k in YTKOL] + [11] * len(ids))
+        ws.freeze_panes = "C3"
+        alla = []
+        for s in scenarier.values():
+            o = (((s or {}).get("mark") or {}).get("karta") or {}).get("omraden") or {}
+            if o.get("ytor"):
+                alla = o["ytor"]
+                break
+        valda = {sid: set(((((s or {}).get("mark") or {}).get("karta") or {}).get("omraden") or {}).get("valda") or [])
+                 for sid, s in scenarier.items()}
+        r = 3
+        for y in alla:
+            v = dict(y, markkol=float(y.get("soc_t") or 0) + float(y.get("dom_t") or 0),
+                     skog_ha=sum(float(x) for x in (y.get("skog") or {}).values()))
+            for j, (_, nyckel, typ, andra, _b) in enumerate(YTKOL, 1):
+                x = v.get(nyckel)
+                c = ws.cell(r, j, round(float(x), 4) if typ == "tal" and x not in (None, "") else x)
+                c.border = LINJE
+                if andra:
+                    c.fill = FYLL
+                else:
+                    c.fill, c.font = STD, GRA
+            for j, sid in enumerate(ids, len(YTKOL) + 1):
+                c = ws.cell(r, j, "x" if y["id"] in valda[sid] else None)
+                c.fill, c.border = FYLL, LINJE
+            r += 1
+        for rr in range(r, r + RADER):
+            for j in range(1, len(YTKOL) + len(ids) + 1):
+                if j > len(YTKOL) or YTKOL[j - 1][3]:
+                    ws.cell(rr, j).fill = FYLL
+
     vb = _vardeblad(fb)
     for titel in ORDNING:
         if titel in vb:
             skriv_vardeblad(titel, vb[titel])
         elif titel in LISTBLAD:
             skriv_listblad(titel)
+        elif titel == YTOR_BLAD:
+            skriv_ytor()
         else:
             skriv_utveckling()
     wb.move_sheet(MARKOR, offset=len(wb.sheetnames))
@@ -562,6 +617,31 @@ def lasa_mall(data: bytes, fb: Faktabibliotek | None = None) -> dict[str, dict]:
                 scen(r[0])
         for sid, poster in per.items():
             _satt(ut[sid], sok, [_komplettera(sok, p, ut[sid], fb) for p in poster])
+
+    if YTOR_BLAD in wb.sheetnames:
+        rader = list(wb[YTOR_BLAD].iter_rows(values_only=True))
+        start = next((i for i, r in enumerate(rader[:4]) if r and r[0] == "Id"), None)
+        if start is not None:
+            rubriker = [str(c).strip() if c is not None else "" for c in rader[start]]
+            spec = {k[0]: k for k in YTKOL}
+            scen_kol = {i: h[len("Scenario "):].strip() for i, h in enumerate(rubriker) if h.startswith("Scenario ")}
+            ytor, val = [], {}
+            for nr, r in enumerate(rader[start + 1:], start + 2):
+                if not r or r[0] in (None, ""):
+                    continue
+                y = {"id": str(r[0]).strip()}
+                for i, h in enumerate(rubriker):
+                    if h in spec and spec[h][3] and h != "Id" and i < len(r):
+                        x = _in(r[i], spec[h][2], None, f"{YTOR_BLAD}, rad {nr}, {h}")
+                        if x is not None:
+                            y[spec[h][1]] = x
+                ytor.append(y)
+                for i, sid in scen_kol.items():
+                    if i < len(r) and str(r[i] or "").strip().casefold() in ("x", "ja", "1", "true", "sant"):
+                        val.setdefault(sid, []).append(y["id"])
+            if ytor:
+                for sid in set(scen_kol.values()):
+                    _satt(scen(sid), "mark/karta/omraden", {"ytor": ytor, "valda": val.get(sid, []), "fil": "Excel-mallen"})
 
     if UTV_BLAD in wb.sheetnames:
         faktorer = listor["faktor"]
@@ -666,5 +746,10 @@ def ovanpa(bas: dict, ra: dict, fb: Faktabibliotek | None = None) -> tuple[dict,
     elif crb_fil and har.get("fil") and har["fil"].casefold() != str(crb_fil).casefold():
         varningar.append(f"Mallen anger CRB-filen {crb_fil}, men scenariot har {har['fil']}. Kontrollera att rätt fil är inläst.")
     s = copy.deepcopy(bas)
+    ra = copy.deepcopy(ra)
+    ytor_excel = (((ra.get("mark") or {}).get("karta") or {}).pop("omraden", None))
     _sla_ihop(s, {k: v for k, v in ra.items() if not (k == "byggnader" and not v)})
+    if ytor_excel:
+        from .omraden import uppdatera_ytor
+        uppdatera_ytor(s, ytor_excel["ytor"], ytor_excel.get("valda") or [])
     return fran_json(json.dumps(s, ensure_ascii=False), fb), varningar

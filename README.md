@@ -99,7 +99,7 @@ Välj datalager, kommun och byggperiod för objekt som saknar årtal. Granska **
 och välj sedan **Importera**. Varje import skapar ett nytt projekt med modellens standardantaganden.
 
 **Kolet i marken (Malmö):** ligger CRB-ytorna i Malmö räknas kolförrådet under dem per 10 m-ruta med samma underlag och
-regler som Malmö kolkarta 4.20: markkol (SOC 0–0,5 m) och förna och död ved (DOM) ur SLU:s markkolskartor 2023 och biomassa
+regler som Malmö kolkarta 5.0: markkol (SOC 0–0,5 m) och förna och död ved (DOM) ur SLU:s markkolskartor 2023 och biomassa
 ur SLU:s Skogliga grunddata (urvalet Vegetation). Under Indata → 3 Markanvändning väljer du hur stor andel av varje pool som
 förloras (standard 100 %) och om biomassan ska ingå (standard nej). Förlusten bokförs under Förändrad markanvändning i jämn takt
 under varje grupps byggår. Underlaget byggs med `python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta`.
@@ -114,12 +114,45 @@ kalibrering gäller Malmös stadsträd), takandelen saknas än (OSM-byggnader; N
 percentilklasserna i kartlagret räknas bland Gävles egna landrutor. Bilmodellen Täthet och läge gäller bara Malmö.
 Contains modified Copernicus Sentinel data 2024–2025. Byggs med `verktyg/kolkarta_omrade.py` (se skriptets hjälptext).
 
+**Road2Zero och Malmö kolkarta speglar varandra (0.41.0, kolkartan 5.0):** samma scenario ger samma resultat i båda modellerna,
+inom 0,5 % för markkol, förlorad skogstillväxt, bilar och budget (kontrollerat för alla 36 utbyggnadsområden i ÖP 2023, för fokus 1
+och för varje område för sig; största skillnad 0,2 %). Det som är gemensamt:
+
+* **Personbilarnas utsläppsbana** (`road2zero/personbilsbana.py`, `data/personbil_bana.csv`): livscykelfaktor per drivlina (ICCT 2025)
+  där elbilarnas andel av körsträckan (raden `bev` i `utveckling.csv`) är kalibrerad så att bränsledelen per fordonskm följer
+  Naturvårdsverkets scenario med beslutade styrmedel för inrikes transporter (KR2026, tabell 4, delat med trafikarbetet +0,87 %
+  per år enligt Trafikverket), med reduktionsplikten 10 % (från 1 juli 2025). 214 g CO₂e per fordonskm 2026, 182 g 2030, 91 g 2040
+  och 52 g 2050. Laddhybriderna ökar 2026–2030 och fasas ut till 2050 (fordonsflottans medellivslängd 16,9 år, Morfeldt m.fl. 2021).
+  Banan byggs med `python verktyg/bygg_personbilsbana.py`, som också skriver OP:s index. Road2Zero-OP och kolkartan har valet
+  *elektrifiering fem år senare*.
+* **Halvårsregel** för hushåll, bilar och budget i båda modellerna: de som flyttar in under ett år räknas ett halvt år.
+* **Förlorad skogstillväxt** (Framtida förlorat upptag): skog enligt NMD 2023:s skogsklasser på fastmark i den exploaterade ytan
+  (nytt skikt `skog.bin.gz` i kolutdraget, `verktyg/hamta_kolkarta.py`) × Skogskolmodellen 10.6:s nettoupptag år 0–50 per hektar för
+  klassens trädslag (`data/nmd_skog.csv`: tallskog = tall, granskog = gran, barrblandskog = barrskog, lövblandad barrskog och
+  triviallövskog = blandskog, ädellövskog = bok; ålder 40 år) × andelen träd som tas bort. Den redovisas som egen delpost och räknas
+  oavsett om biomassan ingår. Ytor utan skogsklasser (äldre filer) räknas som förut, per ton biomassakol, när biomassan räknas som utsläpp.
+* **Skogskurvorna** ur Skogskolmodellen 10.6 (södra Sverige, H100 24 m, förädlingsvinst 0 %), byggda med
+  `node verktyg/bygg_skogskurvor.cjs <skogsmotor_10_6.js>`. Tidigare 10.4 med 20 % förädlingsvinst och bonitet 6.
+* **Förädlingsvinst** är ett tillval för nyplanterad skog (Indata → Markövergångar, och Excel-mallen): 0 % som standard, 10, 15, 20
+  eller 25 % (Skogforsk: dagens plantor 10–15 %, nya fröplantager 25–34 %).
+* **Bilar per hushåll efter läget per yta:** varje yta i Karta & områden får täthet (bostäder per hektar av ytans area) och avstånd
+  (medel över ytans hektarrutor till Malmö C) som i kolkartan, kolkartans regressionsmodell för bilar per hushåll och körsträckan för
+  ytans DeSO (Vägvis B_gtfs). Mobiliteten räknas per yta med ytans egna hushåll och år.
+
+**Ytor som bygger scenariot (0.41.0):** ytorna i en CRB-fil med översiktsplanens utbyggnadsområden har bostäder, arbetsplatser och
+byggår. När kryssrutan *Ytorna bygger scenariot* är på (standard när ytorna har bostäder) ger de valda ytorna scenariots byggnader
+(flerbostadshus = bostäder × BTA per hushåll, kontor = arbetsplatser × m² per arbetsplats), hushåll, bilar, markkol och skog, var och en
+med sin egen byggperiod. Karta & områden visar resultatet per yta. Excel-mallen har bladet *3b Ytor* med en rad per yta: bostäder,
+arbetsplatser, byggår och egna bilar per hushåll eller km per bil går att ändra, och kolumnerna Scenario A–C kryssas för urvalet.
+Läget (täthet, avstånd, bilar per hushåll och km per bil efter läget) och kolet visas som information. Mallen läggs ovanpå CRB-filen,
+som ger kartan och kolet.
+
 **Ytor per scenario (CityScenario, 0.40.0):** under Karta & områden går det att läsa in en CRB-fil med planerade ytor
 (till exempel översiktsplanens utbyggnadsområden, objektklass Mark) en gång och välja vilka ytor som hör till scenario A, B
 och C, i en tabell eller genom att klicka på ytan i kartan. Kolet i marken räknas per yta ur kolkartan (Malmö eller Gävle).
 De valda ytorna blir scenariots exploaterade yta under Förändrad markanvändning och ersätter CRB-importens yta; utan valda ytor
-gäller CRB-importen. Byggåren är förvalda till scenariots byggår och kan ändras per scenario. Byggnader, BTA och övriga indata
-kommer som förut från scenariots egen fil (CRB, ritning, JSON eller Excel-mallen). Ytorna och valet sparas i scenariot
+gäller CRB-importen. Byggåren är förvalda till scenariots byggår och kan ändras per scenario. Utan *Ytorna bygger scenariot* kommer byggnader, BTA
+och övriga indata som förut från scenariots egen fil (CRB, ritning, JSON eller Excel-mallen). Ytorna och valet sparas i scenariot
 (`mark.karta.omraden`), också med Spara allt och i Excel. Lägg inte samma mark som markövergång, då räknas den två gånger.
 
 **Karta och bilar (Malmö):** Karta & områden visar ytorna på OpenStreetMap (DeSO-gränserna tänds vid behov) och kolet
@@ -165,8 +198,8 @@ Menysidan **Klimatbudget** har två underlag. **Aktivt projekt** följer projekt
 och budgetinställningar. **Malmö kolkarta** öppnar originalets interaktiva Malmöanalys med områdesval, etappindelning,
 markkol, biomassa, vägtrafik, temperaturmål, budgetbanor och CSV-export. Den använder Malmö ÖP:s geografiska underlag.
 
-Öppna kolkartans ZIP-arkiv i budgetvyn en gång per session. Version 4.20 stöds (Malmo_kolkarta, revision
-`d276815`). Road2Zero läser budgetsidans filer direkt ur arkivet. Kartunderlaget lagras i användarens Streamlit-session.
+Öppna kolkartans ZIP-arkiv i budgetvyn en gång per session. Version 5.0 stöds (revision `da17443`; samma bana för personbilarna, halvårsregel och
+förlorad skogstillväxt som Road2Zero 0.41.0), och 4.20 (Malmo_kolkarta, revision `d276815`). Road2Zero läser budgetsidans filer direkt ur arkivet. Kartunderlaget lagras i användarens Streamlit-session.
 För en installation där budgetunderlaget ska finnas för alla appens användare kan driftansvarig peka miljövariabeln
 `R2Z_MALMO_KOLKARTA` på en separat mapp med den versionen av kolkartan. Då öppnas fliken direkt.
 
@@ -204,7 +237,9 @@ Varje faktor har ett startvärde som gäller 2026 och en årlig förändring i p
 | El, tre val | **Boverket** (standard): 37 g CO2e/kWh, EU:s referensscenario 2020 till 2050, därefter samma takt. **IEA handelskorrigerad**: 26 g CO2e/kWh med livscykel och nätförluster, −6,68 % per år 2027–2030 och därefter −3,7 %. **Eget startvärde**: användarens värde, Sveriges WEM-prognos (−8,2 % per år 2027–2030, −1,69 %, −0,91 %, därefter 0 %) | Boverket; EU Reference Scenario 2020; IEA timdata 2025/26 och Electricity 2026; Naturvårdsverket 2025 (WEM) |
 | Fjärrvärme | Malmö/Burlöv 107,7 g CO₂e/kWh med 0 eller 1 % minskning (1 % förval i Jägersro och i de tre Malmöfallen), även med CCS från 2030 eller 2035. Sverige 55,4 g med 0, 2 eller 4 %. Egen bana har redigerbart startvärde och periodtakter. | Energiföretagen 2025, Naturvårdsverket 2026, Sysav och modellantaganden |
 | Bilproduktion och övrig konsumtion | Global elens klimatfaktor −3,7 % per år | IEA Electricity 2026 |
-| Elbilar och laddhybrider | +3,0 respektive +1,7 procentenheter per år | Trafikanalys, körsträckor 2024 och 2025 |
+| Elbilar (0.41.0) | +3,26, +3,79, +4,92, +2,18 och +1,57 procentenheter per år 2027–2050, så att bränslet per fordonskm följer Naturvårdsverkets scenario med beslutade styrmedel; 100 % 2060 | Naturvårdsverket KR2026, tabell 4; Trafikverket 2025; Trafikanalys |
+| Laddhybrider (0.41.0) | +1,7 procentenheter per år 2027–2030, därefter −1,12 till 0 % 2050 | Trafikanalys; Morfeldt m.fl. 2021 (medellivslängd 16,9 år) |
+| Reduktionsplikt (0.41.0) | 10 % biodrivmedel i bensin och diesel (fossil andel 0,87 och 0,88) | Riksdagen, från 1 juli 2025 |
 | Bilar per hushåll, körsträcka, förbränningsbilar | 0 % | Användarval |
 | Matkonsumtion | −1,73 % per år | Naturvårdsverket: livsmedel per person −23 % 2008–2023 |
 | Flyg | 0,60 t CO2e per invånare 2026 (höghöjdsfaktor 1,7); −1,9 till −4,4 % per år till 2050, sedan −1,5 %. Härledning, korskontroller och frågor och svar: Metod & källor, `flyg_underlag.csv` | ReFuelEU Aviation (hållbart flygbränsle 6–70 %) och bränsleeffektivitet (IATA) |

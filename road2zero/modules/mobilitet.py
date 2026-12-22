@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from ..kontext import Kontext
 from ..konstanter import DRIVLINOR
+from ..omraden import mobilitet_per_yta
 
 MODUL = "4 Mobilitet och transport"
 BASAR = 2025  # år för drivlinemix och körsträcka (Trafikanalys); används som utgångsläge 2026
@@ -71,28 +72,46 @@ def faktorer(k: Kontext, y: int) -> dict[str, dict[str, float]]:
 
 
 def berakna(k: Kontext, invanare: dict[int, float]):
+    """De boendes bilar år för år. När valda ytor bygger scenariot räknas varje ytas hushåll med ytans bilar per hushåll
+    och körsträcka (läget, som i Malmö kolkarta); övriga invånare med scenariots värden."""
     mob = k.scen["mobilitet"]
     pph = float(k.scen["hushall"]["personer_per_hushall"])
     bph = float(mob["bilar_per_hushall"]); km = float(mob["km_per_bil"])
     k.tabell("kommuner")
+    per_yta = mobilitet_per_yta(k.scen)
     tot = 0.0
     for y in k.ar:
         n = invanare.get(y, 0.0)
         if n <= 0:
             continue
-        fkm = n / pph * bph * k.index("bilar_hh", y) * km * k.index("km_bil", y)
+        idx = k.index("bilar_hh", y) * k.index("km_bil", y)
+        grupper = []
+        rest = n
+        for yid, (b_, km_) in per_yta.items():
+            ny = k.inv_yta.get(yid, {}).get(y, 0.0)
+            if ny > 0:
+                grupper.append((yid, ny / pph * b_ * km_ * idx))
+                rest -= ny
+        if rest > 1e-9:
+            grupper.append((None, rest / pph * bph * km * idx))
         mix = mix_for_ar(k, y)
         f = faktorer(k, y)
         for delpost, nyckel in (("Bränsle och avgaser", "bransle"), ("El till laddning", "el"),
                                 ("Fordon och batteri", "fordon"), ("Underhåll", "underhall")):
-            v = fkm * sum(mix[d] * f[d][nyckel] for d in mix) / 1e6
-            k.add("Mobilitet och transport", delpost, MODUL, y, v)
-            tot += v
+            g = sum(mix[d] * f[d][nyckel] for d in mix) / 1e6
+            for yid, fkm in grupper:
+                v = fkm * g
+                k.add("Mobilitet och transport", delpost, MODUL, y, v, yta=yid)
+                tot += v
     f0 = faktorer(k, k.ar[0])
     for d, namn in DRIVLINOR.items():
         k.steg(MODUL, f"Livscykelfaktor {namn} {k.ar[0]}", round(f0[d]["total"], 1), "g CO2e/fkm",
                f"bränsle {f0[d]['bransle']:.1f}, el {f0[d]['el']:.1f}, fordon {f0[d]['fordon']:.1f}, underhåll {f0[d]['underhall']:.1f}")
-    k.steg(MODUL, "Bilar per hushåll och körsträcka", f"{bph:.3f} · {km:,.0f}".replace(",", " "), "bilar · km/år")
+    if per_yta:
+        k.steg(MODUL, "Bilar per hushåll och körsträcka per yta", f"{len(per_yta)} ytor", "",
+               "; ".join(f"{yid}: {b_:.3f} · {km_:,.0f}".replace(",", " ") for yid, (b_, km_) in per_yta.items()))
+    else:
+        k.steg(MODUL, "Bilar per hushåll och körsträcka", f"{bph:.3f} · {km:,.0f}".replace(",", " "), "bilar · km/år")
     m30, m50 = mix_for_ar(k, 2030), mix_for_ar(k, 2050)
     k.steg(MODUL, "Elbilar och laddhybrider 2030 / 2050", f"{m30['bev']:.0%} + {m30['phev']:.0%} / {m50['bev']:.0%} + {m50['phev']:.0%}", "av körsträckan")
     k.steg(MODUL, "Mobilitet och transport totalt", round(tot, 1), "t CO2e")

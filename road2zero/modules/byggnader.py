@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ..kontext import Kontext
 from ..konstanter import BYGGNADSTYPER, OUPPVARMDA_KLASSER, STOMMAR, VIRKESPRODUKTER
+from ..omraden import byggbestand
 from ..scenario import ar_tra, etikett, takt, virkesprodukt
 
 MODUL = "1 Byggnader"
@@ -72,7 +73,8 @@ def berakna(k: Kontext) -> dict[int, float]:
     k.anvanda.update({"allm.personer_per_hushall", "allm.bta_per_hushall"})
     invanare = {y: 0.0 for y in k.ar}
 
-    for i, b in enumerate(s["byggnader"], 1):
+    for i, b in enumerate(byggbestand(s, fb), 1):
+        yta = b.get("yta")
         typ = b["typ"]
         if typ not in BYGGNADSTYPER:
             continue
@@ -101,10 +103,10 @@ def berakna(k: Kontext) -> dict[int, float]:
             spont = float(b.get("spont_m2") or 0) * spont_f * a / bta * anl
             vm3 = a * v_m3_m2
             virke = vm3 * f_produkt / 1000
-            k.add("Byggnad", BYGGNADSTYPER[typ][0], MODUL, ar, bygg)
-            k.add("Anläggning", "Pålning", MODUL, ar, paln)
-            k.add("Anläggning", "Spontning", MODUL, ar, spont)
-            k.add("Negativa utsläpp", "Kolinlagring i trästomme", MODUL, ar, -virke)
+            k.add("Byggnad", BYGGNADSTYPER[typ][0], MODUL, ar, bygg, yta=yta)
+            k.add("Anläggning", "Pålning", MODUL, ar, paln, yta=yta)
+            k.add("Anläggning", "Spontning", MODUL, ar, spont, yta=yta)
+            k.add("Negativa utsläpp", "Kolinlagring i trästomme", MODUL, ar, -virke, yta=yta)
             summa["bygg"] += bygg; summa["paln"] += paln; summa["spont"] += spont; summa["virke"] += virke; summa["virke_m3"] += vm3
 
         # energi i drift, med andelens egna energival (kWh per m² BTA)
@@ -123,8 +125,8 @@ def berakna(k: Kontext) -> dict[int, float]:
             over = sol - egen
             t_fjv = fjv * k.fjv(y) / 1e6
             t_el = (el - egen) * k.el(y) / 1e6
-            k.add("Energi", "Fjärrvärme", MODUL, y, t_fjv)
-            k.add("Energi", "El", MODUL, y, t_el)
+            k.add("Energi", "Fjärrvärme", MODUL, y, t_fjv, yta=yta)
+            k.add("Energi", "El", MODUL, y, t_el, yta=yta)
             energi_tot += t_fjv + t_el
             if over > 0:
                 v = -over * (k.el(y) - panel) / 1e6
@@ -132,6 +134,9 @@ def berakna(k: Kontext) -> dict[int, float]:
                 undvikna += v
             if bostad:
                 invanare[y] += u / bta_hh * pph
+                if yta is not None:
+                    k.inv_yta.setdefault(yta, {}).setdefault(y, 0.0)
+                    k.inv_yta[yta][y] += u / bta_hh * pph
 
         k.steg(MODUL, f"{namn}: BTA", bta, "m²", ", ".join(f"{a}: {v:,.0f}".replace(",", " ") for a, v in sorted(t.items())))
         k.steg(MODUL, f"{namn}: stomme", STOMMAR.get(b.get("stomme"), b.get("stomme")), "",
