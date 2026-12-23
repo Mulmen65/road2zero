@@ -215,3 +215,15 @@ def test_skog_som_tas_bort_per_yta():
     per = {y["id"]: y for y in omraden.omr(ut)["ytor"]}
     assert "skog_bort" not in per["a"] and per["b"]["skog_bort"] == 0
     assert omraden.omr(fran_json(till_json(ut), fb))["ytor"] == omraden.omr(ut)["ytor"]
+
+
+def test_scenariofil_i_ytornas_filruta_kanns_igen():
+    """En sparad scenariofil i Karta & områdens filruta ger en hänvisning till scenariots ruta, inte felet om CRB-formatet (0.44.1)."""
+    import json
+    from gemensamt.ui_omraden import _ar_scenariofil
+    from road2zero.scenario import SCENARIOSET, standardprojekt, till_json
+    s = standardprojekt(ladda())
+    assert _ar_scenariofil(till_json(s).encode())
+    assert _ar_scenariofil(json.dumps({"typ": SCENARIOSET, "scenarier": {}}).encode())
+    assert not _ar_scenariofil(json.dumps({"format": "klimatanalys-project"}).encode())
+    assert not _ar_scenariofil(b"inte json")

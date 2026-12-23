@@ -75,7 +75,7 @@ def kartsida():
         ordning = [ss.aktiv] + [n for n in scenarier.NAMN if n != ss.aktiv]
         return [forklaring.exploaterad_yta(ss.scenarier[n], f"Scenario {n}", scenarier.FARG[n]) for n in ordning]
     forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare, ytor=ytor,
-                          efter=lambda: ui_omraden.visa(ss.scenarier, ss.aktiv, scenarier.FARG),
+                          efter=lambda: ui_omraden.visa(ss.scenarier, ss.aktiv, scenarier.FARG, las_scenario=lambda t: scenarier.oppna(t, ss.aktiv)),
                           val=lambda: ui_omraden.kartlager(ss.scenarier, ss.aktiv),
                           pa_yta=lambda yid: ui_omraden.vaxla(ss.scenarier[ss.aktiv], yid))
 

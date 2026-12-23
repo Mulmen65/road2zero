@@ -7,11 +7,13 @@ bostäder eller arbetsplatser bygger hela scenariot (0.41.0): byggnader, hushål
 from __future__ import annotations
 
 import hashlib
+import json
 
 import pandas as pd
 import streamlit as st
 
 from road2zero import omraden
+from road2zero.scenario import SCENARIOSET
 
 from . import geodata, kolkarta
 from .common import fmt, k, ny_version
@@ -132,9 +134,21 @@ def kartlager(scenarier: dict[str, dict], aktiv: str) -> dict | None:
     return {"geojson": {"type": "FeatureCollection", "features": feats}}
 
 
-def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str]) -> None:
-    """Filrutan för ytfilen, tabellen med ett kryss per yta och scenario och byggåren."""
+def _ar_scenariofil(data: bytes) -> bool:
+    """En sparad scenariofil (ett scenario eller hela projektet) i stället för en CRB-fil med ytor."""
+    try:
+        d = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return isinstance(d, dict) and (d.get("typ") == SCENARIOSET or ("projekt" in d and "byggnader" in d))
+
+
+def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str], las_scenario=None) -> None:
+    """Filrutan för ytfilen, tabellen med ett kryss per yta och scenario och byggåren. las_scenario(text) läser in en
+    scenariofil som hamnat i ytornas filruta i det valda scenariot (CityScenario) och returnerar vad som lästes in."""
     st.markdown("#### Ytor per scenario")
+    if st.session_state.get("omr_meddelande"):
+        st.success(st.session_state.pop("omr_meddelande"))
     st.caption("Läs in en CRB-fil med planerade ytor (till exempel översiktsplanens utbyggnadsområden, objektklass Mark). "
                "Kryssa i vilka ytor som hör till varje scenario, här eller genom att klicka på ytan i kartan för det valda scenariot. "
                "De valda ytorna blir scenariots exploaterade yta: kolet i marken per 10 m-ruta räknas under Förändrad markanvändning "
@@ -149,8 +163,16 @@ def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str]) -> None
             try:
                 nya = _las(data)
             except ValueError as e:
-                st.error(str(e))
                 nya = None
+                if _ar_scenariofil(data):
+                    st.info(f"{fil.name} är en sparad scenariofil, inte en CRB-fil med ytor. Scenariofiler läses in i scenariots ruta "
+                            "i sidopanelen (A, B eller C)" + (", eller med knappen här." if las_scenario else "."))
+                    if las_scenario and st.button(f"Läs in {fil.name} i scenario {aktiv}", key=f"omr_som_scenario_{sig}"):
+                        st.session_state["omr_meddelande"] = las_scenario(data.decode("utf-8-sig"))
+                        st.session_state["omr_sig"] = sig
+                        st.rerun()
+                else:
+                    st.error(str(e))
             if nya:
                 km = kommun(nya)
                 for s in scenarier.values():

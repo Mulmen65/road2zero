@@ -157,3 +157,18 @@ def test_delposter_summerar_till_hundra(scen):
     assert dp.loc[dp["t"] > 0, "andel"].sum() == pytest.approx(100.0)
     vas = dp[dp["vasentlig"]]
     assert vas["andel"].sum() >= 95.0 and vas["andel"].iloc[:-1].sum() < 95.0
+
+
+def test_resultatfilen_kanns_igen_vid_inlasning():
+    """Osäkerhetsflikens Excel är en resultatfil: inläsningen säger det i stället för att be om bladet Värden (0.44.1)."""
+    import io
+    from openpyxl import Workbook
+    from road2zero.excel_indata import fran_excel
+    wb = Workbook()
+    wb.active.title = "Sammanfattning nivå 3, inv_ar"
+    for namn in ("Körningar nivå 3, inv_ar", "Delposter", "Osäkerheter"):
+        wb.create_sheet(namn)
+    buf = io.BytesIO()
+    wb.save(buf)
+    with pytest.raises(ValueError, match="resultatfil från fliken Osäkerhet"):
+        fran_excel(buf.getvalue(), ladda())

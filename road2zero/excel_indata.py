@@ -160,6 +160,11 @@ def _satt(d: dict, sok: str, v):
     d[delar[-1]] = v
 
 
+def ar_osakerhetsresultat(blad) -> bool:
+    """Arbetsboken är en nedladdad analys från fliken Osäkerhet (bladen Osäkerheter och Körningar …), inte indata."""
+    return "Osäkerheter" in blad and any(str(b).startswith("Körningar") for b in blad)
+
+
 def lasa_excel(data: bytes) -> dict[str, dict]:
     """Läser arbetsboken till indata per scenario, utan standardvärden."""
     try:
@@ -167,6 +172,9 @@ def lasa_excel(data: bytes) -> dict[str, dict]:
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"Filen kunde inte läsas som Excel ({e}).") from e
     if VARDEN not in wb.sheetnames:
+        if ar_osakerhetsresultat(wb.sheetnames):
+            raise ValueError("Det här är en resultatfil från fliken Osäkerhet, inte indata, och den kan inte läsas in. Läs in "
+                             "scenariots egen fil (JSON eller Excel sparad med Spara) och kör analysen igen i fliken Osäkerhet.")
         raise ValueError("Arbetsboken saknar bladet Värden. Spara indata som Excel från Road2Zero och använd den som mall.")
     ut: dict[str, dict] = {}
 

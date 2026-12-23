@@ -301,6 +301,10 @@ Indata sparas som JSON eller Excel från sidopanelen och kan öppnas igen. Filen
 med standardvärden när filen öppnas, så att äldre filer fortsätter att fungera. Egna nycklar, till exempel en `dokumentation` med
 källor och antaganden, behålls i JSON. Resultatexporten (Excel) har också indata i bladet Indata, en JSON-rad per rad.
 
+I CityScenario läses en scenariofil i scenariots ruta i sidopanelen (A, B eller C) eller i rutan för hela projektet. Hamnar den
+i rutan för ytor under Karta & områden känns den igen och kan läsas in till det valda scenariot därifrån (0.44.1). Analysen som
+laddas ner från fliken Osäkerhet är en resultatfil och kan inte läsas in som indata; inläsningen säger då vilken fil som behövs.
+
 ## Färdiga fall
 
 `fall/vastra_hamnen.json` (2000–2050), `fall/varvsstaden.json` (2020–2050) och `fall/jagersro_smt.json` (2030–2050) kan öppnas som vanliga filer (`fall/malmofallen.json` har alla tre och läses till A, B och C); appen visar dem inte längre som färdiga fall. Alla tre har samma schabloner för arbetsplatser, närservice, mobilitetshus, gator och fjärrvärme. Fjärrvärmen följer den lokala banan för Malmö/Burlöv, 107,7 g CO₂e/kWh med 1 % årlig minskning från 2027 (sedan 0.36.1 i alla tre; tidigare bara i Jägersro SMT). Varje fil har en `dokumentation` med källor, kalibrering och status per andel (Uppgift, Kalibrerat eller Antagande). Varje fall har också förslag på de DeSO det ligger i (kontrollera på kartan). Filerna byggs av `python verktyg/bygg_malmofall.py`; ändra skriptet och kör det igen för att uppdatera fallen.

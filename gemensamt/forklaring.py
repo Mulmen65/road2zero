@@ -131,7 +131,7 @@ def valj_omrade(lager_extra: list[dict] | None = None, rubrik_lager: str = "Plan
         g["kommunkod"] = kommun
         g["deso"] = [x for x in g["deso"] if geodata.per_kod().get(x, {}).get("kommun") == kommun]
     alla = [d["kod"] for d in geodata.deso(kommun)]
-    val = c2.multiselect(f"DeSO i {rubrik_lager.lower()}", alla, default=[x for x in g["deso"] if x in alla],
+    val = c2.multiselect(f"DeSO i {rubrik_lager[:1].lower() + rubrik_lager[1:]}", alla, default=[x for x in g["deso"] if x in alla],
                          format_func=geodata.etikett, key=k("geo_deso"), placeholder="Sök på kod eller områdesnamn",
                          help="Klicka på kartan eller sök här. DeSO är SCB:s demografiska statistikområden.")
     g["deso"] = val
