@@ -657,3 +657,143 @@ def uppdatera_lage(scen: dict) -> None:
         b = float(y.get("bostader") or 0)
         y["tathet"] = b / float(y["ha_yta"]) if b else 0.0
         y["bph"] = bilar_per_hushall(y["tathet"], float(y["dist_km"])) if b else None
+
+
+# ---------- underlaget för förändrad markanvändning (0.45.0) ----------
+TACKNING_JA, TACKNING_NEJ = 0.95, 0.05      # andel av ytans area inom kolkartan: Ja minst 95 %, Nej under 5 % (modellval)
+OMDOME = ("Ja", "Delvis", "Nej")
+
+
+def _area_ha(geom: dict | None) -> float:
+    """Ytans area i ha i SWEREF 99 TM, hål borträknade."""
+    if not geom:
+        return 0.0
+    polys = ([geom["coordinates"]] if geom.get("type") == "Polygon" else
+             geom["coordinates"] if geom.get("type") == "MultiPolygon" else [])
+
+    def ring(r):
+        a = np.asarray(r, dtype=float)
+        if len(a) < 3:
+            return 0.0
+        N, E = fram(a[:, 1], a[:, 0])
+        return abs(0.5 * float(np.dot(E, np.roll(N, -1)) - np.dot(N, np.roll(E, -1))))
+    return max(0.0, sum(ring(p[0]) - sum(ring(h) for h in p[1:]) for p in polys if p)) / 10_000
+
+
+@lru_cache(maxsize=None)
+def utdrag_info(mapp: Path) -> dict:
+    """Vad utdraget har: kalibrerad biomassa, takandel, skog enligt NMD och bilar efter läget (bara Malmö)."""
+    m = meta(mapp)
+    tak = (m.get("summa") or {}).get("tak_ha")
+    return {"namn": omrade(mapp), "kalibrerad": bool(m.get("kalibrering")), "takandel": tak is None or tak > 0,
+            "skog": any((p / "skog.bin.gz").is_file() for p, _ in plattor(mapp)), "lage": mapp == MAPP}
+
+
+def tackning(objekt: list[tuple[str, dict | None]]) -> dict[str, dict]:
+    """Underlaget för förändrad markanvändning per yta (id, geometri i lon/lat): vilket utdrag av kolkartan ytan ligger i,
+    hur stor del av ytans area som ligger inom kolkartan (rutor med mittpunkten i ytan, också vatten), landareal med kol,
+    vad utdraget har och ett omdöme Ja, Delvis eller Nej."""
+    ut = {i: {"ha_yta": _area_ha(g), "ha_inom": 0.0, "ha_land": 0.0, "utdrag": None} for i, g in objekt}
+    per_utdrag: dict = {i: {} for i, _ in objekt}
+    omf = {i: _omfang(g) for i, g in objekt if g}
+    for mapp in utdrag():
+        for pm, ram in plattor(mapp):
+            del_ = [(i, g) for i, g in objekt if g and _overlappar(omf.get(i), ram)]
+            if not del_:
+                continue
+            mm = ladda(pm)
+            for i, g in del_:
+                alla = rutor(g, mm, bara_land=False)
+                if not len(alla):
+                    continue
+                ut[i]["ha_inom"] += len(alla) / 100
+                ut[i]["ha_land"] += int(mm["land"].ravel()[alla].sum()) / 100
+                per_utdrag[i][mapp] = per_utdrag[i].get(mapp, 0) + len(alla)
+    for i, t in ut.items():
+        t["andel"] = min(1.0, t["ha_inom"] / t["ha_yta"]) if t["ha_yta"] else (1.0 if t["ha_inom"] else 0.0)
+        mapp = max(per_utdrag[i], key=per_utdrag[i].get) if per_utdrag[i] else None
+        info = utdrag_info(mapp) if mapp else {"namn": None, "kalibrerad": False, "takandel": False, "skog": False, "lage": False}
+        t.update(info, utdrag=info["namn"])
+        t["omdome"] = ("Nej" if t["andel"] < TACKNING_NEJ or not t["ha_land"] else
+                       "Ja" if t["andel"] >= TACKNING_JA else "Delvis")
+        t["anmarkning"] = tackning_text(t)
+    return ut
+
+
+def tackning_text(t: dict) -> str:
+    """Vad omdömet betyder och vad som saknas, i klartext."""
+    if t["omdome"] == "Nej":
+        return ("Ytan ligger utanför kolkartan (Malmö och Gävle kommun) eller har inget land med data där (vatten eller mark "
+                "utanför kommunen). Förändrad markanvändning räknas då bara med markövergångar: ange dem under Indata → "
+                "Förändrad markanvändning eller i Excel-mallens blad 3 Markanvändning.")
+    delar = []
+    if t["omdome"] == "Delvis":
+        delar.append(f"{round(100 * t['andel'])} % av ytan ligger inom kolkartan; resten får inget kol")
+    if not t["kalibrerad"]:
+        delar.append("biomassan är okalibrerad")
+    if not t["takandel"]:
+        delar.append("takandel saknas, så biomassan under tak räknas med")
+    if not t["skog"]:
+        delar.append("skog enligt NMD saknas, så förlorad skogstillväxt räknas bara när biomassan räknas som utsläpp")
+    if not t["lage"]:
+        delar.append("bilar efter läget finns bara i Malmö, så kommunens värden används")
+    if t["ha_yta"] and t["ha_land"] < 0.5 * t["ha_yta"]:
+        delar.append("mer än halva ytan saknar land med data (vatten eller utanför kommunen)")
+    return ("Markkol, förna och död ved och biomassa räknas per 10 m-ruta" + (": " + "; ".join(delar) if delar else "")
+            + ".")
+
+
+def tackning_summa(per: dict[str, dict]) -> dict:
+    """Ett omdöme för flera ytor tillsammans (till exempel alla planerade objekt i en CRB-fil)."""
+    ha_yta = sum(t["ha_yta"] for t in per.values())
+    ha_inom = sum(t["ha_inom"] for t in per.values())
+    ha_land = sum(t["ha_land"] for t in per.values())
+    utdr = [t for t in per.values() if t["utdrag"]]
+    s = {"ha_yta": ha_yta, "ha_inom": ha_inom, "ha_land": ha_land,
+         "andel": min(1.0, ha_inom / ha_yta) if ha_yta else (1.0 if ha_inom else 0.0),
+         "utdrag": ", ".join(sorted({t["utdrag"] for t in utdr})) or None,
+         **{f: all(t[f] for t in utdr) if utdr else False for f in ("kalibrerad", "takandel", "skog", "lage")}}
+    s["omdome"] = "Nej" if s["andel"] < TACKNING_NEJ or not ha_land else "Ja" if s["andel"] >= TACKNING_JA else "Delvis"
+    s["anmarkning"] = tackning_text(s)
+    s["antal"] = {o: sum(1 for t in per.values() if t["omdome"] == o) for o in OMDOME}
+    return s
+
+
+def lage_for_yta(y: dict) -> None:
+    """Ytans läge i Malmö (täthet, avstånd till Malmö C, bilar per hushåll och körsträcka per bil), som kolkartan räknar ett
+    utbyggnadsområde. Lämnas tomt utanför Malmö eller utan kolkartans underlag."""
+    if not finns():
+        return
+    try:
+        l_ = lage_yta(y["geometry"], float(y.get("bostader") or 0))
+    except Exception:  # noqa: BLE001  ytor utanför Malmöutdraget
+        l_ = None
+    if l_ and l_.get("hektarrutor") is not None and (l_["hektarrutor"] or l_["ha_yta"]):
+        y.update({k_: l_[k_] for k_ in ("ha_yta", "tathet", "dist_km", "km", "bph_deso")})
+        if l_.get("bph") is not None:
+            y["bph"] = l_["bph"]
+
+
+def las_ytfil(data: bytes) -> list[dict]:
+    """Ytorna att välja bland ur en CRB-fil, med kolet och skogen per 10 m-ruta, läget (Malmö) och underlaget för
+    förändrad markanvändning (tackning) per yta. Samma för filrutan under Karta & områden och exemplen."""
+    from road2zero import omraden
+    ytor_ = omraden.las(data)
+    for y in ytor_:
+        rad = {"id": y["id"], "klass": "mark"}
+        kol = berika([rad], [(y["id"], "mark", y["geometry"])]) if nagot_utdrag() and y.get("geometry") else None
+        for f in ("ha", "soc_t", "dom_t", "bio_t"):
+            y[f] = float(rad.get(f) or 0)
+        if rad.get("skog") is not None:
+            y["skog"] = dict(rad["skog"])
+        if not kol and y.get("area_m2"):
+            y["ha"] = y["area_m2"] / 10_000
+        y["kol"] = bool(kol and kol.get("ha"))
+        lage_for_yta(y)
+    if nagot_utdrag():
+        tk = tackning([(y["id"], y.get("geometry")) for y in ytor_])
+        for y in ytor_:
+            t = tk[y["id"]]
+            y["tackning"] = {"omdome": t["omdome"], "utdrag": t["utdrag"], "andel": round(t["andel"], 3),
+                             "ha_land": round(t["ha_land"], 2), "anmarkning": t["anmarkning"]}
+    return ytor_

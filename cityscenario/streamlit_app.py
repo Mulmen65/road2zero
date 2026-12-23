@@ -17,7 +17,7 @@ from gemensamt import varumarke  # noqa: E402
 
 varumarke.sidinstallning("cityscenario")
 
-from cityscenario import scenarier, ui_jamforelse, ui_osakerhet  # noqa: E402
+from cityscenario import filer, scenarier, ui_jamforelse, ui_osakerhet  # noqa: E402
 from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_omraden, ui_resultat  # noqa: E402
 from gemensamt.common import _berakna, fmt, i_enhet, kor_senare, netto_i_enhet, ny_version, per_m2_bta, senare, ss  # noqa: E402
 from road2zero.scenario import till_json  # noqa: E402
@@ -75,7 +75,8 @@ def kartsida():
         ordning = [ss.aktiv] + [n for n in scenarier.NAMN if n != ss.aktiv]
         return [forklaring.exploaterad_yta(ss.scenarier[n], f"Scenario {n}", scenarier.FARG[n]) for n in ordning]
     forklaring.karta_sida(_lager(utom=ss.aktiv), f"Scenario {ss.aktiv}", scenarier.FARG[ss.aktiv], fore=_valjare, ytor=ytor,
-                          efter=lambda: ui_omraden.visa(ss.scenarier, ss.aktiv, scenarier.FARG, las_scenario=lambda t: scenarier.oppna(t, ss.aktiv)),
+                          efter=lambda: ui_omraden.visa(ss.scenarier, ss.aktiv, scenarier.FARG, las_scenario=lambda t: scenarier.oppna(t, ss.aktiv),
+                                          pa_fil=lambda namn, data: filer.minns("ytor", namn, data)),
                           val=lambda: ui_omraden.kartlager(ss.scenarier, ss.aktiv),
                           pa_yta=lambda yid: ui_omraden.vaxla(ss.scenarier[ss.aktiv], yid))
 
@@ -93,14 +94,25 @@ FORE = {
 }
 
 ARBETSGANG = [
-    ("1 · Läs in", "Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i "
-     "sidopanelen. Varje scenario kan vara en egen plan, i samma stadsdel eller i olika.", "indata", "Öppna Indata"),
-    ("2 · Kontrollera och ändra", "Titta igenom det som lästes in under Indata och ändra det som behövs: byggnader, energi, "
-     "mark, bilar och konsumtion. Det du ändrar går alltid före filens värden.", "indata", "Ändra indata"),
-    ("3 · Jämför", "Se scenarierna sida vid sida och varför de skiljer sig. Rättvis jämförelse visar samma sak på lika villkor, "
+    ("1 · Välj underlag", "Läs in ett av de tre exemplen eller egna filer i sidopanelen: "
+     "en CRB-fil eller ritning per scenario, en ytfil under Karta & områden, eller en sparad JSON- eller Excelfil.",
+     "karta", "Till Karta & områden"),
+    ("2 · Kontrollera kartan och underlaget", "Under Karta & områden: välj ytor per scenario och se om underlaget räcker för "
+     "förändrad markanvändning (Ja, Delvis eller Nej per yta). Vid Nej anger du markövergångar under Indata.",
+     "karta", "Kontrollera ytorna"),
+    ("3 · Justera indata", "Ändra under Indata eller i Excel-mallen och läs in den igen: byggnader, energi, mark, bilar och "
+     "konsumtion. Mallen läggs ovanpå CRB-filen: ifyllda celler går före, kartan och markkolet ligger kvar.",
+     "indata", "Öppna Indata"),
+    ("4 · Resultat per scenario", "Utsläppen år för år per kategori och nivå, per person och år, per yta och delpost.",
+     "resultat", "Visa resultaten"),
+    ("5 · Jämför", "Scenarierna sida vid sida och varför de skiljer sig. Rättvis jämförelse visar samma sak på lika villkor, "
      "så att olika storlek, blandning och byggtakt inte avgör.", "jamforelse", "Visa jämförelsen"),
-    ("4 · Mot budgeten och spara", "Klimatbudget visar hur stor del av de nya invånarnas budget området använder. "
-     "Spara allt i sidopanelen ger en fil med alla tre scenarierna och dina val.", "budget", "Öppna Klimatbudget"),
+    ("6 · Mot budgeten", "Hur stor del av de nya invånarnas del av koldioxidbudgeten området använder, för hela området och "
+     "för den exploaterade ytan.", "budget", "Öppna Klimatbudget"),
+    ("7 · Osäkerhet", "Hur säkert resultatet är för ett scenario: spridningen över emissionsfaktorer och banor och vilka "
+     "faktorer och indata som väger mest.", "osakerhet", "Öppna Osäkerhet"),
+    ("8 · Spara och hämta filer", "Spara JSON under Hela projektet ger en fil med alla tre scenarierna, dina val och de "
+     "inlästa filerna. De inlästa CRB- och Excelfilerna går också att hämta en och en eller som zip.", None, None),
 ]
 
 FLIKAR_RAKNA = [
@@ -152,7 +164,8 @@ def _kortrad(rader: list[tuple], prefix: str):
     st.markdown(f'<div style="display:grid;grid-template-columns:repeat({len(rader)},minmax(0,1fr));gap:1rem">'
                 + "".join(varumarke.kort(r, t) for r, t, _, _ in rader) + "</div>", unsafe_allow_html=True)
     for col, (rubrik, _, sida, knapp) in zip(st.columns(len(rader)), rader):
-        col.button(knapp, key=f"{prefix}_{rubrik}", on_click=_ga, args=(sida,), width="stretch")
+        if sida:                                  # ett kort utan flik (till exempel sidopanelen) får ingen knapp
+            col.button(knapp, key=f"{prefix}_{rubrik}", on_click=_ga, args=(sida,), width="stretch")
 
 
 # ---------- sidor som bara visar resultat (efter beräkningen) ----------
@@ -170,13 +183,14 @@ def oversikt(res: dict):
                 text = (f"{fmt(nk['bta'])} m² BTA · {fmt(nk['invanare_full'])} invånare<br>"
                         + "<br>".join(f"Nivå {L}: <b>{fmt(nk['netto'][L] / 1000, 1)} kt CO₂e</b>" for L in (1, 2, 3)))
             else:
-                text = "Inga byggnader ännu. Läs in en fil i scenariots ruta i sidopanelen."
+                text = "Inga byggnader ännu. Läs in ett exempel eller en fil i sidopanelen."
             st.markdown(varumarke.kort(f"Scenario {n}", f"<span style='color:{scenarier.FARG[n]};font-weight:700'>■</span> "
                                                        f"<b>{s['projekt']['namn']}</b> · {s['projekt'].get('kommun', '')}<br>{text}"),
                         unsafe_allow_html=True)
-    st.markdown("#### Kom igång")
-    st.caption("Arbetsgången i fyra steg. Knapparna tar dig till fliken.")
-    _kortrad(ARBETSGANG, "ga")
+    st.markdown("#### Arbetsgången")
+    st.caption("I den ordning stegen görs. Knapparna tar dig till fliken; filerna läses in och sparas i sidopanelen.")
+    _kortrad(ARBETSGANG[:4], "ga")
+    _kortrad(ARBETSGANG[4:], "ga")
     st.markdown("#### Vad visar flikarna?")
     st.caption("Flikarna överst, i samma ordning. De sex första räknar och jämför, de fem sista förklarar och visar underlaget.")
     _kortrad(FLIKAR_RAKNA, "flik")
@@ -258,7 +272,8 @@ def sammanfattning(res: dict):
     if kort:
         varumarke.kpi_rad(kort)
     else:
-        st.caption("Inga scenarier har byggnader ännu. Lägg en CRB-, JSON- eller Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C i sidopanelen.")
+        st.caption("Inga scenarier har byggnader ännu. Läs in ett exempel under Exempel i sidopanelen, eller lägg en CRB-, JSON- eller "
+                   "Excelfil eller en ritning (DWG/DXF) i rutan för scenario A, B eller C.")
 
 
 varumarke.stil()

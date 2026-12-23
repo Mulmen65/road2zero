@@ -16,8 +16,10 @@ from road2zero.excel_indata import fran_excel, installningar_fran_excel, till_ex
 from road2zero.excel_mall import ar_mall, lasa_mall, ovanpa, till_mall
 from road2zero.scenario import SCENARIOSET, fran_json, till_json, tomt
 
-from gemensamt import kolkarta
+from gemensamt import exempel, kolkarta
 from gemensamt.common import fb, giltigt, ss
+
+from . import filer
 
 NAMN = ["A", "B", "C"]
 FARG = {"A": "#335578", "B": "#c89b69", "C": "#518a7b"}   # dämpade: skifferblått, sandockra, gråturkos; validerade för alla par
@@ -66,7 +68,7 @@ def installningar() -> dict:
 def paket() -> dict:
     """Hela projektet: alla tre scenarierna med alla indata (även importerade CRB-värden och egna ändringar) och visningsvalen."""
     return {"typ": SCENARIOSET, "modellversion": __version__, "aktiv": ss.get("aktiv", "A"), "scenarier": ss.scenarier,
-            "installningar": installningar()}
+            "installningar": installningar(), "filer": filer.till_paket()}
 
 
 def _excel_alla() -> bytes:
@@ -201,10 +203,34 @@ def oppna(text: str, mal: str) -> str:
         for n in lasta:
             satt(n, fran_json(json.dumps(delar[n]), fb()))
         _las_installningar(d.get("installningar") or ({"aktiv": d["aktiv"]} if d.get("aktiv") else None))
+        filer.fran_paket(d.get("filer"))
         return "Läste in " + "; ".join(f"{n}: {ss.scenarier[n]['projekt']['namn']}" for n in lasta) + "."
     s = fran_json(text, fb())
     satt(mal, s)
     return f"Läste in {s['projekt']['namn']} till scenario {mal}."
+
+
+def las_exempel(eid: str) -> str:
+    """Läser in ett färdigt exempel i alla tre scenarierna: CRB-filens ytor (som rutan under Karta & områden) och sedan
+    Excel-mallen (som rutan för hela projektet). Returnerar vad som lästes in, med underlaget för förändrad markanvändning."""
+    from gemensamt import ui_omraden
+    e = exempel.hamta(eid)
+    (cnamn, cdata), (xnamn, xdata) = exempel.filer(eid)
+    ytor = ui_omraden._las(cdata)
+    nya, varningar = exempel.scenarier(eid, fb(), ytor=ytor, kommunkod=e.get("kommunkod"))
+    for n in NAMN:
+        satt(n, nya[n])
+    aktivera("A")
+    ss["omr_filversion"] = ss.get("omr_filversion", 0) + 1     # ytornas filruta töms, så att en äldre fil inte läses om
+    ss["filer"] = {}
+    filer.minns("ytor", cnamn, cdata)
+    filer.minns("projekt", xnamn, xdata)
+    if varningar:
+        ss["_varning"] = varningar
+    om = [(y.get("tackning") or {}).get("omdome") for y in ytor]
+    tk = ", ".join(f"{om.count(o)} {o.lower()}" for o in kolkarta.OMDOME if om.count(o))
+    return (f"Läste in exemplet {e['namn']}: " + "; ".join(f"{n}: {nya[n]['projekt']['namn']}" for n in NAMN)
+            + f". Underlag för förändrad markanvändning per yta: {tk}; se Karta & områden.")
 
 
 def etikett(n: str) -> str:
@@ -248,7 +274,31 @@ def sidopanel(resultat: dict):
         sb.success(ss.pop("_meddelande"))
     for v in ss.pop("_varning", []):
         sb.warning(v)
-    sb.markdown("<div style='font-size:13.5px;margin:4px 0 2px;color:#ffffff'><b>Hela projektet</b></div>", unsafe_allow_html=True)
+    ex = exempel.lista()
+    if ex:
+        sb.markdown("<div style='font-size:13.5px;margin:4px 0 2px;color:#ffffff'><b>Exempel</b></div>", unsafe_allow_html=True)
+        sb.caption("Färdiga par av CRB-fil med ytor och Excel-mall. Läs in ersätter alla tre scenarierna: ytorna läses in under "
+                   "Karta & områden och mallen väljer ytor och indata för A, B och C. Filerna går också att hämta och ändra.")
+        ids = [e["id"] for e in ex]
+        per = {e["id"]: e for e in ex}
+        eid = giltigt(sb.selectbox("Exempel", ids, key="exempel_val", format_func=lambda i: per[i]["namn"],
+                                   label_visibility="collapsed"), ids, ids[0], lambda i: per[i]["namn"])
+        e = per[eid]
+        sb.caption(e["beskrivning"] + " Scenarier: " + "; ".join(f"{n} {t}" for n, t in e["scenarier"].items()) + ".")
+        (cnamn, cdata), (xnamn, xdata) = exempel.filer(eid)
+        c1, c2 = sb.columns(2)
+        c1.download_button("Hämta CRB", data=cdata, file_name=cnamn, mime="application/octet-stream", width="stretch",
+                           key=f"ex_crb_{eid}", help=f"{cnamn}: läses in under Karta & områden (ytor) eller i ett scenarios ruta")
+        c2.download_button("Hämta Excel", data=xdata, file_name=xnamn, mime=XLSX, width="stretch", key=f"ex_xlsx_{eid}",
+                           help=f"{xnamn}: Excel-mallen med A–C; läses in under Hela projektet efter CRB-filen")
+        if sb.button("Läs in exemplet", key=f"ex_las_{eid}", width="stretch", type="primary",
+                     help="Ersätter scenario A, B och C med exemplet"):
+            try:
+                ss["_meddelande"] = las_exempel(eid)
+                st.rerun()
+            except Exception as fel:  # noqa: BLE001
+                sb.error(f"Exemplet kunde inte läsas in: {fel}")
+    sb.markdown("<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'><b>Hela projektet</b></div>", unsafe_allow_html=True)
     sb.caption("Sparar alla tre scenarierna med alla värden: importerade CRB-värden, allt du ändrat under Indata och Antaganden, "
                "namnen och visningsvalen (enhet, nivå, perspektiv och vilka scenarier som visas). Läs in filen här för att fortsätta där du slutade.")
     c1, c2 = sb.columns(2)
@@ -262,11 +312,29 @@ def sidopanel(resultat: dict):
                             help="En fil sparad med Spara allt. Ersätter alla tre scenarierna och visningsvalen.")
     if alla is not None:
         try:
-            ss["_meddelande"] = (oppna_excel(alla.getvalue(), ss.aktiv) if alla.name.lower().endswith(".xlsx")
-                                 else oppna(alla.getvalue().decode("utf-8"), ss.aktiv))
+            data = alla.getvalue()
+            if alla.name.lower().endswith(".xlsx"):
+                ss["_meddelande"] = oppna_excel(data, ss.aktiv)
+                fack = "projekt" if len(fran_excel(data, fb())) > 1 else ss.aktiv
+                filer.minns(fack, alla.name, data)
+            else:
+                text = data.decode("utf-8-sig")
+                projektfil = (json.loads(text) or {}).get("typ") == SCENARIOSET
+                ss["_meddelande"] = oppna(text, ss.aktiv)
+                if not projektfil:                      # en projektfil har med sina egna filer (se oppna)
+                    filer.minns(ss.aktiv, alla.name, data)
             st.rerun()
         except Exception as e:  # noqa: BLE001
             sb.error(f"Filen kunde inte läsas: {e}")
+    if filer.lista("projekt") or filer.lista("ytor"):
+        sb.caption("Inlästa filer för hela projektet och ytorna under Karta & områden:")
+        filer.knappar(sb, "projekt", "alla")
+        filer.knappar(sb, "ytor", "alla")
+    if filer.finns():
+        sb.download_button("Hämta alla inlästa filer (zip)", data=filer.zip_alla(), file_name="road2zero_inlasta_filer.zip",
+                           mime="application/zip", width="stretch", key="hamta_alla_filer",
+                           help="Originalen till de filer som är inlästa: CRB, ritningar, JSON och Excel, en mapp per scenario. "
+                                "De följer också med i Spara JSON ovan, men sparas aldrig på servern.")
     sb.markdown("<div style='font-size:13.5px;margin:10px 0 2px;color:#ffffff'><b>Excel-mall för indata</b></div>", unsafe_allow_html=True)
     sb.caption("En ren arbetsbok med samma flikar som Indata, en kolumn per scenario, rullistor för val och en rad per byggnadstyp, "
                "stomme och energiklass. Fyll i och läs in den i rutan ovan eller i ett scenarios ruta.")
@@ -305,7 +373,9 @@ def sidopanel(resultat: dict):
                            mime="application/json", width="stretch", key=f"spara_json_{n}", help=f"Spara scenario {n} som JSON")
         c2.download_button("Excel", data=_senare_excel({n: ss.scenarier[n]}), file_name=fnamn + ".xlsx", mime=XLSX,
                            width="stretch", key=f"spara_xlsx_{n}", help=f"Spara scenario {n} som Excel")
-        c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}", on_click=lambda n=n: satt(n, _nytt(n)))
+        c3.button("Töm", key=f"tom_{n}", width="stretch", help=f"Töm scenario {n}",
+                  on_click=lambda n=n: (satt(n, _nytt(n)), filer.glom(n)))
+        filer.knappar(sb, n, n)
         fil = sb.file_uploader(f"Fil till scenario {n}", type=["crb", "json", "xlsx", "dwg", "dxf"],
                                key=f"upp_{n}_{ss.versioner[n]}", label_visibility="collapsed",
                                help=f"Läses till scenario {n}. Excel: Road2Zero-arbetsbok eller Excel-mallen för indata. "
@@ -319,18 +389,25 @@ def sidopanel(resultat: dict):
                     from gemensamt.ui_ritning import forhandsgranska
                 else:
                     from gemensamt.ui_crb import forhandsgranska
-                nytt = forhandsgranska(fil, f"scenario {n}")
+                nytt = forhandsgranska(fil, f"scenario {n}", underlag=True)
                 if nytt is not None:
                     satt(n, nytt)
+                    filer.minns(n, fil.name, fil.getvalue())
                     aktivera(n)
                     ss["_meddelande"] = (("Ritningen" if ritn else "CRB-filen") + f" har lästs in till scenario {n}. "
                                          "Importunderlaget finns under Indata.")
                     st.rerun()
             else:
+                data = fil.getvalue()
                 if fil.name.lower().endswith(".xlsx"):
-                    ss["_meddelande"] = oppna_excel(fil.getvalue(), n)
+                    ss["_meddelande"] = oppna_excel(data, n)
+                    filer.minns("projekt" if len(fran_excel(data, fb())) > 1 else n, fil.name, data)
                 else:
-                    ss["_meddelande"] = oppna(fil.getvalue().decode("utf-8"), n)
+                    text = data.decode("utf-8-sig")
+                    projektfil = (json.loads(text) or {}).get("typ") == SCENARIOSET
+                    ss["_meddelande"] = oppna(text, n)
+                    if not projektfil:
+                        filer.minns(n, fil.name, data)
                 aktivera(n)
                 st.rerun()
         except Exception as e:  # noqa: BLE001

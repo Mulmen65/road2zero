@@ -21,19 +21,7 @@ from .common import fmt, k, ny_version
 
 @st.cache_data(max_entries=8, show_spinner="Läser ytorna och kolet i marken …")
 def _las(data: bytes) -> list[dict]:
-    ytor = omraden.las(data)
-    for y in ytor:
-        rad = {"id": y["id"], "klass": "mark"}
-        kol = kolkarta.berika([rad], [(y["id"], "mark", y["geometry"])]) if kolkarta.nagot_utdrag() else None
-        for f in ("ha", "soc_t", "dom_t", "bio_t"):
-            y[f] = float(rad.get(f) or 0)
-        if rad.get("skog") is not None:
-            y["skog"] = dict(rad["skog"])
-        if not kol and y.get("area_m2"):
-            y["ha"] = y["area_m2"] / 10_000
-        y["kol"] = bool(kol and kol.get("ha"))
-        lage_yta(y)
-    return ytor
+    return kolkarta.las_ytfil(data)
 
 
 def resultat_per_yta(scenarier: dict[str, dict], res: dict) -> None:
@@ -64,18 +52,8 @@ def resultat_per_yta(scenarier: dict[str, dict], res: dict) -> None:
 
 
 def lage_yta(y: dict) -> None:
-    """Ytans läge i Malmö (täthet, avstånd till Malmö C, bilar per hushåll och körsträcka per bil), som kolkartan räknar ett
-    utbyggnadsområde. Lämnas tomt utanför Malmö eller utan kolkartans underlag."""
-    if not kolkarta.finns():
-        return
-    try:
-        l_ = kolkarta.lage_yta(y["geometry"], float(y.get("bostader") or 0))
-    except Exception:  # noqa: BLE001  ytor utanför Malmöutdraget
-        l_ = None
-    if l_ and l_.get("hektarrutor") is not None and (l_["hektarrutor"] or l_["ha_yta"]):
-        y.update({k_: l_[k_] for k_ in ("ha_yta", "tathet", "dist_km", "km", "bph_deso")})
-        if l_.get("bph") is not None:
-            y["bph"] = l_["bph"]
+    """Ytans läge i Malmö (se kolkarta.lage_for_yta)."""
+    kolkarta.lage_for_yta(y)
 
 
 def kommun(ytor_: list[dict]) -> str | None:
@@ -143,9 +121,45 @@ def _ar_scenariofil(data: bytes) -> bool:
     return isinstance(d, dict) and (d.get("typ") == SCENARIOSET or ("projekt" in d and "byggnader" in d))
 
 
-def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str], las_scenario=None) -> None:
+def tackning_tabell(ytor_: list[dict]) -> pd.DataFrame:
+    """Underlaget för förändrad markanvändning per yta (kolkarta.tackning), som tabell."""
+    rader = []
+    for y in ytor_:
+        t = y.get("tackning")
+        if t is None and not y.get("geometry"):
+            t = {"omdome": "Nej", "utdrag": None, "andel": 0.0, "ha_land": 0.0,
+                 "anmarkning": "Ytan har ingen geometri (till exempel bara ur Excel-mallen). Läs in CRB-filen med ytorna."}
+        if t is None:
+            continue
+        rader.append({"Yta": y["namn"], "Underlag": t["omdome"], "Kolkarta": t.get("utdrag") or "–",
+                      "Inom kolkartan (%)": round(100 * float(t.get("andel") or 0)), "Land med data (ha)": t.get("ha_land"),
+                      "Vad det betyder": t.get("anmarkning", "")})
+    return pd.DataFrame(rader)
+
+
+def visa_tackning(ytor_: list[dict]) -> None:
+    """Omdöme för ytorna: kan förändrad markanvändning räknas ur kolkartan (Ja, Delvis, Nej) och vad saknas."""
+    df = tackning_tabell(ytor_)
+    if df.empty:
+        return
+    antal = {o: int((df["Underlag"] == o).sum()) for o in kolkarta.OMDOME}
+    text = (f"**Underlag för förändrad markanvändning:** {antal['Ja']} ytor ja, {antal['Delvis']} delvis och {antal['Nej']} nej. "
+            "Ja: kolet i marken och biomassan räknas per 10 m-ruta ur kolkartan. Delvis: bara den del av ytan som ligger inom "
+            "kolkartan. Nej: inget kol ur kartan; ange markövergångar under Indata → Förändrad markanvändning.")
+    (st.warning if antal["Nej"] or antal["Delvis"] else st.info)(text)
+    anm = sorted(set(df.loc[df["Underlag"] != "Nej", "Vad det betyder"]) - {"Markkol, förna och död ved och biomassa räknas per 10 m-ruta."})
+    for a in anm:
+        st.caption(a)
+    with st.expander("Underlaget per yta"):
+        st.dataframe(df, hide_index=True, width="stretch",
+                     column_config={"Land med data (ha)": st.column_config.NumberColumn(format="%.1f"),
+                                    "Vad det betyder": st.column_config.TextColumn(width="large")})
+
+
+def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str], las_scenario=None, pa_fil=None) -> None:
     """Filrutan för ytfilen, tabellen med ett kryss per yta och scenario och byggåren. las_scenario(text) läser in en
-    scenariofil som hamnat i ytornas filruta i det valda scenariot (CityScenario) och returnerar vad som lästes in."""
+    scenariofil som hamnat i ytornas filruta i det valda scenariot (CityScenario) och returnerar vad som lästes in.
+    pa_fil(namn, data) anropas när en ytfil har lästs in (CityScenario sparar originalet för att kunna hämtas igen)."""
     st.markdown("#### Ytor per scenario")
     if st.session_state.get("omr_meddelande"):
         st.success(st.session_state.pop("omr_meddelande"))
@@ -155,7 +169,8 @@ def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str], las_sce
                "och ersätter CRB-importens yta. Har ytorna bostäder och arbetsplatser (som ÖP:s utbyggnadsområden) bygger de hela "
                "scenariot: byggnader, hushåll och bilar efter läget per yta. Utan bostäder kommer byggnaderna från scenariots egen fil. "
                "Excelmallens blad 3b Ytor väljer ytorna och ändrar bostäder och bilar per yta.")
-    fil = st.file_uploader("Ytor att välja bland (CRB)", type=["crb", "json"], key="omr_fil")
+    fil = st.file_uploader("Ytor att välja bland (CRB)", type=["crb", "json"],
+                           key=f"omr_fil_{st.session_state.get('omr_filversion', 0)}")
     if fil is not None:
         data = fil.getvalue()
         sig = hashlib.sha256(data).hexdigest()[:16]
@@ -181,20 +196,24 @@ def visa(scenarier: dict[str, dict], aktiv: str, farger: dict[str, str], las_sce
                     if km and not g.get("deso"):
                         g["kommunkod"] = km
                 st.session_state["omr_sig"] = sig
+                if pa_fil:
+                    pa_fil(fil.name, data)
                 ny_version()
     alla = ytor(scenarier)
     if not alla:
         return
     for s in scenarier.values():
         kolkarta.uppdatera_lage(s)
-    if not all(y.get("kol") or not y.get("geometry") for y in alla):
+    if any(y.get("tackning") for y in alla):
+        visa_tackning(alla)
+    elif not all(y.get("kol") or not y.get("geometry") for y in alla):
         st.warning("Några ytor ligger utanför kartunderlaget för kolet i marken och får inget kol; ange markövergångar under Indata.")
     valda = {n: set(omraden.omr(s).get("valda") or []) for n, s in scenarier.items()}
     har_bost = any(y.get("bostader") or y.get("arbetsplatser") for y in alla)
-    info = ["Yta", "Land (ha)", "Markkol och DOM (t C)", "Biomassa (t C)", "Skog (ha)"]
+    info = ["Yta", "Underlag", "Land (ha)", "Markkol och DOM (t C)", "Biomassa (t C)", "Skog (ha)"]
     if har_bost:
         info += ["Bostäder", "Arbetsplatser", "Byggår", "Bostäder per ha", "Km till Malmö C", "Bilar per hushåll", "Km per bil"]
-    df = pd.DataFrame([{"Yta": y["namn"], "Land (ha)": round(y["ha"], 2),
+    df = pd.DataFrame([{"Yta": y["namn"], "Underlag": (y.get("tackning") or {}).get("omdome", ""), "Land (ha)": round(y["ha"], 2),
                         "Markkol och DOM (t C)": round(y["soc_t"] + y["dom_t"]), "Biomassa (t C)": round(y["bio_t"]),
                         "Skog (ha)": round(sum((y.get("skog") or {}).values()), 2),
                         "Skog som tas bort (%)": float(y["skog_bort"]) if y.get("skog_bort") not in (None, "") else None,

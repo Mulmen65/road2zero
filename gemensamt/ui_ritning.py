@@ -16,7 +16,7 @@ def _las(sha: str, data: bytes, namn: str) -> dict:  # noqa: ARG001 – sha är 
     return ritning.las(data, namn)
 
 
-def forhandsgranska(fil, mal):
+def forhandsgranska(fil, mal, underlag=False):
     data = fil.getvalue()
     sha = hashlib.sha256(data).hexdigest()[:16]
     prefix = k("ritning_" + mal + "_" + sha)
@@ -63,4 +63,4 @@ def forhandsgranska(fil, mal):
     except ValueError as e:
         sb.warning(str(e))
         return None
-    return granska_crb(fil, mal, d)
+    return granska_crb(fil, mal, d, underlag=underlag)

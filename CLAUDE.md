@@ -26,6 +26,7 @@ python -m streamlit run op/streamlit_app.py --server.port 8503
 python verktyg/las_tabell_a.py                                   # läser underlag/tabell_a_utokad.xlsx till faktabiblioteket
 python verktyg/jagersro.py                                       # bygger standardprojektet ur underlag/jagersro_*
 python verktyg/bygg_malmofall.py                                 # bygger fall/ (Västra hamnen, Varvsstaden, Jägersro SMT)
+python verktyg/bygg_exempel.py                                   # bygger exempel/ (CRB och Excel-mall per exempel); Gävle kräver pyshp
 python verktyg/hamta_vagvis.py sökväg/vagvis_data.json           # DeSO-underlag ur Vägvis till gemensamt/data/vagvis_deso.json
 python verktyg/hamta_kolkarta.py sökväg/Malmo_kolkarta             # Malmöutdraget av kolkartan till gemensamt/data/kolkarta/
 ```
@@ -65,7 +66,10 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   - `ui_*.py` – indata, resultat (urval av nivå och kategorier), emissionsfaktorer över tid, faktorer, beräkningar, referenser.
 - `plan/streamlit_app.py` – Road2Zero-Plan. Menyn: Översikt, Indata, Resultat och förklaringssidorna.
 - `cityscenario/` – Road2Zero-CityScenario: `streamlit_app.py`, `scenarier.py` (ss.scen pekar på scenariot som ändras, eget
-  nummerområde för ss.v per scenario), `ui_jamforelse.py` (Jämförelse och Rättvis jämförelse), `ui_osakerhet.py` (fliken Osäkerhet).
+  nummerområde för ss.v per scenario), `ui_jamforelse.py` (Jämförelse och Rättvis jämförelse), `ui_osakerhet.py` (fliken Osäkerhet),
+  `filer.py` (inlästa filer, 0.45.0).
+- `exempel/` – färdiga exempel (0.45.0): per exempel en CRB-fil med ytor, en Excel-mall för A–C och en README, listade i
+  `exempel/exempel.json`; byggda av `verktyg/bygg_exempel.py` (ändra skriptet, inte filerna). `gemensamt/exempel.py` läser in dem.
 - `op/` – Road2Zero-OP (från MalmoOP 1.2): `app/` (HTML, JavaScript och CSS; beräkningen i `model.js`), `projekt/<id>/` med
   `projekt.json` och `data/`, `tools/` (bygger underlaget; välj projekt med miljövariabeln `R2Z_OP_PROJEKT`), `tests/`.
 - `fall/` – fall för `verktyg/jamfor_stadsdelar.py` och testerna (visas inte i appen sedan 0.22.3), byggda av `verktyg/bygg_malmofall.py`. Ändra skriptet, inte JSON-filerna.
@@ -80,7 +84,8 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
    (Klimatanalys 3.0, Jägersro-modellen, Oceanhamnen, QA-underlag). Hänvisa till de publicerade källorna. Vägvis är en publicerad,
    kopplad modell (github.com/Mulmen65/vagvisa) och får nämnas. `test_rent_granssnitt` kontrollerar `gemensamt/`, `plan/`,
    `cityscenario/`, `road2zero/` och rotens startfil. Undantag: standardprojektets JSON-fil, `fall/`, skriptet som bygger fallen,
-   DeSO-underlaget och `op/` får namnge verkliga platser.
+   DeSO-underlaget, `op/`, `exempel/` och `verktyg/bygg_exempel.py` får namnge verkliga platser (exemplens namn visas ur
+   `exempel.json`, inte ur koden).
 3. **Startläge:** Road2Zero-Plan startar med standardprojektet (`scenario.standardprojekt()`, Jägersro, Svensk Travsports del).
    CityScenario startar med tre tomma scenarier; filer läses in per scenario (0.22.3: inga färdiga fall i appen). `scenario.exempel()` används bara av testerna.
 4. **Allt indata som påverkar resultatet har ett förifyllt värde med källa** som användaren kan ändra.
@@ -273,6 +278,25 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   datastatus (5/10/15/25 %, Modellval). Enheter: t CO₂e per invånare och år (periodens personår) och t CO₂e per invånare (full
   utbyggnad), standardperiod 2027–2050. Väsentlighet: SRC² med R², tornado vid P5/P95, indata ±10 %, delposter till 95 %. Ändrade σ
   sparas i `ss.installningar` (`osak_egna`), inte i scenariot.
+- **Exempel (CityScenario, 0.45.0, användarens önskan):** Exempel i sidopanelen läser in ett par av CRB och Excel-mall i alla tre
+  scenarierna, samma väg som för hand (`exempel.scenarier()`: ytorna som under Karta & områden, sedan mallen ovanpå som under Hela
+  projektet; `scenarier.las_exempel()`), och båda filerna går att hämta. Jägersro = ÖP 2023:s område 28 som yta (A standardprojektet,
+  B Jägersro BaU, C ÖP:s schablon där ytan bygger; inga markövergångar, kolkartan ger markkolet); Malmö ÖP 2023 = de 36
+  utbyggnadsområdena (A alla, B fokus 1, C fokus 2); Gävle Bomhus = nio bebyggelseytor ur Översiktsplan Gävle stad 2025 (användarens
+  shapefil, `underlag/gavle_bomhus_bebyggelseytor.zip`, SWEREF 99 16 30), bostäder = 20 per ha av ytan (`TATHET_GAVLE`, Modellval,
+  ändras i blad 3b), A alla, B bostadsområdena, C de strategiska områdena. `verktyg/bygg_exempel.py` kontrollerar att exemplet läst
+  som i appen ger samma resultat som scenarierna det byggdes av.
+- **Underlag för förändrad markanvändning (0.45.0, användarens önskan):** `kolkarta.tackning()` per yta: utdrag (Malmö, Gävle eller
+  inget), andel av ytans area inom kolkartan (rutor med mittpunkten i ytan, också vatten), land med data, vad utdraget har
+  (`utdrag_info`: kalibrerad biomassa, takandel, skog enligt NMD, bilar efter läget) och omdöme Ja (minst 95 %), Delvis eller Nej
+  (under 5 % eller inget land) med text om vad som saknas (`tackning_text`). Ytfilen (`kolkarta.las_ytfil`, som också ger kol, skog
+  och läge) sparar omdömet på ytan (`tackning`); Karta & områden visar det per yta, CRB-förhandsgranskningen för de valda objekten
+  (`tackning_summa`).
+- **Inlästa filer (CityScenario, 0.45.0, användarens önskan):** `cityscenario/filer.py` sparar originalet till varje inläst fil per
+  fack (A, B, C, hela projektet, ytor), den senaste av varje sort (CRB, ritning, JSON, Excel). Hämtknappar per fil och en zip;
+  Spara JSON under Hela projektet tar med filerna (base64, `filer`) och en inläst projektfil lägger tillbaka dem. Aldrig på servern
+  (Streamlit Community Cloud sparar inget mellan sessioner, och andra användare ska inte se dem). Ytornas filruta har nyckeln
+  `omr_fil_<omr_filversion>`, som räknas upp när ett exempel läses in så att en äldre ytfil inte läses om.
 - **Rättvis jämförelse (CityScenario):** funktionsuppdelning (boende och närservice per invånare, verksamheter per arbetsplats;
   parkering, anläggning, mark och träd fördelas efter BTA), lika förutsättningar (alla förändringstakter 0, faktorer på 2026 års nivå),
   livscykel per år (engångsutsläpp / 50 år + ett års drift vid full utbyggnad), standardiserad blandning och exakt uppdelning i

@@ -118,6 +118,18 @@ variansen (standardiserade regressionskoefficienter i kvadrat, med R²), emissio
 percentilen, indata ±10 % en i taget och delposternas andel av de positiva utsläppen (de som tillsammans utgör 95 % markeras).
 Uppslagen av byggschabloner och energiklasser cachas sedan 0.44.0, så att en körning tar cirka 0,05 s.
 
+**Exempel, inlästa filer och underlaget för markanvändning (0.45.0):** under Exempel i sidopanelen finns tre färdiga par av CRB-fil
+och Excel-mall i `exempel/` (byggda av `verktyg/bygg_exempel.py`, listade i `exempel/exempel.json`): Jägersro (ÖP 2023:s
+utbyggnadsområde 28 som yta; A standardprojektet, B Jägersro BaU, C ÖP:s schablon där ytan bygger 3 500 bostäder), Malmö ÖP 2023
+(36 utbyggnadsområden; A alla, B fokus 1, C fokus 2) och Gävle Bomhus (nio bebyggelseytor ur Översiktsplan Gävle stad 2025; planen
+anger inga bostäder, så de sätts till 20 per hektar av ytan, ett antagande som ändras per yta i mallens blad 3b Ytor). Läs in
+exemplet läser ytorna som under Karta & områden och mallen som under Hela projektet, i alla tre scenarierna; båda filerna går att
+hämta. Varje fil som läses in sparas i sessionen och kan hämtas igen, en och en eller som zip, och följer med i Spara JSON under
+Hela projektet (aldrig på servern). När en CRB-fil eller ytfil läses in visar appen om modellen har underlag för förändrad
+markanvändning: per yta Ja (minst 95 % av ytan inom kolkartan för Malmö eller Gävle), Delvis eller Nej (utanför eller inget land
+med data; då anges markövergångar under Indata), och vad utdraget saknar (Gävle: okalibrerad biomassa, ingen takandel och ingen skog
+enligt NMD; bilar efter läget bara i Malmö). Översikt visar arbetsgången i åtta steg.
+
 ## CRB från Klimatanalys 3.0 och Klimatbudget
 
 I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp en CRB-projektfil

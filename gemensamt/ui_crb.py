@@ -11,8 +11,9 @@ from . import kolkarta
 from .common import fb, fmt, k
 
 
-def forhandsgranska(fil, mal, d=None):
-    """Förhandsgranska en CRB-fil, eller med d en ritning som redan gjorts om till samma format (`ritning.till_crb`)."""
+def forhandsgranska(fil, mal, d=None, underlag=False):
+    """Förhandsgranska en CRB-fil, eller med d en ritning som redan gjorts om till samma format (`ritning.till_crb`).
+    underlag=True visar om kolkartan räcker för förändrad markanvändning (CityScenario, 0.45.0)."""
     data = fil.getvalue()
     prefix = k(("ritn_" if d is not None else "crb_") + mal + "_" + hashlib.sha256(data).hexdigest()[:16])
     if d is None:
@@ -46,6 +47,14 @@ def forhandsgranska(fil, mal, d=None):
                    "Förändrad markanvändning.")
     elif geometrier:
         sb.caption("Ytorna ligger utanför kartunderlaget för kolet i marken. Ange markövergångar under Förändrad markanvändning.")
+    if underlag and geometrier and kolkarta.nagot_utdrag():
+        sm = kolkarta.tackning_summa(kolkarta.tackning([(i, g) for i, _, g in geometrier]))
+        (sb.info if sm["omdome"] == "Ja" else sb.warning)(
+            f"Underlag för förändrad markanvändning: {sm['omdome']} ({round(100 * sm['andel'])} % av de valda objektens yta "
+            f"inom kolkartan{', ' + sm['utdrag'] if sm['utdrag'] else ''}). {sm['anmarkning']}")
+    elif underlag and not geometrier:
+        sb.warning("Underlag för förändrad markanvändning: Nej. De valda objekten saknar karta (geometri), så kolet i marken "
+                   "kan inte räknas ur kolkartan. Ange markövergångar under Indata → Förändrad markanvändning.")
     if bort:
         sb.write("Objekt utanför importen", bort)
     for klass, titel, typer in [("byggnad", "Byggnader", {t: v[0] for t, v in BYGGNADSTYPER.items()}),

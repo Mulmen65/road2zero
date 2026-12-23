@@ -1,0 +1,47 @@
+{
+  "modellversion": "0.45.0",
+  "exempel": [
+    {
+      "id": "jagersro",
+      "namn": "Jägersro (Malmö)",
+      "kommun": "Malmö",
+      "kommunkod": "1280",
+      "crb": "jagersro/Jagersro.crb",
+      "excel": "jagersro/Jagersro_Road2Zero_indata.xlsx",
+      "beskrivning": "Utbyggnadsområdet Jägersro i ÖP 2023 (92,7 ha) med tre sätt att bygga det: standardprojektet, BaU med betongstomme och klass C, och ÖP:s schablon där ytan bygger 3 500 bostäder. Markkolet och skogen kommer ur kolkartan.",
+      "scenarier": {
+        "A": "Jägersro: standardprojektet (Svensk Travsports del)",
+        "B": "Jägersro BaU (Betong BAU, klass C)",
+        "C": "Jägersro: ÖP 2023:s schablon (ytan bygger)"
+      }
+    },
+    {
+      "id": "malmo_op2023",
+      "namn": "Malmö ÖP 2023: utbyggnadsområden",
+      "kommun": "Malmö",
+      "kommunkod": "1280",
+      "crb": "malmo_op2023/Malmo_OP2023_utbyggnadsomraden.crb",
+      "excel": "malmo_op2023/Malmo_OP2023_Road2Zero_indata.xlsx",
+      "beskrivning": "Översiktsplan för Malmö 2023: 36 utbyggnadsområden med 38 850 bostäder och 37 900 arbetsplatser. Ytorna bygger scenarierna: byggnader, hushåll, bilar efter läget, markkol och skog per yta.",
+      "scenarier": {
+        "A": "ÖP 2023: alla 36 utbyggnadsområden",
+        "B": "ÖP 2023: fokus 1 (detaljplanering före 2030)",
+        "C": "ÖP 2023: fokus 2 (detaljplanering efter 2030)"
+      }
+    },
+    {
+      "id": "gavle_bomhus",
+      "namn": "Gävle: Bomhus",
+      "kommun": "Gävle",
+      "kommunkod": "2180",
+      "crb": "gavle_bomhus/Gavle_Bomhus.crb",
+      "excel": "gavle_bomhus/Gavle_Bomhus_Road2Zero_indata.xlsx",
+      "beskrivning": "Nio bebyggelseytor i Bomhus ur Översiktsplan Gävle stad 2025. Bostäderna är ett antagande: 20 per ha, 3 730 totalt; ändra dem i mallens blad 3b Ytor. Kolkartan för Gävle är okalibrerad och saknar takandel och skog enligt NMD.",
+      "scenarier": {
+        "A": "Bomhus: alla nio ytor",
+        "B": "Bomhus: bostadsområdena (B.B)",
+        "C": "Bomhus: strategiska områdena (B.S)"
+      }
+    }
+  ]
+}
