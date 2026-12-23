@@ -22,6 +22,9 @@ class Kontext:
     inv_yta: dict = field(default_factory=dict)            # invånare per yta och år, när ytorna bygger scenariot
 
     def __post_init__(self):
+        # Osäkerhetsanalys (0.44.0): scen["_mc"] = {"mult": {nyckel: faktor}, "bana": {faktor: procentenheter per år}}.
+        # Saknas nyckeln räknar motorn som vanligt. Multiplikatorerna gäller parametrar (k.p) och de punkter som läser k.mc().
+        self._mult = (self.scen.get("_mc") or {}).get("mult") or {}
         p = self.scen["projekt"]
         self.ar = list(range(int(p["startar"]), int(p["slutar"]) + 1))
         self.utv = Utveckling(self.fb, self.scen)
@@ -33,8 +36,14 @@ class Kontext:
         self.anvanda.add(pid)
         egna = self.scen.get("parametrar", {})
         if pid in egna and egna[pid] not in (None, ""):
-            return float(egna[pid])
-        return self.fb.param(pid)
+            v = float(egna[pid])
+        else:
+            v = self.fb.param(pid)
+        return v * self._mult[pid] if pid in self._mult else v
+
+    def mc(self, nyckel: str) -> float:
+        """Osäkerhetsanalysens multiplikator för en emissionsfaktor (1 utanför analysen)."""
+        return float(self._mult.get(nyckel, 1.0))
 
     def tabell(self, namn: str):
         self.anvanda_tabeller.add(namn)
@@ -57,11 +66,11 @@ class Kontext:
 
     def el(self, y: int) -> float:
         """Elens klimatfaktor, g CO2e/kWh: det valda startvärdet 2026 gånger index för den valda kurvan."""
-        return self._el * self.utv.index(self.utv.el_rad(), y)
+        return self._el * self.mc("el") * self.utv.index(self.utv.el_rad(), y)
 
     def fjv(self, y: int) -> float:
         """Fjärrvärmens klimatfaktor, g CO2e/kWh: vald banas startvärde gånger dess årsindex."""
-        return self._fjv * self.utv.index("fjv", y)
+        return self._fjv * self.mc("fjv") * self.utv.index("fjv", y)
 
     def index(self, faktor: str, y: int) -> float:
         """Index relativt 2026 för en emissionsfaktor (fliken Emissionsfaktorer över tid)."""

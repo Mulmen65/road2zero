@@ -17,7 +17,7 @@ from gemensamt import varumarke  # noqa: E402
 
 varumarke.sidinstallning("cityscenario")
 
-from cityscenario import scenarier, ui_jamforelse  # noqa: E402
+from cityscenario import scenarier, ui_jamforelse, ui_osakerhet  # noqa: E402
 from gemensamt import forklaring, geodata, karta, ui_indata, ui_klimatbudget, ui_omraden, ui_resultat  # noqa: E402
 from gemensamt.common import _berakna, fmt, i_enhet, kor_senare, netto_i_enhet, ny_version, per_m2_bta, senare, ss  # noqa: E402
 from road2zero.scenario import till_json  # noqa: E402
@@ -30,6 +30,7 @@ SIDOR = {
     "rattvis": "Rättvis jämförelse",
     "resultat": "Resultat per scenario",
     "budget": "Klimatbudget",
+    "osakerhet": "Osäkerhet",
     "karta": "Karta & områden",
     "rakna": "Så räknas resultatet",
     "antaganden": "Antaganden & scenario",
@@ -116,6 +117,8 @@ FLIKAR_RAKNA = [
      "klimatbudgeten, tabeller att exportera och kontroller av indata.", "resultat", "Öppna"),
     ("Klimatbudget", "Hur mycket av de nya invånarnas klimatbudget området använder, kategori för kategori. Staplarna Kvar av "
      "budgeten går under noll när budgeten är slut. Välj källa, temperaturmål och kategorier.", "budget", "Öppna"),
+    ("Osäkerhet", "Ett scenario med osäkra emissionsfaktorer och banor: 1 500 körningar som punkter med median och kvartiler, "
+     "per invånare och år och per invånare, och vilka faktorer och indata som betyder mest.", "osakerhet", "Öppna"),
 ]
 
 FLIKAR_FORKLARA = [
@@ -175,7 +178,7 @@ def oversikt(res: dict):
     st.caption("Arbetsgången i fyra steg. Knapparna tar dig till fliken.")
     _kortrad(ARBETSGANG, "ga")
     st.markdown("#### Vad visar flikarna?")
-    st.caption("Flikarna överst, i samma ordning. De fem första räknar och jämför, de fem sista förklarar och visar underlaget.")
+    st.caption("Flikarna överst, i samma ordning. De sex första räknar och jämför, de fem sista förklarar och visar underlaget.")
     _kortrad(FLIKAR_RAKNA, "flik")
     _kortrad(FLIKAR_FORKLARA, "flik")
     st.markdown("#### Bra att veta")
@@ -202,7 +205,7 @@ def rattvis(res: dict):
     ui_jamforelse.rattvis()
 
 
-EFTER = {"oversikt": oversikt, "jamforelse": jamforelse, "rattvis": rattvis,
+EFTER = {"oversikt": oversikt, "jamforelse": jamforelse, "rattvis": rattvis, "osakerhet": lambda res: ui_osakerhet.visa(),
          "karta": lambda res: ui_omraden.resultat_per_yta(ss.scenarier, res)}
 
 INGRESS = {
@@ -212,6 +215,7 @@ INGRESS = {
     "rattvis": "Lika villkor: boende per invånare, verksamheter per arbetsplats och livscykel per år.",
     "resultat": "Ett scenario i detalj, med samma resultatvy som Road2Zero-Plan.",
     "budget": "Den exploaterade ytans klimatkategorier mot de nya invånarnas klimatbudget, som i Malmö kolkarta.",
+    "osakerhet": "Monte Carlo-analys och väsentlighetsanalys för ett valt scenario.",
     "karta": "De exploaterade ytorna på OpenStreetMap och kolet i marken per 10 m-ruta.",
     "rakna": "Från indata till klimatbudget, steg för steg med dina värden.",
     "antaganden": "Emissionsfaktorer över tid och alla parametrar med källa och status.",

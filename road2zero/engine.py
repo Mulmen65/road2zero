@@ -89,8 +89,9 @@ class Resultat:
         }
 
 
-def berakna(scen: dict, fb: Faktabibliotek | None = None) -> Resultat:
-    fb = fb or ladda()
+def kor_moduler(scen: dict, fb: Faktabibliotek) -> tuple[Kontext, dict]:
+    """Kör modulerna i fast ordning: byggnaderna ger invånarna, som driver mobilitet och konsumtion. Utan sammanställning
+    (osäkerhetsanalysen kör modulerna många gånger och läser k.rader direkt)."""
     k = Kontext(fb=fb, scen=scen)
     inv = byggnader.berakna(k)
     anlaggning.berakna(k)
@@ -98,6 +99,12 @@ def berakna(scen: dict, fb: Faktabibliotek | None = None) -> Resultat:
     negativa.berakna(k)
     mobilitet.berakna(k, inv)
     konsumtion.berakna(k, inv)
+    return k, inv
+
+
+def berakna(scen: dict, fb: Faktabibliotek | None = None) -> Resultat:
+    fb = fb or ladda()
+    k, inv = kor_moduler(scen, fb)
     lang = pd.DataFrame(k.rader, columns=["ar", "kategori", "delpost", "modul", "t"])
     if not lang.empty:
         lang = lang.groupby(["ar", "kategori", "delpost", "modul"], as_index=False)["t"].sum()

@@ -228,6 +228,29 @@ ALGORITMER = [
         "parametrar": ["budget.e0", "budget.k"],
         "tabeller": ["budget_forster2026", "befolkning_unwpp2024"],
     },
+    {
+        "modul": "Osäkerhetsanalys (CityScenario, fliken Osäkerhet)",
+        "kod": "road2zero/osakerhet.py: kor(), varians_andel(), tornado(), indata(), delposter()",
+        "text": "Monte Carlo för ett scenario: emissionsfaktorernas startvärden och de viktigaste banorna dras n gånger med latinsk hyperkub "
+                "(McKay m.fl. 1979) och ett fast frö, och varje körning räknas med hela motorn. En faktor får en multiplikator m med medelvärde 1 "
+                "och relativ standardavvikelse σ, normal eller lognormal (IPCC 2006). En faktor som används på flera ställen dras en gång. En bana "
+                "får en avvikelse δ i årlig takt, samma i alla perioder, som växer till osak.bana_slutar och sedan ligger fast; σ för en bana är en "
+                "andel av banans genomsnittliga årliga förändring 2027–2050. Indata, kol i mark och biogent kol hålls fasta. Väsentlighet: "
+                "standardiserade regressionskoefficienter i kvadrat (Saltelli m.fl. 2008), en faktor i taget vid 5:e och 95:e percentilen, indata "
+                "±10 % en i taget och delposternas andel av de positiva utsläppen (de som tillsammans utgör 95 % är väsentliga).",
+        "formler": [
+            r"m = \max(0,\; 1 + \sigma z) \quad \text{eller} \quad m = e^{\mu + s z},\; s^2 = \ln(1+\sigma^2),\; \mu = -s^2/2",
+            r"\delta = z \cdot \sigma \cdot |\bar r_f|, \quad I^{*}_f(t) = I_f(t)\,(1 + \delta/100)^{\min(t,\,T) - 2026}",
+            r"\text{per invånare och år} = \frac{\sum_{t \in P} E(t)}{\sum_{t \in P} N(t)}, \qquad \text{per invånare} = \frac{\sum_{t \in P} E(t)}{\max_t N(t)}",
+            r"\mathrm{SRC}_j = \beta_j \frac{s(z_j)}{s(y)}, \qquad \text{andel}_j = \mathrm{SRC}_j^2 \Big/ \sum_k \mathrm{SRC}_k^2",
+        ],
+        "steg": ["Dra z för varje rad i osäkerhetstabellen med latinsk hyperkub.", "Räkna om z till multiplikatorer och banavvikelser.",
+                 "Räkna scenariot med motorn och spara utsläppen per år och kategori.",
+                 "Summera perioden och dela med personår eller invånare vid full utbyggnad.",
+                 "Redovisa median, 25:e–75:e och 5:e–95:e percentilen och väsentligheten."],
+        "parametrar": ["osak.bana_slutar"],
+        "tabeller": ["osakerhet"],
+    },
 ]
 
 TABELLKALLOR = {
@@ -251,4 +274,5 @@ TABELLKALLOR = {
     "nv_inrikes_transporter": ("Inrikes transporter utom flyg, beslutade styrmedel", "NV_KR2026_T4"),
     "personbil_bana": ("Personbilarnas gemensamma bana: g CO₂e per fordonskm år för år", "ICCT2025,NV_KR2026_T4,TV_UTSLAPP_2025,TRAFA_KM_2025,MORFELDT2021,REDUKTIONSPLIKT2025"),
     "nmd_skog": ("NMD:s skogsklasser och Skogskolmodellens trädslag", "NMD2023,SKOGSKOL106"),
+    "osakerhet": ("Osäkerhetsanalys: fördelning och standardavvikelse per emissionsfaktor och bana", "IPCC2006_OSAK,MCKAY1979,SALTELLI2008,LEE2021,ICCT2025,SBUF_SCHABLON,MODELLVAL"),
 }

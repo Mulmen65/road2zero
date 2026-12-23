@@ -50,6 +50,9 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
     ovanpå med `ovanpa()` (användarens val: CRB ger kartan, Excel styr indata; ifyllda celler går före, tomma behåller CRB-värdet).
   - `jamforelse.py` – rättvis jämförelse (CityScenario och `verktyg/jamfor_stadsdelar.py`).
   - `flygunderlag.py` – härledning och korskontroller för flygets värde per invånare (`data/flyg_underlag.csv`).
+  - `osakerhet.py` – osäkerhets- och väsentlighetsanalys (0.44.0): Monte Carlo med latinsk hyperkub över `data/osakerhet.csv`
+    (faktorer och banor), motorn läser `scen["_mc"]` (`Kontext.p()`/`mc()`, `Utveckling.index()`), väsentlighet med SRC², en i taget
+    och delposternas andel. Nya emissionsfaktorer ska få en rad i `osakerhet.csv` och, om de inte är en parameter, en `k.mc()`-punkt.
   - `utveckling.py` – index per emissionsfaktor och år. `algoritmer.py` – formler och text på sidan Så räknas resultatet.
   - `modules/` – en modul per indatamodul och klimatbudget. `data/` – faktabiblioteket (CSV med `;`, JSON), kolumnen `kalla`
     med id i `referenser.csv`.
@@ -62,7 +65,7 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   - `ui_*.py` – indata, resultat (urval av nivå och kategorier), emissionsfaktorer över tid, faktorer, beräkningar, referenser.
 - `plan/streamlit_app.py` – Road2Zero-Plan. Menyn: Översikt, Indata, Resultat och förklaringssidorna.
 - `cityscenario/` – Road2Zero-CityScenario: `streamlit_app.py`, `scenarier.py` (ss.scen pekar på scenariot som ändras, eget
-  nummerområde för ss.v per scenario), `ui_jamforelse.py` (Jämförelse och Rättvis jämförelse).
+  nummerområde för ss.v per scenario), `ui_jamforelse.py` (Jämförelse och Rättvis jämförelse), `ui_osakerhet.py` (fliken Osäkerhet).
 - `op/` – Road2Zero-OP (från MalmoOP 1.2): `app/` (HTML, JavaScript och CSS; beräkningen i `model.js`), `projekt/<id>/` med
   `projekt.json` och `data/`, `tools/` (bygger underlaget; välj projekt med miljövariabeln `R2Z_OP_PROJEKT`), `tests/`.
 - `fall/` – fall för `verktyg/jamfor_stadsdelar.py` och testerna (visas inte i appen sedan 0.22.3), byggda av `verktyg/bygg_malmofall.py`. Ändra skriptet, inte JSON-filerna.
@@ -263,6 +266,13 @@ Streamlit läser inte om moduler utanför appens mapp (`gemensamt/`, `road2zero/
   klass C, 25 % Betong BÄST klass A. Anläggning ur planskissens färgytor skalade till 401 000 m², minus byggnadernas BYA.
   3 000 stadsträd i jämn takt 2030–2045. Förändrad markanvändning är inte ifylld.
 
+- **Osäkerhet (CityScenario, 0.44.0, användarens önskan):** fliken Osäkerhet, ett scenario i taget. Monte Carlo (standard 1 500
+  körningar, latinsk hyperkub, frö 2026) över emissionsfaktorernas startvärden och de viktigaste banorna i `osakerhet.csv`; normal
+  (1 + σz, nedre gräns 0) som standard, lognormal valbart per rad. Banor: avvikelse i årlig takt z·σ·|medeltakt 2027–2050|, samma i
+  alla perioder, till `osak.bana_slutar` (2050). Indata, kol i mark och biogent kol hålls fasta. σ utan publicerat intervall efter
+  datastatus (5/10/15/25 %, Modellval). Enheter: t CO₂e per invånare och år (periodens personår) och t CO₂e per invånare (full
+  utbyggnad), standardperiod 2027–2050. Väsentlighet: SRC² med R², tornado vid P5/P95, indata ±10 %, delposter till 95 %. Ändrade σ
+  sparas i `ss.installningar` (`osak_egna`), inte i scenariot.
 - **Rättvis jämförelse (CityScenario):** funktionsuppdelning (boende och närservice per invånare, verksamheter per arbetsplats;
   parkering, anläggning, mark och träd fördelas efter BTA), lika förutsättningar (alla förändringstakter 0, faktorer på 2026 års nivå),
   livscykel per år (engångsutsläpp / 50 år + ett års drift vid full utbyggnad), standardiserad blandning och exakt uppdelning i

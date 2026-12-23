@@ -17,7 +17,7 @@ def mat_per_profil(k: Kontext, y: int) -> dict[str, float]:
         y0, y1 = k.ar[0], int(m.get("malar", 2045))
         w = 1.0 if y >= y1 else max(0.0, (y - y0) / max(1, y1 - y0))
         andel = {p: (1 - w) * andel[p] + w * float(m["mal_andelar"].get(p, andel[p])) for p in andel}
-    skala = k.index("mat", y)
+    skala = k.index("mat", y) * k.mc("mat")
     if m.get("kalibrering"):
         bas = sum(float(m["andelar"][p]) * float(m["avtryck"][p]) for p in andel) * dagar / 1000
         skala *= k.p("mat.kalibrering_mal") / bas if bas else 1
@@ -37,23 +37,26 @@ def berakna(k: Kontext, invanare: dict[int, float]):
     profilnamn = {r.profil: r.namn for r in k.fb.kostprofiler.itertuples()}
     summa = {"mat": 0.0, "ovrig": 0.0, "flyg": 0.0, "off": 0.0}
     hoghojd = k.p("flyg.hoghojd_faktor")
-    bransle = 1 / hoghojd if hoghojd > 0 else 1.0     # andel av flygets klimatpåverkan som är koldioxid från bränslet
+    # osäkerhetsanalys: höghöjdseffekten utöver koldioxiden (faktorn − 1) varieras; flygets värde per invånare har faktorn inbyggd
+    hoghojd_mc = 1 + (hoghojd - 1) * k.mc("flyg.hoghojd")
+    flyg_skala = k.mc("flyg.per_inv") * (hoghojd_mc / hoghojd if hoghojd > 0 else 1.0)
+    bransle = 1 / hoghojd_mc if hoghojd_mc > 0 else 1.0     # andel av flygets klimatpåverkan som är koldioxid från bränslet
     for y in k.ar:
         n = invanare.get(y, 0.0)
         if n <= 0:
             continue
         for p, t in mat_per_profil(k, y).items():
             k.add("Matkonsumtion", profilnamn.get(p, p), "5 Matkonsumtion", y, n * t); summa["mat"] += n * t
-        fo = k.index("ovrig", y)
+        fo = k.index("ovrig", y) * k.mc("ovrig")
         for kat, t in ovr["varden"].items():
             v = n * float(t) * fo
             k.add("Övrig konsumtion", namn.get(kat, kat), "6 Övrig konsumtion och flygresor", y, v); summa["ovrig"] += v
-        v = n * float(fl["per_inv"]) * k.index("flyg", y)
+        v = n * float(fl["per_inv"]) * k.index("flyg", y) * flyg_skala
         k.add("Flygresor", "Koldioxid från flygbränslet", "6 Övrig konsumtion och flygresor", y, v * bransle)
         k.add("Flygresor", "Höghöjdseffekt", "6 Övrig konsumtion och flygresor", y, v * (1 - bransle)); summa["flyg"] += v
         foff = k.index("offentlig", y)
-        v1 = n * float(off["konsumtion"]) * foff
-        v2 = n * float(off["investeringar"]) * float(off["andel"]) * foff
+        v1 = n * float(off["konsumtion"]) * foff * k.mc("off.konsumtion")
+        v2 = n * float(off["investeringar"]) * float(off["andel"]) * foff * k.mc("off.investeringar") * k.mc("off.andel")
         k.add("Offentliga investeringar", "Offentlig konsumtion", "7 Offentlig sektor", y, v1)
         k.add("Offentliga investeringar", "Offentlig andel av investeringarna", "7 Offentlig sektor", y, v2)
         summa["off"] += v1 + v2

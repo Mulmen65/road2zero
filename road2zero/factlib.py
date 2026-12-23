@@ -105,10 +105,13 @@ class Faktabibliotek:
 
     # ---------- tabeller ----------
     def byggschablon(self, typ: str, stomme: str) -> float:
-        d = self.byggschabloner[(self.byggschabloner["byggnadstyp"] == typ) & (self.byggschabloner["stomme"] == stomme)]
-        if d.empty:
-            d = self.byggschabloner[(self.byggschabloner["byggnadstyp"] == typ) & (self.byggschabloner["stomme"] == "generisk")]
-        return float(d.iloc[0]["kg_co2e_m2"])
+        key = ("bs", typ, stomme)                       # uppslaget är dyrt i pandas och görs hundratals gånger per beräkning
+        if key not in self._kurvcache:
+            d = self.byggschabloner[(self.byggschabloner["byggnadstyp"] == typ) & (self.byggschabloner["stomme"] == stomme)]
+            if d.empty:
+                d = self.byggschabloner[(self.byggschabloner["byggnadstyp"] == typ) & (self.byggschabloner["stomme"] == "generisk")]
+            self._kurvcache[key] = float(d.iloc[0]["kg_co2e_m2"])
+        return self._kurvcache[key]
 
     def energikategori(self, typ: str) -> str:
         from .konstanter import ENERGIKATEGORI
@@ -116,6 +119,12 @@ class Faktabibliotek:
         return kat if (self.energiklasser["byggnadstyp"] == kat).any() else "övrig_byggnation"
 
     def energiklass(self, typ: str, klass: str) -> dict:
+        key = ("ek", typ, klass)
+        if key not in self._kurvcache:
+            self._kurvcache[key] = self._energiklass(typ, klass)
+        return dict(self._kurvcache[key])
+
+    def _energiklass(self, typ: str, klass: str) -> dict:
         typ_e = self.energikategori(typ)
         d = self.energiklasser[(self.energiklasser["byggnadstyp"] == typ_e) & (self.energiklasser["klass"] == klass)]
         if d.empty:

@@ -97,7 +97,7 @@ def berakna(k: Kontext) -> dict[int, float]:
 
         summa = {"bygg": 0.0, "paln": 0.0, "spont": 0.0, "virke": 0.0, "virke_m3": 0.0}
         for ar, a in sorted(t.items()):
-            bygg = a * bygg_kg_m2(fb, k.utv, b, ar) / 1000
+            bygg = a * bygg_kg_m2(fb, k.utv, b, ar) * k.mc(f"bygg.{b.get('stomme') or 'generisk'}") / 1000
             anl = k.index("anl", ar)
             paln = a * paln_f * float(b.get("paln_andel", 100) or 0) / 100 * anl if b.get("palning") else 0.0
             spont = float(b.get("spont_m2") or 0) * spont_f * a / bta * anl

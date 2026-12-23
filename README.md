@@ -101,6 +101,23 @@ lager med planerade byggnader (BTA = yta × våningar) och anläggningsytor, dä
 (`road2zero/ritning.py`, `gemensamt/ui_ritning.py`). DWG översätts med LibreDWG:s `dwg2dxf` (medföljer för Linux/Streamlit Cloud,
 se `road2zero/bin/`) eller ODA File Converter; utan översättare går det att spara ritningen som DXF.
 
+**Osäkerhet (0.44.0):** fliken Osäkerhet gör en Monte Carlo-analys och en väsentlighetsanalys för ett valt scenario
+(`road2zero/osakerhet.py`, `cityscenario/ui_osakerhet.py`). Emissionsfaktorernas startvärden och de viktigaste banorna i
+`road2zero/data/osakerhet.csv` dras med latinsk hyperkub och fast frö (standard 1 500 körningar, valbart 500–5 000), och varje
+körning räknas med hela motorn. En faktor får en multiplikator med medelvärde 1 och relativ standardavvikelse σ (normal med nedre
+gräns 0, eller lognormal); en faktor som används på flera ställen dras en gång. En bana får en avvikelse i årlig takt, samma i alla
+perioder till 2050 (`osak.bana_slutar`), med σ som andel av banans genomsnittliga förändring 2027–2050, så att ±2σ spänner från
+oförändrad till dubbelt så snabb förändring. Banor: byggande och anläggning (gemensam), el, fjärrvärme, elbilar, bilproduktion och
+övrig konsumtion (gemensam), mat, flyg och offentlig sektor. Indata, kol i mark och biogent kol (markkol, biomassa, förlorad
+skogstillväxt, stadsträd, biokol, trästommens kolinlagring) hålls fasta. σ utan publicerat intervall sätts efter datastatus:
+officiell statistik och lagstiftning 5 %, litteratur och branschschabloner 10 %, härledda värden 15 %, antaganden och modellval
+25 %; σ och fördelning går att ändra per rad och sparas med projektets inställningar. Resultatet visas i t CO₂e per invånare och år
+(periodens summa / personår) och t CO₂e per invånare (periodens summa / invånare vid full utbyggnad), som en punkt per körning med
+median, 25:e–75:e percentil och basvärde, för vald nivå, kategorier och period (standard 2027–2050). Väsentlighet: andel av
+variansen (standardiserade regressionskoefficienter i kvadrat, med R²), emissionsfaktorerna en i taget vid 5:e och 95:e
+percentilen, indata ±10 % en i taget och delposternas andel av de positiva utsläppen (de som tillsammans utgör 95 % markeras).
+Uppslagen av byggschabloner och energiklasser cachas sedan 0.44.0, så att en körning tar cirka 0,05 s.
+
 ## CRB från Klimatanalys 3.0 och Klimatbudget
 
 I Plan och CityScenario väljer du **Öppna fil** i sidopanelen och laddar upp en CRB-projektfil

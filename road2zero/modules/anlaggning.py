@@ -19,7 +19,7 @@ def berakna(k: Kontext):
     a = k.scen["anlaggning"]
     k.tabell("ytschabloner")
     for r in a.get("ytor", []):
-        f = k.fb.ytschablon(r["typ"], r.get("utforande", "standard"))
+        f = k.fb.ytschablon(r["typ"], r.get("utforande", "standard")) * k.mc("anl.ytor")
         tot = float(r["yta_m2"] or 0) * f
         ar = _ar(r)
         namn = r.get("namn") or ANLAGGNINGSTYPER.get(r["typ"], r["typ"])

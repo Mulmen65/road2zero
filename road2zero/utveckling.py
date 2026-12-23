@@ -145,6 +145,9 @@ class Utveckling:
         self.fjv_kurva = fjv_kurva(fb, scen) if self.fjv_val == "kurva" else None
         self._fjv_branthet = fb.param("fjv.kurva_log_branthet")
         self._cache: dict[str, dict[int, float]] = {}
+        # Osäkerhetsanalys: avvikelse i årlig takt (procentenheter per år) per faktor, från 2027 till osak.bana_slutar
+        self.avvikelse = {f: float(v) for f, v in ((scen.get("_mc") or {}).get("bana") or {}).items() if v}
+        self._avvik_slut = int(fb.param("osak.bana_slutar")) if self.avvikelse else SLUTAR
 
     def el_rad(self) -> str:
         """Raden i utveckling.csv som elens klimatfaktor följer med det val som gjorts."""
@@ -166,7 +169,15 @@ class Utveckling:
         return self._cache[faktor]
 
     def index(self, faktor: str, y: int) -> float:
-        """Index relativt 2026 (1 = startvärdet)."""
+        """Index relativt 2026 (1 = startvärdet), med osäkerhetsanalysens avvikelse i årlig takt när den finns."""
+        v = self._index(faktor, y)
+        d = self.avvikelse.get(faktor)
+        if d and y > BASAR:
+            n = min(int(y), self._avvik_slut) - BASAR
+            v = v + d / 100 * n if faktor in PROCENTENHETER else v * max(0.0, 1 + d / 100) ** n
+        return v
+
+    def _index(self, faktor: str, y: int) -> float:
         if faktor == "fjv" and self.fjv_kurva is not None:
             return fjv_kurva_andel(self.fjv_kurva, int(y), self._fjv_branthet)
         if faktor == "fjv" and self.fjv_val != "egen":
